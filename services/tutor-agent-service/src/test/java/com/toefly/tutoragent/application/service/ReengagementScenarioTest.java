@@ -2,6 +2,7 @@ package com.toefly.tutoragent.application.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.toefly.tutoragent.application.port.out.AiPort;
 import com.toefly.tutoragent.application.port.out.ReengagementPublisherPort;
 import com.toefly.tutoragent.application.port.out.ReengagementRepository;
 import com.toefly.tutoragent.domain.learner.ExplanationLanguage;
@@ -98,6 +99,7 @@ class ReengagementScenarioTest {
         assertThat(service.writeDue(MORNING)).isZero();
         assertThat(sent.getFirst().body()).contains("40%");
         assertThat(fallbacks).containsExactly(false);
+        assertThat(ai.calls).allSatisfy(call -> assertThat(call.maxWaitMs()).isEqualTo(AiPort.BACKGROUND_MAX_WAIT_MS));
         assertThat(service.writeDue(MORNING.plus(Duration.ofHours(1)))).isZero();
     }
 

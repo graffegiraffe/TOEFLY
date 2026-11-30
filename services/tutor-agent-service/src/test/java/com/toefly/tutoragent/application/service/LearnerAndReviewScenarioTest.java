@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.toefly.tutoragent.application.port.in.EntitlementRequiredException;
 import com.toefly.tutoragent.application.port.in.LearnerModelUseCase.ScoredAttempt;
 import com.toefly.tutoragent.application.port.in.LearnerModelUseCase.ScoredItem;
+import com.toefly.tutoragent.application.port.out.AiPort;
 import com.toefly.tutoragent.application.port.out.AssessmentPort;
 import com.toefly.tutoragent.application.port.out.Cause;
 import com.toefly.tutoragent.application.port.out.ClosedWeek;
@@ -225,6 +226,7 @@ class LearnerAndReviewScenarioTest {
         assertThat(review.aiFallback()).isFalse();
         assertThat(review.text().topMistakes().getFirst().unitRefs()).containsExactly("ROUNDUP5.U10");
         assertThat(ai.calls).hasSize(2);
+        assertThat(ai.calls).allSatisfy(call -> assertThat(call.maxWaitMs()).isEqualTo(AiPort.BACKGROUND_MAX_WAIT_MS));
         assertThat(ai.calls.get(1).variables().get("violations").toString())
                 .contains("count of GRAMMAR.ARTICLES must be 1");
         assertThat(reviewEvents.published).hasSize(1);

@@ -9,6 +9,12 @@ import org.jspecify.annotations.Nullable;
 /** Prompt-registry completions and embeddings of ai-gateway (docs/05 §6.15). */
 public interface AiPort {
 
+    /**
+     * The longest quota wait of a background call. With the 60 s route timeout of ai-gateway it stays inside the 90 s
+     * read timeout of background clients (docs/05 §9.3.8); a longer wait makes the client give up first.
+     */
+    long BACKGROUND_MAX_WAIT_MS = 30_000;
+
     /** A structured or free completion; {@link AiUnavailableException} when no model answered. */
     Completion complete(CompletionCall call);
 

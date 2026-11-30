@@ -121,7 +121,7 @@ public class ReengagementService implements ReengagementUseCase {
                         c.userId(),
                         "reengagement",
                         "BACKGROUND",
-                        60_000,
+                        AiPort.BACKGROUND_MAX_WAIT_MS,
                         "reengagement:" + c.userId() + ":" + episode.situation() + ":" + episode.key() + ":" + round,
                         null));
                 Map<String, Object> out = completion.output();

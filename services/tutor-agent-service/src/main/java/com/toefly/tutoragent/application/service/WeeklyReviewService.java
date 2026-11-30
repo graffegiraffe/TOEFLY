@@ -202,7 +202,7 @@ public class WeeklyReviewService implements WeeklyReviewUseCase {
                     week.userId(),
                     "weekly-review",
                     "BACKGROUND",
-                    90_000,
+                    AiPort.BACKGROUND_MAX_WAIT_MS,
                     "weekly-review:" + week.weekId() + ":" + round,
                     null));
             if (completion.output() == null) {
