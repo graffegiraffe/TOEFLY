@@ -2,8 +2,10 @@ package com.toefly.common.events;
 
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
+import org.apache.kafka.clients.consumer.GroupProtocol;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.common.serialization.ByteArrayDeserializer;
 import org.apache.kafka.common.serialization.ByteArraySerializer;
@@ -79,6 +81,23 @@ public class ToeflyKafkaAutoConfiguration {
     @ConditionalOnMissingBean(RecordInterceptor.class)
     ValueDeserializingInterceptor toeflyValueDeserializingInterceptor() {
         return new ValueDeserializingInterceptor();
+    }
+
+    /**
+     * Consumers join their group with the broker-side protocol of KIP-848 (ADR-0034). With the classic protocol every
+     * listener container of a service is a member of the same group, each join restarts the rebalance of all of them,
+     * and a service with many listeners can stay in "group is already rebalancing" without partitions. A service that
+     * sets {@code group.protocol} itself keeps its value.
+     */
+    @Bean
+    DefaultKafkaConsumerFactoryCustomizer toeflyConsumerGroupProtocol() {
+        return factory -> {
+            if (!factory.getConfigurationProperties().containsKey(ConsumerConfig.GROUP_PROTOCOL_CONFIG)) {
+                factory.updateConfigs(Map.of(
+                        ConsumerConfig.GROUP_PROTOCOL_CONFIG,
+                        GroupProtocol.CONSUMER.name().toLowerCase(Locale.ROOT)));
+            }
+        };
     }
 
     /**
