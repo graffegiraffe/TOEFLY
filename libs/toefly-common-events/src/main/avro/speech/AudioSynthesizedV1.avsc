@@ -1,0 +1,23 @@
+{
+  "type": "record",
+  "name": "AudioSynthesizedV1",
+  "namespace": "com.toefly.events.speech",
+  "doc": "Speech was synthesized and stored in the public audio bucket (toefly.speech.audio-synthesized.v1); keyed by requestId.",
+  "fields": [
+    {"name": "eventId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."},
+    {"name": "occurredAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."},
+    {"name": "userId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "Always null: synthesis is not about a learner."},
+    {"name": "correlationId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "End-to-end chain identifier; equals ce_correlationid."},
+    {"name": "causationId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "ce_id of the event that caused this one; equals ce_causationid."},
+    {"name": "requestId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "Synthesis request; equals the partition key."},
+    {"name": "key", "type": "string", "doc": "sha256(voice + text), hex; the cache key."},
+    {"name": "audioUrl", "type": "string", "doc": "Public URL of the MP3."},
+    {"name": "durationMs", "type": "int", "doc": "Length of the audio, milliseconds."},
+    {"name": "voice", "type": "string", "doc": "Azure neural voice, for example en-US-JennyNeural."},
+    {"name": "purpose", "type": {"type": "enum", "name": "AudioPurpose", "doc": "What the audio is for (docs/00-README.md section 5.2).", "symbols": ["UNKNOWN", "ITEM", "INTERVIEWER", "WORD", "STIMULUS_FALLBACK"], "default": "UNKNOWN"}, "doc": "Purpose."},
+    {"name": "cached", "type": "boolean", "default": false, "doc": "true when the audio already existed."},
+    {"name": "itemSetId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "ItemSet the audio belongs to, if any."},
+    {"name": "itemSetVersion", "type": ["null", "int"], "default": null, "doc": "Version of that ItemSet."},
+    {"name": "payloadPath", "type": ["null", "string"], "default": null, "doc": "JSON Pointer of the audioRef in the payload, for example /items/0/audio (ADR-0036)."}
+  ]
+}

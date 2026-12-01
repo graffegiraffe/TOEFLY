@@ -1,0 +1,42 @@
+{
+  "type": "record",
+  "name": "PronunciationAssessedV1",
+  "namespace": "com.toefly.events.speech",
+  "doc": "Pronunciation of a recording was assessed by Azure or found unavailable (toefly.speech.pronunciation-assessed.v1).",
+  "fields": [
+    {"name": "eventId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."},
+    {"name": "occurredAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."},
+    {"name": "userId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "Learner the event is about (sub of Keycloak); equals the partition key."},
+    {"name": "correlationId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "End-to-end chain identifier; equals ce_correlationid."},
+    {"name": "causationId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "ce_id of the event that caused this one; equals ce_causationid."},
+    {"name": "recordingId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "Recording."},
+    {"name": "submissionId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "Submission from the evaluation-requested command that triggered the work."},
+    {"name": "itemOrdinal", "type": ["null", "int"], "default": null, "doc": "Ordinal of the item the recording answers, from 1."},
+    {"name": "mode", "type": {"type": "enum", "name": "PronunciationMode", "doc": "SCRIPTED for Listen and Repeat, UNSCRIPTED for Take an Interview (docs/00-README.md section 5.2).", "symbols": ["UNKNOWN", "SCRIPTED", "UNSCRIPTED"], "default": "UNKNOWN"}, "doc": "Assessment mode."},
+    {"name": "status", "type": {"type": "enum", "name": "PronunciationStatus", "doc": "ASSESSED, or UNAVAILABLE when Azure failed (docs/00-README.md section 5.2).", "symbols": ["UNKNOWN", "ASSESSED", "UNAVAILABLE"], "default": "UNKNOWN"}, "doc": "Outcome."},
+    {"name": "quotaExhausted", "type": "boolean", "default": false, "doc": "true when the monthly Azure F0 seconds are used up; the submission is deferred."},
+    {"name": "retryAfterSeconds", "type": ["null", "int"], "default": null, "doc": "When to try again if the status is UNAVAILABLE."},
+    {"name": "referenceText", "type": ["null", "string"], "default": null, "doc": "Reference sentence of a SCRIPTED assessment."},
+    {"name": "accuracy", "type": ["null", "double"], "default": null, "doc": "Accuracy 0-100."},
+    {"name": "fluency", "type": ["null", "double"], "default": null, "doc": "Fluency 0-100."},
+    {"name": "completeness", "type": ["null", "double"], "default": null, "doc": "Completeness 0-100; SCRIPTED only."},
+    {"name": "prosody", "type": ["null", "double"], "default": null, "doc": "Prosody 0-100."},
+    {"name": "pronScore", "type": ["null", "double"], "default": null, "doc": "Overall pronunciation score 0-100."},
+    {"name": "recognizedText", "type": ["null", "string"], "default": null, "doc": "Text Azure recognized."},
+    {"name": "words", "type": {"type": "array", "items": {
+        "type": "record", "name": "AssessedWordV1", "doc": "A word with its accuracy and phonemes.",
+        "fields": [
+          {"name": "word", "type": "string", "doc": "The word."},
+          {"name": "accuracy", "type": "double", "doc": "Accuracy 0-100."},
+          {"name": "errorType", "type": "string", "doc": "None, Mispronunciation, Omission, Insertion, UnexpectedBreak, MissingBreak or Monotone."},
+          {"name": "offsetMs", "type": "int", "default": 0, "doc": "Start, milliseconds from the beginning of the recording."},
+          {"name": "durationMs", "type": "int", "default": 0, "doc": "Length, milliseconds."},
+          {"name": "phonemes", "type": {"type": "array", "items": {
+              "type": "record", "name": "AssessedPhonemeV1", "doc": "A phoneme in IPA with its accuracy.",
+              "fields": [
+                {"name": "ipa", "type": "string", "doc": "Phoneme in IPA."},
+                {"name": "score", "type": "double", "doc": "Accuracy 0-100."}
+              ]}}, "default": [], "doc": "Phonemes of the word."}
+        ]}}, "default": [], "doc": "Words; empty when UNAVAILABLE."}
+  ]
+}
