@@ -1,0 +1,32 @@
+{
+  "type": "record",
+  "name": "TranscriptionCompletedV1",
+  "namespace": "com.toefly.events.speech",
+  "doc": "A recording of a Speaking submission was transcribed (toefly.speech.transcription-completed.v1); available=false when no recognizer produced text.",
+  "fields": [
+    {"name": "eventId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."},
+    {"name": "occurredAt", "type": {"type": "long", "logicalType": "timestamp-millis"}, "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."},
+    {"name": "userId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "Learner the event is about (sub of Keycloak); equals the partition key."},
+    {"name": "correlationId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "End-to-end chain identifier; equals ce_correlationid."},
+    {"name": "causationId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "ce_id of the event that caused this one; equals ce_causationid."},
+    {"name": "recordingId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "Recording."},
+    {"name": "submissionId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "Submission from the evaluation-requested command that triggered the work."},
+    {"name": "itemOrdinal", "type": ["null", "int"], "default": null, "doc": "Ordinal of the item the recording answers, from 1."},
+    {"name": "available", "type": "boolean", "default": true, "doc": "false when neither Whisper nor Azure returned text; the submission is deferred."},
+    {"name": "retryAfterSeconds", "type": ["null", "int"], "default": null, "doc": "When to try again if available is false."},
+    {"name": "text", "type": "string", "default": "", "doc": "Transcript; empty when not available."},
+    {"name": "words", "type": {"type": "array", "items": {
+        "type": "record", "name": "TranscribedWordV1", "doc": "A word with its time in the recording.",
+        "fields": [
+          {"name": "w", "type": "string", "doc": "The word as recognized."},
+          {"name": "startMs", "type": "int", "doc": "Start, milliseconds from the beginning of the recording."},
+          {"name": "endMs", "type": "int", "doc": "End, milliseconds from the beginning of the recording."},
+          {"name": "p", "type": ["null", "double"], "default": null, "doc": "Recognizer confidence 0-1, if known."}
+        ]}}, "default": [], "doc": "Words with timings."},
+    {"name": "durationMs", "type": "int", "default": 0, "doc": "Length of the recording, milliseconds."},
+    {"name": "language", "type": "string", "default": "en", "doc": "Language of the transcript."},
+    {"name": "provider", "type": ["null", "string"], "default": null, "doc": "Provider that produced the text (GROQ, AZURE_SPEECH)."},
+    {"name": "model", "type": ["null", "string"], "default": null, "doc": "Model that produced the text."},
+    {"name": "fallback", "type": "boolean", "default": false, "doc": "true when the text is the recognizedText of Azure because Whisper was unavailable (docs/06 section 5.5.4)."}
+  ]
+}

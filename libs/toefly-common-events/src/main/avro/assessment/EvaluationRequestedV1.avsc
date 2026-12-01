@@ -142,6 +142,15 @@
       },
       "default": [],
       "doc": "Reference sentences of Listen and Repeat; empty otherwise."
+    },
+    {
+      "name": "itemOrdinals",
+      "type": {
+        "type": "array",
+        "items": "int"
+      },
+      "default": [],
+      "doc": "Item ordinal of the recording at the same position in recordingIds; an item without a recording is left out."
     }
   ]
 }
