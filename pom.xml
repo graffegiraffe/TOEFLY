@@ -32,6 +32,7 @@
         <module>services/billing-service</module>
         <module>services/vocabulary-service</module>
         <module>services/tutor-agent-service</module>
+        <module>services/speech-service</module>
         <module>tools/service-archetype</module>
         <module>infra/keycloak/extensions</module>
     </modules>
