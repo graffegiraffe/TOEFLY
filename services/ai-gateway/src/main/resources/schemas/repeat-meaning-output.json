@@ -1,0 +1,13 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["meaningPreserved", "changedMeaningWords"],
+  "properties": {
+    "meaningPreserved": { "type": "boolean" },
+    "changedMeaningWords": {
+      "type": "array",
+      "maxItems": 20,
+      "items": { "type": "string", "maxLength": 40 }
+    }
+  }
+}

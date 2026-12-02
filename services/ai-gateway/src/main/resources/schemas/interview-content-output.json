@@ -1,0 +1,73 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "languageUse",
+    "topicDevelopment",
+    "answeredQuestion",
+    "comments",
+    "strengths",
+    "priorities",
+    "integrityFlags"
+  ],
+  "properties": {
+    "languageUse": { "$ref": "#/$defs/criterion" },
+    "topicDevelopment": { "$ref": "#/$defs/criterion" },
+    "answeredQuestion": {
+      "type": "string",
+      "enum": ["FULL", "PARTIAL", "NO"]
+    },
+    "score": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
+    "comments": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["quote", "category", "subcategory", "severity", "comment"],
+        "properties": {
+          "quote": { "type": "string", "maxLength": 120 },
+          "occurrence": { "type": "integer", "minimum": 1, "default": 1 },
+          "category": {
+            "type": "string",
+            "enum": ["GRAMMAR", "VOCABULARY", "SPELLING", "COHERENCE", "TASK_RESPONSE"]
+          },
+          "subcategory": { "type": "string", "maxLength": 60 },
+          "severity": { "type": "string", "enum": ["MINOR", "MAJOR", "CRITICAL"] },
+          "comment": { "type": "string", "maxLength": 400 },
+          "suggestion": { "type": ["string", "null"], "maxLength": 200 }
+        }
+      }
+    },
+    "strengths": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "type": "string", "maxLength": 200 }
+    },
+    "priorities": {
+      "type": "array",
+      "maxItems": 3,
+      "items": { "type": "string", "maxLength": 200 }
+    },
+    "integrityFlags": {
+      "type": "array",
+      "maxItems": 5,
+      "items": { "type": "string", "maxLength": 60 }
+    }
+  },
+  "$defs": {
+    "criterion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["level", "note"],
+      "properties": {
+        "level": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "note": { "type": "string", "maxLength": 240 }
+      }
+    }
+  }
+}
