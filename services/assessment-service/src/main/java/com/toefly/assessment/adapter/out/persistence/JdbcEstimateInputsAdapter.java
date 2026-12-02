@@ -109,6 +109,8 @@ public class JdbcEstimateInputsAdapter implements EstimateInputsRepository {
                 items.subList(0, Math.min(items.size(), BUILD_SENTENCE_ITEMS)),
                 List.of(),
                 List.of(),
+                List.of(),
+                List.of(),
                 asOf);
     }
 

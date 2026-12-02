@@ -29,6 +29,7 @@ class BandEstimateTest {
         assertThat(BandScale.ofTheta(1.30)).isCloseTo(4.63, within(0.01));
         assertThat(BandScale.ofTheta(0.80)).isCloseTo(4.24, within(0.01));
         assertThat(BandScale.ofShare(0.74)).isCloseTo(4.75, within(0.001));
+        assertThat(BandScale.ofShare(0.651)).isCloseTo(4.26, within(0.01));
         assertThat(BandScale.ofTheta(-9)).isEqualTo(1.0);
         assertThat(BandScale.ofShare(1.2)).isEqualTo(6.0);
         assertThat(Range80.of(4.18, 4.63, 5.11)).isEqualTo(new Range80(4.0, 5.0));
@@ -47,7 +48,7 @@ class BandEstimateTest {
     }
 
     @Test
-    @DisplayName("AC-13.01.1 sections with enough data are READY, Speaking needs data until phase 6")
+    @DisplayName("AC-13.01.1 sections with enough data are READY, including Speaking after enough sets")
     void computesSections() {
         EstimateInputs inputs = new EstimateInputs(
                 LONG_AGO,
@@ -57,6 +58,8 @@ class BandEstimateTest {
                 bas(24, 30),
                 List.of(3.5, 4.0),
                 List.of(3.0, 3.5),
+                List.of(3.4, 3.4, 3.4),
+                List.of(3.0, 3.0),
                 NOW);
         BandEstimate estimate = BandEstimate.compute(inputs, NOW);
         SectionEstimate reading = estimate.section(Section.READING);
@@ -68,8 +71,13 @@ class BandEstimateTest {
         assertThat(writing.ready()).isTrue();
         assertThat(writing.n()).isEqualTo(4);
         assertThat(writing.continuous()).isBetween(4.5, 5.5);
-        assertThat(estimate.section(Section.SPEAKING).ready()).isFalse();
-        assertThat(estimate.overall()).isNull();
+        SectionEstimate speaking = estimate.section(Section.SPEAKING);
+        assertThat(speaking.ready()).isTrue();
+        assertThat(speaking.n()).isEqualTo(5);
+        assertThat(speaking.continuous()).isCloseTo(4.26, within(0.01));
+        assertThat(speaking.low()).isEqualTo(4.0);
+        assertThat(speaking.high()).isEqualTo(4.5);
+        assertThat(estimate.overall()).isNotNull();
     }
 
     @Test
@@ -78,6 +86,8 @@ class BandEstimateTest {
         EstimateInputs fresh = new EstimateInputs(
                 NOW.minus(Duration.ofDays(2)),
                 Map.of(Section.READING, new EstimateInputs.Ability(1.0, 0.3, 50)),
+                List.of(),
+                List.of(4.0, 4.0),
                 List.of(),
                 List.of(4.0, 4.0),
                 List.of(),
@@ -90,10 +100,13 @@ class BandEstimateTest {
                 List.of(),
                 List.of(4.0),
                 List.of(),
+                List.of(4.0),
+                List.of(),
                 NOW);
         BandEstimate estimate = BandEstimate.compute(thin, NOW);
         assertThat(estimate.section(Section.LISTENING).remaining()).isEqualTo(8);
         assertThat(estimate.section(Section.WRITING).remaining()).isEqualTo(1);
+        assertThat(estimate.section(Section.SPEAKING).remaining()).isEqualTo(1);
         assertThat(estimate.section(Section.READING).remaining()).isEqualTo(20);
     }
 
@@ -103,6 +116,8 @@ class BandEstimateTest {
         EstimateInputs wide = new EstimateInputs(
                 null,
                 Map.of(Section.READING, new EstimateInputs.Ability(0.0, 2.5, 30)),
+                List.of(),
+                List.of(),
                 List.of(),
                 List.of(),
                 List.of(),
@@ -117,9 +132,28 @@ class BandEstimateTest {
     void weighsWriting() {
         assertThat(BandEstimate.weightedMean(List.of(4.0, 2.0))).isCloseTo(3.25, within(0.001));
         assertThat(BandEstimate.weightedShare(List.of(true, false))).isCloseTo(1 / 1.95, within(0.001));
-        EstimateInputs onlyWriting = new EstimateInputs(null, Map.of(), List.of(), List.of(4.0), List.of(4.0), NOW);
+        EstimateInputs onlyWriting =
+                new EstimateInputs(null, Map.of(), List.of(), List.of(4.0), List.of(4.0), List.of(), List.of(), NOW);
         SectionEstimate writing = BandEstimate.compute(onlyWriting, NOW).section(Section.WRITING);
         assertThat(writing.continuous()).isCloseTo(BandScale.ofShare(0.8), within(0.001));
+    }
+
+    @Test
+    @DisplayName("AC-13.01.2 Speaking weighs Listen and Repeat and Interview first versions (docs/03 §8.4)")
+    void weighsSpeaking() {
+        EstimateInputs onlySpeaking =
+                new EstimateInputs(null, Map.of(), List.of(), List.of(), List.of(), List.of(3.4), List.of(3.0), NOW);
+        SectionEstimate speaking = BandEstimate.compute(onlySpeaking, NOW).section(Section.SPEAKING);
+        assertThat(speaking.ready()).isTrue();
+        assertThat(speaking.n()).isEqualTo(2);
+        assertThat(speaking.continuous()).isCloseTo(BandScale.ofShare(35.8 / 55.0), within(0.001));
+
+        EstimateInputs onlyListenAndRepeat =
+                new EstimateInputs(null, Map.of(), List.of(), List.of(), List.of(), List.of(4.0, 4.0), List.of(), NOW);
+        SectionEstimate listenOnly =
+                BandEstimate.compute(onlyListenAndRepeat, NOW).section(Section.SPEAKING);
+        assertThat(listenOnly.ready()).isTrue();
+        assertThat(listenOnly.continuous()).isCloseTo(BandScale.ofShare(0.8), within(0.001));
     }
 
     @Test

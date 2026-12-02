@@ -1,10 +1,12 @@
 package com.toefly.assessment.adapter.in.web;
 
 import com.toefly.assessment.adapter.in.web.api.SubmissionsApi;
+import com.toefly.assessment.adapter.in.web.dto.AttachRecordingRequest;
 import com.toefly.assessment.adapter.in.web.dto.CreateSubmissionRequest;
 import com.toefly.assessment.adapter.in.web.dto.PageInfo;
 import com.toefly.assessment.adapter.in.web.dto.SaveDraftRequest;
 import com.toefly.assessment.adapter.in.web.dto.Submission;
+import com.toefly.assessment.adapter.in.web.dto.SubmissionResponse;
 import com.toefly.assessment.adapter.in.web.dto.SubmissionStatus;
 import com.toefly.assessment.adapter.in.web.dto.SubmissionSummaryPage;
 import com.toefly.assessment.adapter.in.web.dto.SubmissionVersion;
@@ -115,6 +117,21 @@ public class SubmissionController implements SubmissionsApi {
         return ResponseEntity.ok()
                 .eTag(ETags.of(saved.version()))
                 .body(AssessmentDtoMapper.version(saved.current(), view.evaluations(), null));
+    }
+
+    @Override
+    public ResponseEntity<SubmissionResponse> attachRecording(
+            String ifMatch, UUID submissionId, UUID itemId, AttachRecordingRequest request) {
+        Caller who = caller.get();
+        var attached =
+                commands.attachRecording(who, submissionId, itemId, request.getRecordingId(), ETags.version(ifMatch));
+        SubmissionView view = queries.get(who, submissionId);
+        return ResponseEntity.ok()
+                .eTag(ETags.of(view.submission().version()))
+                .body(new SubmissionResponse()
+                        .itemId(attached.itemId())
+                        .itemOrdinal(attached.itemOrdinal())
+                        .recordingId(attached.recordingId()));
     }
 
     @Override

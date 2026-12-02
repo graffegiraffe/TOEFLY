@@ -25,6 +25,7 @@ public final class Submission {
     private final @Nullable UUID examSessionId;
     private final Instant createdAt;
     private final List<SubmissionVersion> versions;
+    private final List<SubmissionResponse> responses;
     private int version;
 
     public Submission(
@@ -38,6 +39,7 @@ public final class Submission {
             @Nullable UUID examSessionId,
             Instant createdAt,
             List<SubmissionVersion> versions,
+            List<SubmissionResponse> responses,
             int version) {
         if (versions.isEmpty()) {
             throw new IllegalArgumentException("a submission has at least one version");
@@ -53,6 +55,7 @@ public final class Submission {
         this.createdAt = createdAt;
         this.versions = new ArrayList<>(versions);
         this.versions.sort(Comparator.comparingInt(SubmissionVersion::versionNo));
+        this.responses = new ArrayList<>(responses);
         this.version = version;
     }
 
@@ -76,11 +79,15 @@ public final class Submission {
                 examSessionId,
                 now,
                 List.of(SubmissionVersion.draft(1, "")),
+                List.of(),
                 0);
     }
 
     /** Autosave of the current draft; the timer counts only for the first version (AC-11.05.1). */
     public SubmissionVersion saveDraft(String text, int elapsedSeconds) {
+        if (taskType.speaking()) {
+            throw new SubmissionRuleException("conflict", "Speaking drafts use recordings, not text.");
+        }
         SubmissionVersion current = current();
         current.edit(
                 ResponseText.normalize(text),
@@ -90,14 +97,47 @@ public final class Submission {
         return current;
     }
 
+    /** Bind a recording to an item of the current Speaking draft (docs/05 §6.5). */
+    public SubmissionResponse attachRecording(UUID itemId, int itemOrdinal, UUID recordingId) {
+        if (!taskType.speaking()) {
+            throw new SubmissionRuleException("conflict", "Only Speaking submissions attach recordings.");
+        }
+        SubmissionVersion current = current();
+        if (current.status() != SubmissionStatus.DRAFT) {
+            throw new SubmissionRuleException(
+                    "submission-not-editable", "Version " + current.versionNo() + " is already submitted.");
+        }
+        for (int i = 0; i < responses.size(); i++) {
+            SubmissionResponse existing = responses.get(i);
+            if (existing.versionNo() == current.versionNo() && existing.itemId().equals(itemId)) {
+                SubmissionResponse updated = existing.withRecording(recordingId);
+                responses.set(i, updated);
+                version++;
+                return updated;
+            }
+        }
+        SubmissionResponse created =
+                SubmissionResponse.attach(id, current.versionNo(), itemId, itemOrdinal, recordingId);
+        responses.add(created);
+        version++;
+        return created;
+    }
+
     /** The learner hands in the current version; an empty response is allowed in Exam only (INV-SUB-06). */
     public SubmissionVersion submit(Instant now) {
         SubmissionVersion current = current();
         if (current.status() != SubmissionStatus.DRAFT) {
             throw new SubmissionRuleException("conflict", "Version " + current.versionNo() + " is already submitted.");
         }
-        if (mode == AttemptMode.PRACTICE && current.wordCount() < 1) {
-            throw new SubmissionRuleException("submission-not-ready", "Write at least one word before you submit.");
+        if (mode == AttemptMode.PRACTICE) {
+            if (taskType.writing() && current.wordCount() < 1) {
+                throw new SubmissionRuleException("submission-not-ready", "Write at least one word before you submit.");
+            }
+            if (taskType.speaking()
+                    && responsesOf(current.versionNo()).stream().noneMatch(r -> r.recordingId() != null)) {
+                throw new SubmissionRuleException(
+                        "submission-not-ready", "Record at least one answer before you submit.");
+            }
         }
         current.submit(now);
         version++;
@@ -230,6 +270,14 @@ public final class Submission {
 
     public List<SubmissionVersion> versions() {
         return List.copyOf(versions);
+    }
+
+    public List<SubmissionResponse> responses() {
+        return List.copyOf(responses);
+    }
+
+    public List<SubmissionResponse> responsesOf(int versionNo) {
+        return responses.stream().filter(r -> r.versionNo() == versionNo).toList();
     }
 
     public int version() {

@@ -15,6 +15,7 @@ import com.toefly.assessment.domain.evaluation.Severity;
 import com.toefly.assessment.domain.submission.AttemptMode;
 import com.toefly.assessment.domain.submission.ModelAnswer;
 import com.toefly.assessment.domain.submission.Submission;
+import com.toefly.assessment.domain.submission.SubmissionResponse;
 import com.toefly.assessment.domain.submission.SubmissionStatus;
 import com.toefly.assessment.domain.submission.SubmissionVersion;
 import com.toefly.assessment.domain.submission.TaskType;
@@ -73,6 +74,7 @@ public class JdbcSubmissionRepositoryAdapter implements SubmissionRepository {
                 .param("created", Timestamp.from(submission.createdAt()))
                 .update();
         submission.versions().forEach(v -> upsertVersion(submission.id(), v));
+        replaceResponses(submission);
     }
 
     @Override
@@ -91,6 +93,26 @@ public class JdbcSubmissionRepositoryAdapter implements SubmissionRepository {
             throw new ConcurrencyConflictException("submission " + submission.id() + " changed");
         }
         submission.versions().forEach(v -> upsertVersion(submission.id(), v));
+        replaceResponses(submission);
+    }
+
+    private void replaceResponses(Submission submission) {
+        jdbc.sql("DELETE FROM submission_response WHERE submission_id = :id")
+                .param("id", submission.id())
+                .update();
+        for (SubmissionResponse response : submission.responses()) {
+            jdbc.sql("""
+                            INSERT INTO submission_response (id, submission_id, version_no, item_id, item_ordinal, recording_id)
+                            VALUES (:id, :submission, :no, :item, :ordinal, :recording)
+                            """)
+                    .param("id", response.id())
+                    .param("submission", response.submissionId())
+                    .param("no", response.versionNo())
+                    .param("item", response.itemId())
+                    .param("ordinal", response.itemOrdinal())
+                    .param("recording", response.recordingId())
+                    .update();
+        }
     }
 
     private void upsertVersion(UUID submissionId, SubmissionVersion v) {
@@ -161,6 +183,22 @@ public class JdbcSubmissionRepositoryAdapter implements SubmissionRepository {
                     return null;
                 })
                 .list();
+        Map<UUID, List<SubmissionResponse>> responses = new HashMap<>();
+        jdbc.sql("SELECT * FROM submission_response WHERE submission_id IN (:ids) ORDER BY version_no, item_ordinal")
+                .param("ids", rows.stream().map(Row::id).toList())
+                .query((rs, n) -> {
+                    responses
+                            .computeIfAbsent(rs.getObject("submission_id", UUID.class), k -> new ArrayList<>())
+                            .add(new SubmissionResponse(
+                                    rs.getObject("id", UUID.class),
+                                    rs.getObject("submission_id", UUID.class),
+                                    rs.getInt("version_no"),
+                                    rs.getObject("item_id", UUID.class),
+                                    rs.getInt("item_ordinal"),
+                                    rs.getObject("recording_id", UUID.class)));
+                    return null;
+                })
+                .list();
         return rows.stream()
                 .map(r -> new Submission(
                         r.id,
@@ -173,6 +211,7 @@ public class JdbcSubmissionRepositoryAdapter implements SubmissionRepository {
                         r.exam,
                         r.created,
                         versions.getOrDefault(r.id, List.of()),
+                        responses.getOrDefault(r.id, List.of()),
                         r.version))
                 .toList();
     }

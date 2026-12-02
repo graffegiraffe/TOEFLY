@@ -128,6 +128,42 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /submissions/{submissionId}/responses/{itemId}:
+    parameters:
+      - { $ref: '#/components/parameters/SubmissionId' }
+      - name: itemId
+        in: path
+        required: true
+        schema: { type: string, format: uuid }
+    put:
+      tags: [Submissions]
+      operationId: attachRecording
+      summary: Привязать запись Speaking к пункту
+      description: |
+        Черновик Speaking: `recordingId` из speech-service. Запись синхронно не проверяется (этап 6, решение 7).
+        Сданная версия — `409 submission-not-editable`.
+      x-toefly-roles: [STUDENT]
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AttachRecordingRequest' }
+      responses:
+        '200':
+          description: Ответ пункта.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SubmissionResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /submissions/{submissionId}/submission:
     parameters:
       - { $ref: '#/components/parameters/SubmissionId' }
@@ -137,7 +173,7 @@ paths:
       summary: Сдать текущую версию на AI-проверку
       description: |
         Версия переходит в `SUBMITTED` и сразу в `EVALUATING`, публикуется `evaluation-requested`. Пустая версия в
-        Practice — `409 submission-not-ready`.
+        Practice — `409 submission-not-ready`. Speaking передаёт `recordingIds`, `itemOrdinals`, `referenceTexts`.
       x-toefly-roles: [STUDENT]
       x-toefly-idempotent: true
       parameters:
@@ -596,7 +632,7 @@ components:
       enum: [READING, LISTENING, WRITING, SPEAKING]
     TaskType:
       type: string
-      description: Открытые типы заданий канона (00-README §5.1); в 5b — Writing.
+      description: Открытые типы заданий канона (00-README §5.1); Writing и Speaking.
       enum: [WRITE_EMAIL, WRITE_ACADEMIC_DISCUSSION, LISTEN_AND_REPEAT, TAKE_AN_INTERVIEW, GRAMMAR_EXERCISE]
     AttemptMode:
       type: string
@@ -637,6 +673,20 @@ components:
       properties:
         text: { type: string, maxLength: 10000, description: 'До 5000 кодовых точек после нормализации NFC (INV-SUB-05).' }
         elapsedSeconds: { type: integer, minimum: 0, maximum: 86400 }
+    AttachRecordingRequest:
+      type: object
+      required: [recordingId]
+      additionalProperties: false
+      properties:
+        recordingId: { type: string, format: uuid }
+    SubmissionResponse:
+      type: object
+      required: [itemId, itemOrdinal]
+      additionalProperties: false
+      properties:
+        itemId: { type: string, format: uuid }
+        itemOrdinal: { type: integer, minimum: 1 }
+        recordingId: { type: [string, 'null'], format: uuid }
     TutorEvaluationRequest:
       type: object
       required: [versionNo, score]

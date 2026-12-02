@@ -3,6 +3,7 @@ package com.toefly.assessment.adapter.out.client;
 import com.toefly.assessment.application.port.out.AiGradingPort;
 import com.toefly.assessment.application.port.out.AiUnavailableException;
 import com.toefly.assessment.application.port.out.GradingRequest;
+import com.toefly.assessment.application.port.out.MeaningCheckRequest;
 import com.toefly.assessment.domain.evaluation.CriterionScore;
 import com.toefly.assessment.domain.evaluation.MistakeCategory;
 import com.toefly.assessment.domain.evaluation.Severity;
@@ -14,6 +15,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.RestClient;
@@ -40,18 +43,72 @@ public class AiGatewayGradingAdapter implements AiGradingPort {
 
     @Override
     public PassOutput grade(GradingRequest request) {
+        JsonNode response = complete(
+                request.useCase(),
+                request.promptKey(),
+                request.promptVersion(),
+                request.variables(),
+                request.userId(),
+                request.allowList(),
+                request.feature(),
+                request.idempotencyKey(),
+                request.passTag());
+        return request.taskType().speaking()
+                ? interviewPass(request.passTag(), response)
+                : writingPass(request.passTag(), response);
+    }
+
+    @Override
+    public Optional<Boolean> checkMeaning(MeaningCheckRequest request) {
+        Map<String, Object> variables = new LinkedHashMap<>();
+        variables.put("referenceText", request.referenceText());
+        variables.put("hypothesisText", request.hypothesisText());
+        try {
+            JsonNode response = complete(
+                    "REPEAT_MEANING_CHECK",
+                    "speaking.repeat.meaning",
+                    null,
+                    variables,
+                    request.userId(),
+                    List.of(),
+                    "speaking-review",
+                    request.idempotencyKey(),
+                    null);
+            JsonNode out = response.path("output");
+            if (out.path("meaningPreserved").isMissingNode()
+                    || out.path("meaningPreserved").isNull()) {
+                return Optional.empty();
+            }
+            return Optional.of(out.path("meaningPreserved").asBoolean());
+        } catch (AiUnavailableException unavailable) {
+            return Optional.empty();
+        }
+    }
+
+    private JsonNode complete(
+            String useCase,
+            String promptKey,
+            @Nullable Integer promptVersion,
+            Map<String, Object> variables,
+            UUID userId,
+            List<String> allowList,
+            String feature,
+            String idempotencyKey,
+            @Nullable String passTag) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("useCase", "WRITING_GRADING");
-        body.put("promptKey", request.promptKey());
-        body.put("promptVersion", request.promptVersion());
-        body.put("variables", request.variables());
-        body.put("userId", request.userId());
-        body.put("allowList", request.allowList());
-        body.put("feature", "writing-review");
+        body.put("useCase", useCase);
+        body.put("promptKey", promptKey);
+        body.put("promptVersion", promptVersion);
+        body.put("variables", variables);
+        body.put("userId", userId);
+        body.put("allowList", allowList);
+        body.put("feature", feature);
         body.put("priority", "GRADING");
         body.put("maxWaitMs", MAX_WAIT_MS);
-        body.put("idempotencyKey", request.idempotencyKey());
-        body.put("passTag", request.passTag());
+        body.put("idempotencyKey", idempotencyKey);
+        if (passTag != null) {
+            body.put("passTag", passTag);
+        }
         JsonNode response;
         try {
             String raw = ai.post()
@@ -81,10 +138,14 @@ public class AiGatewayGradingAdapter implements AiGradingPort {
                 || response.path("output").isNull()) {
             throw new AiUnavailableException("ai-gateway returned no structured output", null, true);
         }
-        return pass(request.passTag(), response);
+        return response;
     }
 
     public static PassOutput pass(String passTag, JsonNode response) {
+        return writingPass(passTag, response);
+    }
+
+    public static PassOutput writingPass(String passTag, JsonNode response) {
         JsonNode out = response.path("output");
         JsonNode stamp = response.path("aiStamp");
         List<CriterionScore> criteria = new ArrayList<>();
@@ -127,6 +188,71 @@ public class AiGatewayGradingAdapter implements AiGradingPort {
                 stamp.path("provider").asString(""),
                 stamp.path("model").asString(""),
                 stamp.path("degraded").asBoolean(false));
+    }
+
+    /** Interview content pass: Language use / Topic development (docs/06 §5.5.3). */
+    public static PassOutput interviewPass(String passTag, JsonNode response) {
+        JsonNode out = response.path("output");
+        JsonNode stamp = response.path("aiStamp");
+        int languageUse = clamp(level(out.path("languageUse")));
+        int topicDevelopment = clamp(level(out.path("topicDevelopment")));
+        List<CriterionScore> criteria = List.of(
+                new CriterionScore(
+                        "languageUse",
+                        languageUse,
+                        out.path("languageUse").path("note").asString("")),
+                new CriterionScore(
+                        "topicDevelopment",
+                        topicDevelopment,
+                        out.path("topicDevelopment").path("note").asString("")));
+        int score = out.path("score").isMissingNode() || out.path("score").isNull()
+                ? (int) Math.round((languageUse + topicDevelopment) / 2.0)
+                : clamp(out.path("score").asInt(0));
+        List<RawComment> comments = new ArrayList<>();
+        for (JsonNode c : out.path("comments")) {
+            comments.add(new RawComment(
+                    c.path("quote").asString(""),
+                    c.path("occurrence").asInt(1),
+                    category(c.path("category").asString("GRAMMAR")),
+                    c.path("subcategory").asString("OTHER"),
+                    severity(c.path("severity").asString("MINOR")),
+                    c.path("comment").asString(""),
+                    c.path("suggestion").isMissingNode()
+                            ? null
+                            : c.path("suggestion").asString(null)));
+        }
+        List<String> flags = new ArrayList<>(strings(out.path("integrityFlags")));
+        String answered = out.path("answeredQuestion").asString("FULL");
+        if ("NO".equalsIgnoreCase(answered)) {
+            flags.add("ANSWERED_NO");
+        } else if ("PARTIAL".equalsIgnoreCase(answered)) {
+            flags.add("ANSWERED_PARTIAL");
+        }
+        return new PassOutput(
+                passTag,
+                score,
+                criteria,
+                List.of(),
+                comments,
+                strings(out.path("strengths")),
+                strings(out.path("priorities")),
+                flags,
+                "answeredQuestion=" + answered,
+                stamp.path("promptKey").asString("speaking.interview.content"),
+                stamp.path("promptVersion").asInt(0),
+                stamp.path("provider").asString(""),
+                stamp.path("model").asString(""),
+                stamp.path("degraded").asBoolean(false));
+    }
+
+    private static int level(JsonNode criterion) {
+        if (criterion.isMissingNode() || criterion.isNull()) {
+            return 0;
+        }
+        if (criterion.isIntegralNumber() || criterion.isFloatingPointNumber()) {
+            return criterion.asInt(0);
+        }
+        return criterion.path("level").asInt(0);
     }
 
     /** A category outside the Writing list is mapped to the closest one; punctuation and register are grammar. */
