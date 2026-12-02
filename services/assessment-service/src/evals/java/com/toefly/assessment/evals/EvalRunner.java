@@ -52,7 +52,8 @@ public final class EvalRunner {
                 type == TaskType.WRITE_EMAIL ? 0 : 100,
                 type.timeLimitSeconds(),
                 null,
-                null);
+                null,
+                List.of());
         String text = ResponseText.normalize(c.text());
         GradingResult result = grader.grade(new GradingInput(
                 UUID.nameUUIDFromBytes(c.id().getBytes(java.nio.charset.StandardCharsets.UTF_8)),

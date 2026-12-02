@@ -40,9 +40,36 @@ public record EvalReport(
                 cases);
     }
 
+    static EvalReport speaking(
+            String suite, String promptKey, int version, Map<String, Double> metrics, List<CaseResult> cases) {
+        String artifactSha = suite.startsWith("speaking-repeat")
+                ? currentSpeakingThresholdsSha256()
+                : currentPromptSha256(promptKey, version);
+        return new EvalReport(
+                suite,
+                promptKey,
+                version,
+                artifactSha,
+                suite.startsWith("speaking-repeat") ? currentPromptSha256("speaking.repeat.meaning", 1) : "",
+                "FULL",
+                Instant.now(),
+                metrics,
+                SpeakingMetrics.thresholds(suite),
+                SpeakingMetrics.passed(suite, metrics),
+                cases);
+    }
+
     static String currentPromptSha256(String key, int version) {
         try {
             return EvalDataset.sha256(Files.readAllBytes(EvalSupport.prompt(key, version)));
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+    }
+
+    static String currentSpeakingThresholdsSha256() {
+        try {
+            return EvalDataset.sha256(Files.readAllBytes(EvalSupport.speakingThresholds()));
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
@@ -56,6 +83,13 @@ public record EvalReport(
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
+    }
+
+    static String expectedArtifactSha256(EvalReport report) {
+        if (report.suite().startsWith("speaking-repeat")) {
+            return currentSpeakingThresholdsSha256();
+        }
+        return currentPromptSha256(report.promptKey(), report.promptVersion());
     }
 
     /** Body of {@code POST /api/v1/admin/ai/eval-runs}. */
