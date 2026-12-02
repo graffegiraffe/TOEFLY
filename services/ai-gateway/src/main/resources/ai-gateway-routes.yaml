@@ -179,13 +179,13 @@ routes:
     temperature: 0.0
     maxOutputTokens: 0
     cacheable: false
-    timeout: PT60S
+    timeout: PT30S
   - useCase: PRONUNCIATION
     candidates: ["AZURE_SPEECH:pronunciation-assessment"]
     temperature: 0.0
     maxOutputTokens: 0
     cacheable: false
-    timeout: PT60S
+    timeout: PT45S
   - useCase: TTS
     candidates: ["AZURE_SPEECH:neural-tts"]
     temperature: 0.0
