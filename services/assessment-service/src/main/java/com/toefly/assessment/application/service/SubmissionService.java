@@ -15,17 +15,19 @@ import com.toefly.assessment.domain.evaluation.Evaluation;
 import com.toefly.assessment.domain.evaluation.EvaluatorType;
 import com.toefly.assessment.domain.submission.ModelAnswer;
 import com.toefly.assessment.domain.submission.Submission;
+import com.toefly.assessment.domain.submission.SubmissionResponse;
 import com.toefly.assessment.domain.submission.SubmissionRuleException;
 import com.toefly.assessment.domain.submission.SubmissionVersion;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
-/** The Writing loop: create, autosave, submit, revise, tutor score (docs/05-api-contracts.md §6.5). */
+/** The Writing and Speaking loop: create, autosave, attach, submit, revise, tutor score (docs/05 §6.5). */
 @Service
 class SubmissionService implements SubmissionCommandUseCase {
 
@@ -83,6 +85,21 @@ class SubmissionService implements SubmissionCommandUseCase {
     public Submission saveDraft(
             Caller caller, UUID submissionId, String text, int elapsedSeconds, @Nullable Integer expectedVersion) {
         return change(caller, submissionId, expectedVersion, submission -> submission.saveDraft(text, elapsedSeconds));
+    }
+
+    @Override
+    public SubmissionResponse attachRecording(
+            Caller caller, UUID submissionId, UUID itemId, UUID recordingId, @Nullable Integer expectedVersion) {
+        AtomicReference<SubmissionResponse> attached = new AtomicReference<>();
+        change(caller, submissionId, expectedVersion, submission -> {
+            TaskContent task = content.load(submission.itemSetId())
+                    .orElseThrow(() -> new SubmissionRuleException(
+                            "item-set-unavailable", "This task is not available any more."));
+            TaskContent.Item item = task.item(itemId)
+                    .orElseThrow(() -> new SubmissionRuleException("not-found", "This item is not part of the set."));
+            attached.set(submission.attachRecording(itemId, item.ordinal(), recordingId));
+        });
+        return attached.get();
     }
 
     /** SUBMITTED and at once EVALUATING with the command in the outbox (rights are not checked yet, decision 7). */

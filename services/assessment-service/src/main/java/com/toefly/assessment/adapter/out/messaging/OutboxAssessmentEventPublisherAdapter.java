@@ -2,11 +2,13 @@ package com.toefly.assessment.adapter.out.messaging;
 
 import com.toefly.assessment.application.port.out.AssessmentEventPublisherPort;
 import com.toefly.assessment.application.port.out.Cause;
+import com.toefly.assessment.application.port.out.TaskContentPort;
 import com.toefly.assessment.domain.estimate.BandEstimate;
 import com.toefly.assessment.domain.estimate.SectionEstimate;
 import com.toefly.assessment.domain.evaluation.Evaluation;
 import com.toefly.assessment.domain.evaluation.InlineAnnotation;
 import com.toefly.assessment.domain.submission.Submission;
+import com.toefly.assessment.domain.submission.SubmissionResponse;
 import com.toefly.common.outbox.IntegrationEvent;
 import com.toefly.common.outbox.IntegrationEventPublisher;
 import com.toefly.events.assessment.BandEstimateUpdatedV1;
@@ -23,6 +25,7 @@ import com.toefly.events.common.SubmissionStatus;
 import com.toefly.events.common.TaskType;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -41,10 +44,13 @@ public class OutboxAssessmentEventPublisherAdapter implements AssessmentEventPub
     static final String BAND_ESTIMATE_UPDATED = "toefly.assessment.band-estimate-updated.v1";
 
     private final IntegrationEventPublisher publisher;
+    private final TaskContentPort content;
     private final Clock clock;
 
-    public OutboxAssessmentEventPublisherAdapter(IntegrationEventPublisher publisher, Clock clock) {
+    public OutboxAssessmentEventPublisherAdapter(
+            IntegrationEventPublisher publisher, TaskContentPort content, Clock clock) {
         this.publisher = publisher;
+        this.content = content;
         this.clock = clock;
     }
 
@@ -52,6 +58,7 @@ public class OutboxAssessmentEventPublisherAdapter implements AssessmentEventPub
     public void evaluationRequested(Submission submission, int versionNo, int attemptNo, Cause cause) {
         UUID eventId = UUID.randomUUID();
         Instant now = clock.instant();
+        List<SubmissionResponse> spoken = spoken(submission, versionNo);
         publish(
                 eventId,
                 EVALUATION_REQUESTED,
@@ -70,9 +77,32 @@ public class OutboxAssessmentEventPublisherAdapter implements AssessmentEventPub
                         .setRubricId(submission.taskType().rubricId())
                         .setMode(AttemptMode.valueOf(submission.mode().name()))
                         .setAttemptNo(attemptNo)
-                        .setRecordingIds(List.of())
-                        .setReferenceTexts(List.of())
+                        .setRecordingIds(spoken.stream()
+                                .map(SubmissionResponse::recordingId)
+                                .toList())
+                        .setItemOrdinals(spoken.stream()
+                                .map(SubmissionResponse::itemOrdinal)
+                                .toList())
+                        .setReferenceTexts(referenceTexts(submission, spoken))
                         .build());
+    }
+
+    private List<String> referenceTexts(Submission submission, List<SubmissionResponse> spoken) {
+        if (spoken.isEmpty()
+                || submission.taskType() != com.toefly.assessment.domain.submission.TaskType.LISTEN_AND_REPEAT) {
+            return List.of();
+        }
+        return content.load(submission.itemSetId())
+                .map(task -> task.referenceTexts(
+                        spoken.stream().map(SubmissionResponse::itemId).toList()))
+                .orElse(List.of());
+    }
+
+    private static List<SubmissionResponse> spoken(Submission submission, int versionNo) {
+        return submission.responsesOf(versionNo).stream()
+                .filter(r -> r.recordingId() != null)
+                .sorted(Comparator.comparingInt(SubmissionResponse::itemOrdinal))
+                .toList();
     }
 
     @Override

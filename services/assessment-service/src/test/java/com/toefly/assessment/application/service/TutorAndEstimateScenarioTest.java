@@ -15,6 +15,7 @@ import com.toefly.assessment.application.port.in.TutorEvaluationCommand;
 import com.toefly.assessment.application.port.out.Cause;
 import com.toefly.assessment.domain.estimate.BandEstimate;
 import com.toefly.assessment.domain.estimate.Section;
+import com.toefly.assessment.domain.estimate.SectionEstimate;
 import com.toefly.assessment.domain.evaluation.Evaluation;
 import com.toefly.assessment.domain.evaluation.EvaluatorType;
 import com.toefly.assessment.domain.submission.Submission;
@@ -115,5 +116,56 @@ class TutorAndEstimateScenarioTest {
         List<Integer> remaining =
                 estimate.sections().stream().map(s -> s.remaining()).toList();
         assertThat(remaining).containsExactly(20, 20, 2, 2);
+    }
+
+    @Test
+    @DisplayName("AC-13.01.2 Speaking first-version scores make the section READY after the warm-up")
+    void speakingEstimateUsesFirstVersions() {
+        app.estimateService.onboardingCompleted(STUDENT, app.clock.now.minus(Duration.ofDays(10)), Cause.none());
+        scoredSpeaking(Fakes.REPEAT_SET, 3.5);
+        scoredSpeaking(Fakes.INTERVIEW_SET, 3.0);
+        BandEstimate estimate = app.estimateService.current(STUDENT_CALLER, null);
+        assertThat(app.submissions.firstVersionScores(
+                        STUDENT, com.toefly.assessment.domain.submission.TaskType.LISTEN_AND_REPEAT, 5))
+                .containsExactly(3.5);
+        assertThat(app.submissions.firstVersionScores(
+                        STUDENT, com.toefly.assessment.domain.submission.TaskType.TAKE_AN_INTERVIEW, 5))
+                .containsExactly(3.0);
+        SectionEstimate speaking = estimate.section(Section.SPEAKING);
+        assertThat(speaking.ready()).isTrue();
+        assertThat(speaking.n()).isEqualTo(2);
+    }
+
+    private void scoredSpeaking(UUID itemSetId, double score) {
+        Submission submission = app.commands.create(
+                STUDENT_CALLER,
+                new com.toefly.assessment.application.port.in.CreateSubmissionCommand(
+                        itemSetId, null, null, com.toefly.assessment.domain.submission.AttemptMode.PRACTICE));
+        UUID item = itemSetId.equals(Fakes.REPEAT_SET) ? Fakes.REPEAT_ITEM_1 : Fakes.INTERVIEW_ITEM_1;
+        app.commands.attachRecording(STUDENT_CALLER, submission.id(), item, UUID.randomUUID(), null);
+        app.commands.submit(STUDENT_CALLER, submission.id());
+        app.submissions.saveEvaluation(new Evaluation(
+                UUID.randomUUID(),
+                submission.id(),
+                1,
+                EvaluatorType.AI,
+                null,
+                submission.taskType().rubricId(),
+                score,
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                List.of(),
+                null,
+                false,
+                List.of(),
+                List.of(),
+                null,
+                0,
+                null,
+                false,
+                app.clock.now));
+        app.estimateService.recomputeNow(STUDENT);
     }
 }

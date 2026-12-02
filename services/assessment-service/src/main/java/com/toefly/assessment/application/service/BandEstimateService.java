@@ -121,6 +121,8 @@ class BandEstimateService implements BandEstimateUseCase {
                 base.buildSentenceItems(),
                 submissions.firstVersionScores(userId, TaskType.WRITE_EMAIL, WRITING_WINDOW),
                 submissions.firstVersionScores(userId, TaskType.WRITE_ACADEMIC_DISCUSSION, WRITING_WINDOW),
+                submissions.firstVersionScores(userId, TaskType.LISTEN_AND_REPEAT, WRITING_WINDOW),
+                submissions.firstVersionScores(userId, TaskType.TAKE_AN_INTERVIEW, WRITING_WINDOW),
                 base.asOf());
         return BandEstimate.compute(full, now);
     }

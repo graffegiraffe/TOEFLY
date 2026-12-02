@@ -6,8 +6,10 @@ import com.toefly.assessment.application.port.out.DependencyUnavailableException
 import com.toefly.assessment.application.port.out.TaskContent;
 import com.toefly.assessment.application.port.out.TaskContentPort;
 import com.toefly.assessment.domain.submission.TaskType;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -19,8 +21,10 @@ import org.springframework.web.client.RestClientException;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Writing tasks from {@code GET /internal/v1/item-sets/{id}} of content-service with the service token, cached for
- * 10 minutes (docs/05-api-contracts.md §9.3.1). The payload follows content/schemas/payload/WRITE_*.schema.json.
+ * Writing and Speaking tasks from {@code GET /internal/v1/item-sets/{id}} of content-service with the service token,
+ * cached for 10 minutes (docs/05-api-contracts.md §9.3.1). Writing follows content/schemas/payload/WRITE_*.schema.json;
+ * Speaking follows LISTEN_AND_REPEAT / TAKE_AN_INTERVIEW. Item ids come from the stamped {@code itemId} on each
+ * payload item (content item table), else a stable fallback from the set id and ordinal.
  */
 public class ContentTaskAdapter implements TaskContentPort {
 
@@ -66,6 +70,38 @@ public class ContentTaskAdapter implements TaskContentPort {
 
     public static TaskContent task(UUID itemSetId, JsonNode set) {
         TaskType type = TaskType.valueOf(set.path("taskType").asString());
+        if (type.speaking()) {
+            return speaking(itemSetId, set, type);
+        }
+        return writing(itemSetId, set, type);
+    }
+
+    private static TaskContent speaking(UUID itemSetId, JsonNode set, TaskType type) {
+        JsonNode payload = set.path("payload");
+        List<TaskContent.Item> items = new ArrayList<>();
+        for (JsonNode node : payload.path("items")) {
+            int ordinal = node.path("ordinal").asInt();
+            items.add(new TaskContent.Item(
+                    itemId(itemSetId, node, ordinal), ordinal, node.path("text").asString(""), modelText(node)));
+        }
+        items.sort(Comparator.comparingInt(TaskContent.Item::ordinal));
+        String scenario = clean(payload.path("stimulus").path("scenario").asString(""));
+        return new TaskContent(
+                itemSetId,
+                set.path("version").asInt(1),
+                type,
+                scenario,
+                List.of(),
+                List.of(),
+                0,
+                0,
+                type.timeLimitSeconds(),
+                null,
+                null,
+                items);
+    }
+
+    private static TaskContent writing(UUID itemSetId, JsonNode set, TaskType type) {
         JsonNode payload = set.path("payload");
         JsonNode stimulus = payload.path("stimulus");
         JsonNode item = payload.path("items").path(0);
@@ -138,11 +174,31 @@ public class ContentTaskAdapter implements TaskContentPort {
                 minWords,
                 limit,
                 text(model.path("text")),
-                text(model.path("source")));
+                text(model.path("source")),
+                List.of());
+    }
+
+    private static UUID itemId(UUID itemSetId, JsonNode item, int ordinal) {
+        String stamped = text(item.path("itemId"));
+        if (stamped == null) {
+            stamped = text(item.path("id"));
+        }
+        if (stamped != null) {
+            return UUID.fromString(stamped);
+        }
+        return UUID.nameUUIDFromBytes((itemSetId + "#" + ordinal).getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static @Nullable String modelText(JsonNode item) {
+        JsonNode model = item.path("modelAnswer");
+        if (model.isMissingNode() || model.isNull()) {
+            model = item.path("modelAnswers").path(0);
+        }
+        return text(model.path("text"));
     }
 
     private static @Nullable String text(JsonNode node) {
-        return node.isMissingNode() || node.isNull() ? null : node.asString();
+        return node.isMissingNode() || node.isNull() || node.asString().isBlank() ? null : node.asString();
     }
 
     /** Line breaks of PDF extraction inside a sentence become spaces. */

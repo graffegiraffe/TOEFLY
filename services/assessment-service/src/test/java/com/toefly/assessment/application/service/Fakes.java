@@ -11,6 +11,7 @@ import com.toefly.assessment.application.port.out.DeferredEvaluationRepository;
 import com.toefly.assessment.application.port.out.EstimateInputsRepository;
 import com.toefly.assessment.application.port.out.GradingRequest;
 import com.toefly.assessment.application.port.out.IdempotencyStorePort;
+import com.toefly.assessment.application.port.out.SpeechPartialResultRepository;
 import com.toefly.assessment.application.port.out.SubmissionRepository;
 import com.toefly.assessment.application.port.out.TaskContent;
 import com.toefly.assessment.application.port.out.TaskContentPort;
@@ -29,9 +30,12 @@ import com.toefly.assessment.domain.grading.BulletCoverage;
 import com.toefly.assessment.domain.grading.PassOutput;
 import com.toefly.assessment.domain.grading.RawComment;
 import com.toefly.assessment.domain.grading.Taxonomy;
+import com.toefly.assessment.domain.speaking.SpeakingThresholds;
+import com.toefly.assessment.domain.speaking.SpeechPartialResult;
 import com.toefly.assessment.domain.submission.DeferredEvaluation;
 import com.toefly.assessment.domain.submission.ModelAnswer;
 import com.toefly.assessment.domain.submission.Submission;
+import com.toefly.assessment.domain.submission.SubmissionResponse;
 import com.toefly.assessment.domain.submission.TaskType;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
@@ -69,6 +73,11 @@ final class Fakes {
     static final UUID STRANGER = UUID.fromString("00000000-0000-0000-0000-00000000000c");
     static final UUID DISCUSSION_SET = UUID.fromString("00000000-0000-0000-0000-0000000000d1");
     static final UUID EMAIL_SET = UUID.fromString("00000000-0000-0000-0000-0000000000e1");
+    static final UUID REPEAT_SET = UUID.fromString("00000000-0000-0000-0000-0000000000f1");
+    static final UUID INTERVIEW_SET = UUID.fromString("00000000-0000-0000-0000-0000000000f2");
+    static final UUID REPEAT_ITEM_1 = UUID.fromString("00000000-0000-0000-0000-0000000000a1");
+    static final UUID REPEAT_ITEM_2 = UUID.fromString("00000000-0000-0000-0000-0000000000a2");
+    static final UUID INTERVIEW_ITEM_1 = UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     static final Caller STUDENT_CALLER = new Caller(STUDENT, Set.of(Caller.Role.STUDENT));
     static final Caller TUTOR_CALLER = new Caller(TUTOR, Set.of(Caller.Role.TUTOR));
     static final Caller STRANGER_CALLER = new Caller(STRANGER, Set.of(Caller.Role.STUDENT));
@@ -86,9 +95,10 @@ final class Fakes {
     final Deferred deferred = new Deferred();
     final Estimates estimates = new Estimates();
     final Links links = new Links();
-    final Events events = new Events();
     final Content content = new Content();
+    final Events events = new Events(content);
     final ScriptedAi ai = new ScriptedAi();
+    final SpeechPartials speechPartials = new SpeechPartials();
     final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     final Transactions transactions = new Transactions(new NoTransactions());
     final Access access = new Access(links);
@@ -101,13 +111,18 @@ final class Fakes {
                             new GradingKit.Anchor("A", 3, "t", "three", "why"),
                             new GradingKit.Anchor("B", 4, "t", "four", "why"),
                             new GradingKit.Anchor("B", 2, "t", "two", "why"))));
+    final SpeakingThresholds speakingThresholds = SpeakingThresholds.defaults();
     final BandEstimateService estimateService =
             new BandEstimateService(estimates, submissions, events, access, transactions, clock);
     final WritingGrader grader = new WritingGrader(ai, kit);
+    final SpeakingGrader speakingGrader = new SpeakingGrader(ai, speakingThresholds);
+    final EvaluationCompletion completion =
+            new EvaluationCompletion(submissions, deferred, events, estimateService, clock, meters);
     final SubmissionService commands =
             new SubmissionService(submissions, content, events, estimateService, access, transactions, clock);
-    final EvaluationService worker =
-            new EvaluationService(submissions, deferred, content, grader, events, estimateService, clock, meters);
+    final EvaluationService worker = new EvaluationService(submissions, content, grader, completion);
+    final SpeakingEvaluationAssembler speaking = new SpeakingEvaluationAssembler(
+            submissions, speechPartials, content, speakingGrader, completion, speakingThresholds, clock);
     final DeferredEvaluationService retries =
             new DeferredEvaluationService(deferred, submissions, events, transactions, clock, meters);
     final SubmissionQueryService queries = new SubmissionQueryService(submissions, deferred, content, access);
@@ -331,6 +346,57 @@ final class Fakes {
         }
     }
 
+    static final class SpeechPartials implements SpeechPartialResultRepository {
+        final Map<String, SpeechPartialResult> rows = new LinkedHashMap<>();
+
+        static String key(UUID submissionId, int versionNo, UUID recordingId) {
+            return submissionId + "/" + versionNo + "/" + recordingId;
+        }
+
+        @Override
+        public void upsert(SpeechPartialResult result) {
+            rows.put(key(result.submissionId(), result.versionNo(), result.recordingId()), result);
+        }
+
+        @Override
+        public Optional<SpeechPartialResult> find(UUID submissionId, int versionNo, UUID recordingId) {
+            return Optional.ofNullable(rows.get(key(submissionId, versionNo, recordingId)));
+        }
+
+        @Override
+        public List<SpeechPartialResult> list(UUID submissionId, int versionNo) {
+            return rows.values().stream()
+                    .filter(r -> r.submissionId().equals(submissionId) && r.versionNo() == versionNo)
+                    .sorted(Comparator.comparingInt(SpeechPartialResult::itemOrdinal))
+                    .toList();
+        }
+
+        @Override
+        public void deleteAll(UUID submissionId, int versionNo) {
+            rows.entrySet()
+                    .removeIf(e -> e.getValue().submissionId().equals(submissionId)
+                            && e.getValue().versionNo() == versionNo);
+        }
+
+        @Override
+        public List<SubmissionVersionRef> awaitingSinceBefore(Instant before) {
+            Map<String, Instant> oldest = new LinkedHashMap<>();
+            Map<String, SubmissionVersionRef> refs = new LinkedHashMap<>();
+            for (SpeechPartialResult row : rows.values()) {
+                String key = row.submissionId() + "/" + row.versionNo();
+                Instant previous = oldest.get(key);
+                if (previous == null || row.updatedAt().isBefore(previous)) {
+                    oldest.put(key, row.updatedAt());
+                    refs.put(key, new SubmissionVersionRef(row.submissionId(), row.versionNo()));
+                }
+            }
+            return refs.entrySet().stream()
+                    .filter(e -> oldest.get(e.getKey()).isBefore(before))
+                    .map(Map.Entry::getValue)
+                    .toList();
+        }
+    }
+
     static final class Deferred implements DeferredEvaluationRepository {
         final Map<String, DeferredEvaluation> rows = new LinkedHashMap<>();
 
@@ -401,6 +467,8 @@ final class Fakes {
                     bas.getOrDefault(userId, List.of()),
                     List.of(),
                     List.of(),
+                    List.of(),
+                    List.of(),
                     asOf);
         }
 
@@ -448,21 +516,56 @@ final class Fakes {
             UUID submissionId,
             int versionNo,
             int attemptNo,
-            @Nullable Evaluation evaluation) {}
+            @Nullable Evaluation evaluation,
+            List<UUID> recordingIds,
+            List<Integer> itemOrdinals,
+            List<String> referenceTexts) {}
 
     static final class Events implements AssessmentEventPublisherPort {
         final List<Published> published = new ArrayList<>();
         final List<BandEstimate> estimates = new ArrayList<>();
+        private final Content content;
+
+        Events(Content content) {
+            this.content = content;
+        }
 
         @Override
         public void evaluationRequested(Submission submission, int versionNo, int attemptNo, Cause cause) {
-            published.add(new Published("evaluation-requested", submission.id(), versionNo, attemptNo, null));
+            var spoken = submission.responsesOf(versionNo).stream()
+                    .filter(r -> r.recordingId() != null)
+                    .sorted(Comparator.comparingInt(SubmissionResponse::itemOrdinal))
+                    .toList();
+            List<UUID> recordings =
+                    spoken.stream().map(SubmissionResponse::recordingId).toList();
+            List<Integer> ordinals =
+                    spoken.stream().map(SubmissionResponse::itemOrdinal).toList();
+            List<String> references = content.load(submission.itemSetId())
+                    .map(task -> task.referenceTexts(
+                            spoken.stream().map(SubmissionResponse::itemId).toList()))
+                    .orElse(List.of());
+            published.add(new Published(
+                    "evaluation-requested",
+                    submission.id(),
+                    versionNo,
+                    attemptNo,
+                    null,
+                    recordings,
+                    ordinals,
+                    references));
         }
 
         @Override
         public void submissionEvaluated(Submission submission, Evaluation evaluation, Cause cause) {
-            published.add(
-                    new Published("submission-evaluated", submission.id(), evaluation.versionNo(), 0, evaluation));
+            published.add(new Published(
+                    "submission-evaluated",
+                    submission.id(),
+                    evaluation.versionNo(),
+                    0,
+                    evaluation,
+                    List.of(),
+                    List.of(),
+                    List.of()));
         }
 
         @Override
@@ -496,7 +599,8 @@ final class Fakes {
                         100,
                         600,
                         "Model answer",
-                        "BOOK"));
+                        "BOOK",
+                        List.of()));
             }
             if (itemSetId.equals(EMAIL_SET)) {
                 return Optional.of(new TaskContent(
@@ -510,7 +614,41 @@ final class Fakes {
                         0,
                         420,
                         null,
-                        null));
+                        null,
+                        List.of()));
+            }
+            if (itemSetId.equals(REPEAT_SET)) {
+                return Optional.of(new TaskContent(
+                        REPEAT_SET,
+                        1,
+                        TaskType.LISTEN_AND_REPEAT,
+                        "At the library",
+                        List.of(),
+                        List.of(),
+                        0,
+                        0,
+                        0,
+                        null,
+                        null,
+                        List.of(
+                                new TaskContent.Item(REPEAT_ITEM_1, 1, "The books are on the table.", null),
+                                new TaskContent.Item(REPEAT_ITEM_2, 3, "Please return them tomorrow.", null))));
+            }
+            if (itemSetId.equals(INTERVIEW_SET)) {
+                return Optional.of(new TaskContent(
+                        INTERVIEW_SET,
+                        1,
+                        TaskType.TAKE_AN_INTERVIEW,
+                        "Campus life",
+                        List.of(),
+                        List.of(),
+                        0,
+                        0,
+                        0,
+                        null,
+                        null,
+                        List.of(new TaskContent.Item(
+                                INTERVIEW_ITEM_1, 1, "Tell me about your hometown.", "I grew up in a small town."))));
             }
             return Optional.empty();
         }
@@ -520,9 +658,16 @@ final class Fakes {
     static final class ScriptedAi implements AiGradingPort {
         final Map<String, Deque<Object>> answers = new ConcurrentHashMap<>();
         final List<GradingRequest> requests = java.util.Collections.synchronizedList(new ArrayList<>());
+        final Deque<Object> meaningAnswers = new ArrayDeque<>();
+        final List<com.toefly.assessment.application.port.out.MeaningCheckRequest> meaningRequests =
+                java.util.Collections.synchronizedList(new ArrayList<>());
 
         void answer(String tag, Object... outputs) {
             answers.computeIfAbsent(tag, k -> new ArrayDeque<>()).addAll(List.of(outputs));
+        }
+
+        void meaning(Boolean... outputs) {
+            meaningAnswers.addAll(List.of(outputs));
         }
 
         void unavailable(Duration retryAfter) {
@@ -543,6 +688,17 @@ final class Fakes {
                 throw failure;
             }
             return (PassOutput) next;
+        }
+
+        @Override
+        public java.util.Optional<Boolean> checkMeaning(
+                com.toefly.assessment.application.port.out.MeaningCheckRequest request) {
+            meaningRequests.add(request);
+            Object next = meaningAnswers.poll();
+            if (next == null) {
+                return java.util.Optional.empty();
+            }
+            return java.util.Optional.of((Boolean) next);
         }
 
         long calls(String tag) {

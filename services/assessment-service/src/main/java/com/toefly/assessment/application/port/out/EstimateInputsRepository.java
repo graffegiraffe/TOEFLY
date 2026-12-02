@@ -19,7 +19,9 @@ public interface EstimateInputsRepository {
 
     void onboardingCompleted(UUID userId, Instant at);
 
-    /** Inputs except Writing scores, which come from {@link SubmissionRepository#firstVersionScores}. */
+    /**
+     * Inputs except Writing and Speaking scores, which come from {@link SubmissionRepository#firstVersionScores}.
+     */
     EstimateInputs load(UUID userId, Instant asOf);
 
     void saveEstimate(UUID userId, BandEstimate estimate, LocalDate weekStart);

@@ -1,0 +1,46 @@
+# Starting thresholds of SpeakingGrader Listen and Repeat rules (docs/06 §5.5.2, docs/12 phase 6 decision 6).
+# Calibrated later with TST + own recordings; bump version with speaking.repeat.rules promptVersion.
+version: 1
+listenAndRepeat:
+  minSpeechSec: 0.5
+  minMatchedWords: 2
+  score5:
+    wordAccuracy: 1.0
+    maxInsertions: 1
+    minAccuracy: 80
+    minFluency: 70
+  score4:
+    highWordAccuracy: 0.9
+    fullWordAccuracy: 1.0
+    midAccuracyMin: 65
+    midAccuracyMax: 80
+    minAccuracy: 65
+  score3:
+    wordAccuracy: 0.7
+    highWordAccuracy: 0.85
+    minAccuracy: 55
+  score2:
+    wordAccuracy: 0.4
+  lowAccuracyPenaltyBelow: 45
+  meaningCheckMinWordAccuracy: 0.6
+interview:
+  delivery:
+    weightAccuracy: 0.4
+    weightFluency: 0.3
+    weightProsody: 0.3
+    bands:
+      - { min: 85, level: 5 }
+      - { min: 75, level: 4 }
+      - { min: 62, level: 3 }
+      - { min: 48, level: 2 }
+      - { min: 0.01, level: 1 }
+    shortSpeechSec: 25
+    maxLongPauses: 6
+  weights:
+    delivery: 0.34
+    languageUse: 0.33
+    topicDevelopment: 0.33
+  unansweredMax: 1
+  minSpeechSecForScore: 5
+assembler:
+  timeout: PT5M

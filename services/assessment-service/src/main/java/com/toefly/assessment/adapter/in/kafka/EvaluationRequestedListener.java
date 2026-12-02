@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * The workers of assessment-service (consumer group {@code assessment-evaluation-workers}, docs/04 §3.7): Writing
- * versions are graded here; Speaking waits for speech-service from phase 6.
+ * versions are graded here; Speaking is assembled from speech events by {@link SpeechResultListener}.
  */
 @Component
 public class EvaluationRequestedListener {

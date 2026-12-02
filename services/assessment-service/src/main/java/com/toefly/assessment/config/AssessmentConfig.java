@@ -5,6 +5,7 @@ import com.toefly.assessment.adapter.out.client.ContentTaskAdapter;
 import com.toefly.assessment.application.port.out.AiGradingPort;
 import com.toefly.assessment.application.port.out.TaskContentPort;
 import com.toefly.assessment.application.service.GradingKit;
+import com.toefly.assessment.domain.speaking.SpeakingThresholds;
 import com.toefly.common.security.ClientCredentialsInterceptor;
 import java.time.Clock;
 import java.time.Duration;
@@ -77,5 +78,11 @@ class AssessmentConfig {
     @Bean
     GradingKit gradingKit(JsonMapper json) {
         return GradingKitLoader.load(json);
+    }
+
+    /** Listen and Repeat / Interview cut-offs from {@code classpath:speaking-thresholds.yaml}. */
+    @Bean
+    SpeakingThresholds speakingThresholds() {
+        return SpeakingThresholdsLoader.load();
     }
 }

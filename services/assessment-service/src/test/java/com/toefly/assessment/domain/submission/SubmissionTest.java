@@ -166,7 +166,31 @@ class SubmissionTest {
         assertThatThrownBy(() -> submission.saveDraft("again", 1)).isInstanceOf(SubmissionRuleException.class);
         assertThatThrownBy(() -> submission.submit(NOW)).isInstanceOf(SubmissionRuleException.class);
         assertThat(TaskType.supports("WRITE_EMAIL")).isTrue();
-        assertThat(TaskType.supports("LISTEN_AND_REPEAT")).isFalse();
+        assertThat(TaskType.supports("LISTEN_AND_REPEAT")).isTrue();
+        assertThat(TaskType.LISTEN_AND_REPEAT.speaking()).isTrue();
         assertThat(TaskType.WRITE_EMAIL.rubricId()).isEqualTo("ETS_EMAIL_V1");
+        assertThat(TaskType.LISTEN_AND_REPEAT.rubricId()).isEqualTo("ETS_REPEAT_V1");
+    }
+
+    @Test
+    @DisplayName("AC-08.05 Speaking draft attaches recordings and refuses an empty Practice submit")
+    void speakingAttachAndSubmit() {
+        Submission speaking = Submission.start(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                1,
+                TaskType.LISTEN_AND_REPEAT,
+                AttemptMode.PRACTICE,
+                null,
+                null,
+                NOW);
+        assertThatThrownBy(() -> speaking.submit(NOW)).isInstanceOf(SubmissionRuleException.class);
+        UUID item = UUID.randomUUID();
+        UUID recording = UUID.randomUUID();
+        SubmissionResponse response = speaking.attachRecording(item, 1, recording);
+        assertThat(response.recordingId()).isEqualTo(recording);
+        speaking.submit(NOW);
+        assertThat(speaking.status()).isEqualTo(SubmissionStatus.SUBMITTED);
+        assertThat(speaking.responsesOf(1)).hasSize(1);
     }
 }

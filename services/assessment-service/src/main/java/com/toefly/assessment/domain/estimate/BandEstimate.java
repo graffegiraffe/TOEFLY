@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Band estimate of a learner (docs/03-domain-model.md §8): sections from θ (Reading, Listening) and from rubric
- * scores (Writing; Speaking from phase 6), overall only when all four sections are READY (INV-EST-02).
+ * scores (Writing, Speaking), overall only when all four sections are READY (INV-EST-02).
  */
 public record BandEstimate(
         List<SectionEstimate> sections, @Nullable Overall overall, Instant asOf) {
@@ -39,7 +39,7 @@ public record BandEstimate(
             sections.put(section, fromTheta(section, inputs.abilities().get(section), warm));
         }
         sections.put(Section.WRITING, writing(inputs, warm));
-        sections.put(Section.SPEAKING, SectionEstimate.needMoreData(Section.SPEAKING, 0, MIN_WORKS));
+        sections.put(Section.SPEAKING, speaking(inputs, warm));
         List<SectionEstimate> list = new ArrayList<>(sections.values());
         return new BandEstimate(list, overall(list), inputs.asOf());
     }
@@ -94,6 +94,37 @@ public record BandEstimate(
                 BandScale.ofShare(p - Range80.Z * se),
                 BandScale.ofShare(p + Range80.Z * se),
                 works);
+    }
+
+    /**
+     * §8.4: R_S = 7·avgLR + 4·avgINT of 55, scaled to the parts present; set scores are means of item scores 0–5;
+     * SE_p = 0.14/√n_eff with n_eff = n_LR_sets + n_INT_sets.
+     */
+    private static SectionEstimate speaking(EstimateInputs inputs, boolean warm) {
+        List<Double> listenAndRepeat = head(inputs.listenAndRepeatScores(), WORKS_WINDOW);
+        List<Double> interview = head(inputs.interviewScores(), WORKS_WINDOW);
+        int sets = listenAndRepeat.size() + interview.size();
+        if (sets < MIN_WORKS || !warm) {
+            return SectionEstimate.needMoreData(Section.SPEAKING, sets, MIN_WORKS - sets);
+        }
+        double raw = 0;
+        double max = 0;
+        if (!listenAndRepeat.isEmpty()) {
+            raw += 7 * weightedMean(listenAndRepeat);
+            max += 35;
+        }
+        if (!interview.isEmpty()) {
+            raw += 4 * weightedMean(interview);
+            max += 20;
+        }
+        double p = raw / max;
+        double se = SE_RUBRIC / Math.sqrt(sets);
+        return ready(
+                Section.SPEAKING,
+                BandScale.ofShare(p),
+                BandScale.ofShare(p - Range80.Z * se),
+                BandScale.ofShare(p + Range80.Z * se),
+                sets);
     }
 
     private static SectionEstimate ready(Section section, double point, double lo, double hi, int n) {

@@ -1,6 +1,8 @@
 package com.toefly.assessment.config;
 
+import com.toefly.assessment.application.port.in.AssembleSpeakingEvaluationUseCase;
 import com.toefly.assessment.application.port.in.DeferredEvaluationUseCase;
+import java.time.Clock;
 import javax.sql.DataSource;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
@@ -25,9 +27,14 @@ public class DeferredEvaluationJob {
     private static final Logger log = LoggerFactory.getLogger(DeferredEvaluationJob.class);
 
     private final DeferredEvaluationUseCase deferred;
+    private final AssembleSpeakingEvaluationUseCase speaking;
+    private final Clock clock;
 
-    public DeferredEvaluationJob(DeferredEvaluationUseCase deferred) {
+    public DeferredEvaluationJob(
+            DeferredEvaluationUseCase deferred, AssembleSpeakingEvaluationUseCase speaking, Clock clock) {
         this.deferred = deferred;
+        this.speaking = speaking;
+        this.clock = clock;
     }
 
     @Bean
@@ -41,6 +48,10 @@ public class DeferredEvaluationJob {
     @Scheduled(fixedDelayString = "${toefly.assessment.deferred.interval:PT1M}", initialDelayString = "PT15S")
     @SchedulerLock(name = "assessment-deferred-evaluations")
     public void run() {
+        int timedOut = speaking.expireTimedOut(clock.instant());
+        if (timedOut > 0) {
+            log.info("Deferred {} Speaking evaluations waiting for speech events", timedOut);
+        }
         int sent = deferred.retryDue();
         if (sent > 0) {
             log.info("Sent {} deferred evaluations again", sent);
