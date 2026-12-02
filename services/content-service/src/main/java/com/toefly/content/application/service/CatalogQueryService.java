@@ -54,6 +54,13 @@ public class CatalogQueryService implements BrowseCatalogUseCase {
     }
 
     @Override
+    public List<ItemRef> items(UUID itemSetId) {
+        return itemSets.items(itemSetId).stream()
+                .map(i -> new ItemRef(i.id(), i.ordinal()))
+                .toList();
+    }
+
+    @Override
     public Source source(UUID id) {
         return sources.findById(id).orElseThrow();
     }

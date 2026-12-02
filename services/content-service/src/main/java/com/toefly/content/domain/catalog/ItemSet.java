@@ -78,6 +78,40 @@ public record ItemSet(
         return moveTo(ItemStatus.HIDDEN, Objects.requireNonNull(reason, "reason"), now, publishedAt);
     }
 
+    /** TTS URLs written into the payload; the version stays the same (ADR-0036). */
+    public ItemSet withAudio(String newPayload, String newAudioState, Instant now) {
+        return new ItemSet(
+                id,
+                seedId,
+                version,
+                section,
+                taskType,
+                examFormat,
+                cefr,
+                topic,
+                domain,
+                skills,
+                sourceId,
+                sourcePage,
+                sourceItemNo,
+                provenance,
+                status,
+                hiddenReason,
+                ownerTutorId,
+                bMean,
+                bBasis,
+                etsNormSeconds,
+                estimatedMinutes,
+                itemCount,
+                newPayload,
+                newAudioState,
+                contentHash,
+                searchText,
+                publishedAt,
+                createdAt,
+                now);
+    }
+
     private ItemSet moveTo(ItemStatus target, @Nullable HideReason reason, Instant now, @Nullable Instant published) {
         if (!status.canMoveTo(target)) {
             throw new IllegalStatusTransitionException(status, target);
