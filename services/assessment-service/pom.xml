@@ -141,7 +141,7 @@
         </plugins>
     </build>
     <profiles>
-        <!-- Evals of WritingGrader (docs/06-ai-agent.md §7, docs/12 phase 5b decisions 2-3): src/evals joins the tests. -->
+        <!-- Evals of WritingGrader and SpeakingGrader (docs/06 §7, docs/12 phase 5b / 6): src/evals joins the tests. -->
         <profile>
             <id>evals</id>
             <build>

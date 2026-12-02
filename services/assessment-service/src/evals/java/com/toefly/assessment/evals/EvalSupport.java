@@ -2,8 +2,10 @@ package com.toefly.assessment.evals;
 
 import com.toefly.assessment.application.port.out.AiGradingPort;
 import com.toefly.assessment.application.service.GradingKit;
+import com.toefly.assessment.application.service.SpeakingGrader;
 import com.toefly.assessment.application.service.WritingGrader;
 import com.toefly.assessment.config.GradingKitLoader;
+import com.toefly.assessment.domain.speaking.SpeakingThresholds;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -15,6 +17,8 @@ import tools.jackson.databind.json.JsonMapper;
 final class EvalSupport {
 
     static final GradingKit KIT = GradingKitLoader.load(JsonMapper.builder().build());
+    /** Matches {@code speaking-thresholds.yaml} defaults used by SpeakingGrader offline evals. */
+    static final SpeakingThresholds SPEAKING = SpeakingThresholds.defaults();
 
     private EvalSupport() {}
 
@@ -34,6 +38,10 @@ final class EvalSupport {
         return root().resolve("services/ai-gateway/src/main/resources/prompts/" + key + "/v" + version + ".yaml");
     }
 
+    static Path speakingThresholds() {
+        return module().resolve("src/main/resources/speaking-thresholds.yaml");
+    }
+
     /** The newest prompt file of a key: evals check the candidate version before it is activated (decision 16). */
     static int latestPromptVersion(String key) {
         try (Stream<Path> files = Files.list(prompt(key, 1).getParent())) {
@@ -49,5 +57,9 @@ final class EvalSupport {
 
     static WritingGrader grader(AiGradingPort ai) {
         return new WritingGrader(ai, KIT);
+    }
+
+    static SpeakingGrader speakingGrader(AiGradingPort ai) {
+        return new SpeakingGrader(ai, SPEAKING);
     }
 }
