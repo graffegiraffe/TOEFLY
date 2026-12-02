@@ -1,6 +1,7 @@
 package com.toefly.speech.adapter.in.web;
 
 import com.toefly.common.web.Problems;
+import com.toefly.speech.application.port.in.NotFoundException;
 import com.toefly.speech.domain.recording.RecordingRejectedException;
 import java.util.Locale;
 import org.springframework.core.Ordered;
@@ -12,10 +13,28 @@ import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** Problem mapping for the recordings API (docs/05 §6.6). */
+/** Problem mapping for the recordings and speech APIs (docs/05 §6.6). */
 @RestControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class SpeechProblemHandler {
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> notFound(NotFoundException exception) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(problem(HttpStatus.NOT_FOUND, "not-found", exception.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> badRequest(IllegalArgumentException exception) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(problem(HttpStatus.BAD_REQUEST, "validation-failed", exception.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> unavailable(IllegalStateException exception) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(problem(HttpStatus.SERVICE_UNAVAILABLE, "service-unavailable", exception.getMessage()));
+    }
 
     @ExceptionHandler
     ResponseEntity<ProblemDetail> missingHeader(MissingRequestHeaderException exception) {

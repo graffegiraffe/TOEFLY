@@ -9,7 +9,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * The clips of a published Speaking item set (ADR-0036): the scenario, every item and, for an interview, every model
- * answer. {@code payloadPath} is the JSON Pointer of the audio reference content-service fills in.
+ * answer. Only {@code origin: TTS} fields without a {@code url} are synthesized; {@code payloadPath} is the JSON
+ * Pointer content-service fills in.
  */
 public final class ItemSetScript {
 
@@ -29,19 +30,21 @@ public final class ItemSetScript {
         String narrator = interview ? interviewer : Voices.forAccent(items.isEmpty() ? null : accent(items.getFirst()));
         AudioPurpose spoken = interview ? AudioPurpose.INTERVIEWER : AudioPurpose.ITEM;
         List<Clip> clips = new ArrayList<>();
-        String scenario = text(map(payload.get("stimulus")), "scenario");
-        if (scenario != null) {
+        Map<String, Object> stimulus = map(payload.get("stimulus"));
+        String scenario = text(stimulus, "scenario");
+        if (scenario != null && needsSynthesis(map(stimulus.get("scenarioAudio")))) {
             clips.add(new Clip("/stimulus/scenarioAudio", new Utterance(narrator, scenario), spoken));
         }
         for (int i = 0; i < items.size(); i++) {
             Map<String, Object> item = items.get(i);
-            String text = text(item, "text");
-            if (text != null) {
+            String spokenText = text(item, "text");
+            if (spokenText != null && needsSynthesis(map(item.get("audio")))) {
                 String voice = interview ? interviewer : Voices.forAccent(accent(item));
-                clips.add(new Clip("/items/" + i + "/audio", new Utterance(voice, text), spoken));
+                clips.add(new Clip("/items/" + i + "/audio", new Utterance(voice, spokenText), spoken));
             }
-            String answer = text(map(item.get("modelAnswer")), "text");
-            if (interview && answer != null) {
+            Map<String, Object> modelAnswer = map(item.get("modelAnswer"));
+            String answer = text(modelAnswer, "text");
+            if (interview && answer != null && needsSynthesis(map(modelAnswer.get("audio")), true)) {
                 clips.add(new Clip(
                         "/items/" + i + "/modelAnswer/audio",
                         new Utterance(Voices.modelAnswer(itemSetId), answer),
@@ -49,6 +52,21 @@ public final class ItemSetScript {
             }
         }
         return clips;
+    }
+
+    /** Missing audio on a model answer still needs a clip; elsewhere an empty ref is left alone. */
+    static boolean needsSynthesis(Map<String, Object> audio) {
+        return needsSynthesis(audio, false);
+    }
+
+    static boolean needsSynthesis(Map<String, Object> audio, boolean synthesizeWhenMissing) {
+        if (audio.isEmpty()) {
+            return synthesizeWhenMissing;
+        }
+        if (audio.get("url") instanceof String url && !url.isBlank()) {
+            return false;
+        }
+        return "TTS".equals(audio.get("origin"));
     }
 
     private static @Nullable String accent(Map<String, Object> item) {
