@@ -107,7 +107,8 @@ public class CatalogController implements ItemSetsApi, SourcesApi, ReportsApi {
         if (!set.available()) {
             throw new ItemSetUnavailableException();
         }
-        return ResponseEntity.ok(CatalogMapper.full(set, catalog.source(set.sourceId()), false));
+        return ResponseEntity.ok(
+                CatalogMapper.full(set, catalog.source(set.sourceId()), false, catalog.items(itemSetId)));
     }
 
     @Override

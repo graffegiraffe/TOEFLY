@@ -163,6 +163,48 @@
                   "TUTOR",
                   "AI"
                 ]
+              },
+              "audio": {
+                "type": "object",
+                "required": [
+                  "origin",
+                  "accent",
+                  "durationSeconds"
+                ],
+                "properties": {
+                  "url": {
+                    "type": "string"
+                  },
+                  "origin": {
+                    "enum": [
+                      "HOSTED_MP3",
+                      "TTS"
+                    ]
+                  },
+                  "accent": {
+                    "enum": [
+                      "US",
+                      "CA",
+                      "UK",
+                      "AU"
+                    ]
+                  },
+                  "durationSeconds": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 300
+                  },
+                  "durationEstimated": {
+                    "type": "boolean"
+                  },
+                  "voiceId": {
+                    "type": "string"
+                  },
+                  "ttsFallbackKey": {
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false
               }
             },
             "additionalProperties": false

@@ -46,6 +46,11 @@ public interface BrowseCatalogUseCase {
 
     Optional<ItemSet> any(UUID id);
 
+    /** Stable item ids of a set, ordered by ordinal (content {@code item} table). */
+    List<ItemRef> items(UUID itemSetId);
+
+    record ItemRef(UUID id, int ordinal) {}
+
     Source source(UUID id);
 
     List<Source> sources();

@@ -121,6 +121,20 @@ public class JdbcItemSetStoreAdapter implements ItemSetStorePort {
     }
 
     @Override
+    public void saveAudioPayload(ItemSet s) {
+        jdbc.sql("""
+                        UPDATE item_set SET payload = CAST(:payload AS jsonb), audio_state = :audioState,
+                            updated_at = :updatedAt
+                        WHERE id = :id
+                        """)
+                .param("id", s.id())
+                .param("payload", s.payload())
+                .param("audioState", s.audioState())
+                .param("updatedAt", Timestamp.from(s.updatedAt()))
+                .update();
+    }
+
+    @Override
     public List<UUID> seedIdsOfSource(UUID sourceId) {
         return jdbc.sql("SELECT id FROM item_set WHERE source_id = :s AND seed_id IS NOT NULL")
                 .param("s", sourceId)

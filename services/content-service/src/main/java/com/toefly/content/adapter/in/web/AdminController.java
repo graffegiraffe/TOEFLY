@@ -114,7 +114,7 @@ public class AdminController implements AdminApi {
     @Override
     public ResponseEntity<ItemSet> adminGetItemSet(UUID itemSetId) {
         var set = catalog.any(itemSetId).orElseThrow(() -> new ItemSetNotFoundException(itemSetId));
-        return ResponseEntity.ok(CatalogMapper.full(set, catalog.source(set.sourceId()), true)
+        return ResponseEntity.ok(CatalogMapper.full(set, catalog.source(set.sourceId()), true, catalog.items(itemSetId))
                 .extraction(CatalogMapper.extraction(
                         extractions.extractions(List.of(itemSetId)).get(itemSetId))));
     }

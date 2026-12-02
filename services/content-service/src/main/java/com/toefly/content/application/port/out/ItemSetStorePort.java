@@ -29,6 +29,12 @@ public interface ItemSetStorePort {
     /** Persists status, hidden reason and publication time. */
     void saveStatus(ItemSet itemSet);
 
+    /**
+     * Writes TTS URLs into the payload without bumping the version (ADR-0036). {@code audioState} becomes
+     * {@code READY} when every TTS ref has a url.
+     */
+    void saveAudioPayload(ItemSet itemSet);
+
     /** Ids of all item sets of a source that came from the seed. */
     List<UUID> seedIdsOfSource(UUID sourceId);
 
