@@ -11,7 +11,10 @@ import java.util.UUID;
 
 final class Requests {
 
-    /** Closed types of this release: the open Writing and Speaking types wait for phases 5b and 6. */
+    /**
+     * Closed-only fixture for composition unit tests. Production {@code available-task-types} also includes Writing and
+     * Speaking (docs/12 phases 5b and 6).
+     */
     static final Set<TaskType> CLOSED = EnumSet.of(
             TaskType.COMPLETE_THE_WORDS,
             TaskType.READ_DAILY_LIFE,
