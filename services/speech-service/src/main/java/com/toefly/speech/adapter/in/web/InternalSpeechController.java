@@ -6,6 +6,10 @@ import com.toefly.speech.adapter.in.web.dto.InternalSynthesisRequest;
 import com.toefly.speech.adapter.in.web.dto.SpeechUserDataExport;
 import com.toefly.speech.adapter.in.web.dto.SpeechUserDataExportRecordingsInner;
 import com.toefly.speech.application.port.in.RecordingUseCase;
+import com.toefly.speech.application.port.in.SynthesizeSpeechUseCase;
+import com.toefly.speech.application.port.in.SynthesizeSpeechUseCase.InternalTicket;
+import com.toefly.speech.domain.synthesis.AudioPurpose;
+import java.net.URI;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
@@ -13,19 +17,31 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Internal export and synthesis hooks (docs/05 §9.3.7). Synthesis is filled in a later commit. */
 @RestController
 public class InternalSpeechController implements InternalSpeechApi {
 
     private final RecordingUseCase recordings;
+    private final SynthesizeSpeechUseCase synthesis;
 
-    public InternalSpeechController(RecordingUseCase recordings) {
+    public InternalSpeechController(RecordingUseCase recordings, SynthesizeSpeechUseCase synthesis) {
         this.recordings = recordings;
+        this.synthesis = synthesis;
     }
 
     @Override
     public ResponseEntity<InternalSynthesis> requestSynthesis(InternalSynthesisRequest request) {
-        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        AudioPurpose purpose = request.getPurpose() == null
+                ? AudioPurpose.WORD
+                : AudioPurpose.valueOf(request.getPurpose().getValue());
+        String voice = request.getLocale() != null ? request.getLocale().getValue() : request.getVoice();
+        InternalTicket ticket = synthesis.request(request.getRequestId(), request.getText(), voice, purpose);
+        InternalSynthesis body = new InternalSynthesis()
+                .requestId(ticket.requestId())
+                .status(ticket.ready() ? InternalSynthesis.StatusEnum.READY : InternalSynthesis.StatusEnum.PENDING)
+                .audioUrl(ticket.audioUrl() == null ? null : URI.create(ticket.audioUrl()))
+                .cached(ticket.cached());
+        return ResponseEntity.status(ticket.ready() ? HttpStatus.OK : HttpStatus.ACCEPTED)
+                .body(body);
     }
 
     @Override

@@ -1,11 +1,15 @@
 package com.toefly.speech.config;
 
 import com.toefly.common.security.ClientCredentialsInterceptor;
+import com.toefly.speech.adapter.out.client.AiGatewaySpeechAdapter;
 import com.toefly.speech.adapter.out.storage.S3ObjectStorageAdapter;
+import com.toefly.speech.application.port.out.AiSpeechPort;
 import com.toefly.speech.application.port.out.ObjectStoragePort;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
@@ -94,9 +98,10 @@ class SpeechConfig {
     }
 
     @Bean
-    RestClient aiGatewayClient(
+    AiSpeechPort aiSpeechPort(
             RestClient.Builder builder, OAuth2AuthorizedClientManager clients, SpeechProperties properties) {
-        return client(builder, clients, properties.aiGatewayUrl(), Duration.ofSeconds(1), properties.aiReadTimeout());
+        return new AiGatewaySpeechAdapter(
+                client(builder, clients, properties.aiGatewayUrl(), Duration.ofSeconds(1), properties.aiReadTimeout()));
     }
 
     @Bean
@@ -108,6 +113,11 @@ class SpeechConfig {
                 properties.contentUrl(),
                 properties.contentConnectTimeout(),
                 properties.contentReadTimeout());
+    }
+
+    @Bean(name = "speechSynthesisExecutor")
+    Executor speechSynthesisExecutor() {
+        return Executors.newVirtualThreadPerTaskExecutor();
     }
 
     static S3Client s3(SpeechProperties.S3 s3) {
