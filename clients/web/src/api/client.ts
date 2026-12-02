@@ -61,9 +61,11 @@ import {
 import {
   ChatThreadsApi as TutorChatThreadsApi,
   Configuration as TutorAgentConfiguration,
+  InterviewSessionsApi as TutorInterviewSessionsApi,
   PendingActionsApi as TutorPendingActionsApi,
   WeeklyReviewsApi as TutorWeeklyReviewsApi,
 } from './generated/tutoragent';
+import { Configuration as SpeechConfiguration, RecordingsApi as SpeechRecordingsApi } from './generated/speech';
 import { reportRefusal } from '@/lib/paywall';
 import { API_URL } from './config';
 import { currentCsrfToken } from './session';
@@ -161,6 +163,13 @@ export const tutorAgentConfiguration = new TutorAgentConfiguration({
   middleware: [csrfMiddleware, paywallMiddleware],
 });
 
+// speech-service.yaml keeps its paths relative to /api/v1 (docs/05 §6.6).
+const speechConfiguration = new SpeechConfiguration({
+  basePath: `${API_URL}/api/v1`,
+  credentials: 'include',
+  middleware: [csrfMiddleware, paywallMiddleware],
+});
+
 export const api = {
   dictionary: new VocabularyDictionaryApi(vocabularyConfiguration),
   reviews: new VocabularyReviewsApi(vocabularyConfiguration),
@@ -168,8 +177,10 @@ export const api = {
   wordSuggestions: new VocabularySuggestionsApi(vocabularyConfiguration),
   vocabularySettings: new VocabularySettingsApi(vocabularyConfiguration),
   chatThreads: new TutorChatThreadsApi(tutorAgentConfiguration),
+  interviewSessions: new TutorInterviewSessionsApi(tutorAgentConfiguration),
   pendingActions: new TutorPendingActionsApi(tutorAgentConfiguration),
   weeklyReviews: new TutorWeeklyReviewsApi(tutorAgentConfiguration),
+  recordings: new SpeechRecordingsApi(speechConfiguration),
   planTiers: new BillingPlanTiersApi(billingConfiguration),
   checkout: new BillingCheckoutApi(billingConfiguration),
   subscriptions: new BillingSubscriptionsApi(billingConfiguration),

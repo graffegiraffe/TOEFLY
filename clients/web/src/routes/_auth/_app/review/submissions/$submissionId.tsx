@@ -18,6 +18,7 @@ import { useTutor, useTutorScreen } from '@/components/tutor/use-tutor';
 import { Button, buttonClass } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { SpeakingReview } from '@/components/speaking/speaking-review';
 import { AnnotatedEssay } from '@/components/writing/annotated-essay';
 import { CommentCard } from '@/components/writing/comment-card';
 import { reviewComments } from '@/components/writing/comments';
@@ -25,6 +26,7 @@ import { modelAnswerOf } from '@/components/writing/content';
 import { RubricScore, RubricScoreSkeleton } from '@/components/writing/rubric-score';
 import { VersionDiff } from '@/components/writing/version-diff';
 import { cn } from '@/lib/cn';
+import { isSpeakingType } from '@/lib/speaking';
 
 const search = z.object({ version: z.coerce.number().int().min(1).max(3).optional() });
 
@@ -60,9 +62,36 @@ function SubmissionReviewPage() {
   const versions = [...submission.versions].sort((a, b) => a.versionNo - b.versionNo);
   const reviewable = versions.filter((version) => version.status !== SubmissionStatus.Draft);
   if (reviewable.length === 0) {
-    return <Navigate to="/write/$submissionId" params={{ submissionId }} replace />;
+    return (
+      <Navigate
+        to={isSpeakingType(submission.taskType) ? '/speak/$submissionId' : '/write/$submissionId'}
+        params={{ submissionId }}
+        replace
+      />
+    );
   }
   const selected = reviewable.find((version) => version.versionNo === requested) ?? reviewable[reviewable.length - 1]!;
+  if (isSpeakingType(submission.taskType)) {
+    return (
+      <div className="flex flex-col gap-6">
+        <Link
+          to="/practice"
+          className="inline-flex items-center gap-1 self-start text-caption font-semibold text-link hover:text-link-hover"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          {t('review.backToPractice')}
+        </Link>
+        <header>
+          <h1 className="text-title-1 font-semibold tracking-tight text-ink">
+            {itemSet.data?.topic
+              ? `${t(`practice.taskType.${submission.taskType}`)}: ${itemSet.data.topic}`
+              : t(`practice.taskType.${submission.taskType}`)}
+          </h1>
+        </header>
+        <SpeakingReview submission={submission} selected={selected} itemSet={itemSet.data} />
+      </div>
+    );
+  }
   return (
     <SubmissionReview
       submission={submission}

@@ -9,6 +9,7 @@ import { weekQuery } from '@/api/planning';
 import { attemptQuery, newKey, reviewQuery } from '@/api/practice';
 import { createSubmission } from '@/api/assessment';
 import { SubmissionStatus } from '@/api/generated/assessment';
+import { isSpeakingType } from '@/lib/speaking';
 import { isWritingType } from '@/lib/writing';
 import { TaskPlayer } from '@/components/practice/task-player';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -18,7 +19,7 @@ const search = z.object({ week: z.string().optional() });
 /**
  * A task of the week in the player (docs/07-ux-ui.md §4.4 `/tasks/$weekTaskId`): continues the open attempt of the
  * task or starts one with its weekTaskId; the review of phase 3 follows the submission (docs/12, phase 4, decision 9).
- * A Writing task opens the submission of the task in the Writing editor or its review (docs/12, phase 5b, decision 14).
+ * A Writing or Speaking task opens the submission editor / player or its review (docs/12, phases 5b and 6).
  */
 export const Route = createFileRoute('/_auth/_app/tasks/$weekTaskId')({
   validateSearch: search,
@@ -37,7 +38,9 @@ function WeekTaskPage() {
   const week = useQuery({ ...weekQuery(weekId ?? 'none'), enabled: Boolean(weekId) });
   const task = week.data?.sections.flatMap((block) => block.tasks).find((item) => item.taskId === weekTaskId);
   const writing = isWritingType(task?.taskType);
-  const ready = Boolean(task && task.kind === 'ITEM_SET' && task.itemSetId && task.status !== 'DONE' && !writing);
+  const speaking = isSpeakingType(task?.taskType);
+  const openResponse = writing || speaking;
+  const ready = Boolean(task && task.kind === 'ITEM_SET' && task.itemSetId && task.status !== 'DONE' && !openResponse);
 
   const attempt = useQuery({
     // Outside the 'practice' keys: the invalidation after a submission must not start a second attempt.
@@ -65,20 +68,20 @@ function WeekTaskPage() {
   const submission = useQuery({
     // Its own key with no cache: creating a submission must never repeat because of an invalidation.
     queryKey: ['week-task-submission', weekTaskId],
-    enabled: Boolean(task && writing && task.itemSetId),
+    enabled: Boolean(task && openResponse && task.itemSetId),
     staleTime: Infinity,
     gcTime: 0,
     queryFn: async () => {
       const found = await api.submissions.listSubmissions({ weekTaskId, limit: 1 });
       const existing = found.items[0];
       if (existing) {
-        return { id: existing.id, status: existing.status };
+        return { id: existing.id, status: existing.status, taskType: existing.taskType };
       }
       if (task?.status === 'DONE') {
         return null;
       }
       const created = await createSubmission(task?.itemSetId ?? '', weekTaskId);
-      return { id: created.id, status: created.status };
+      return { id: created.id, status: created.status, taskType: created.taskType };
     },
   });
 
@@ -94,18 +97,21 @@ function WeekTaskPage() {
   if (task.kind !== 'ITEM_SET') {
     return <EmptyState title={t('weeks.notPlayable')} />;
   }
-  if (writing) {
+  if (openResponse) {
     if (submission.isPending) {
       return <div className="h-96 animate-pulse rounded-xl bg-surface-sunken" aria-busy="true" />;
     }
     if (submission.isError || !submission.data) {
-      return <EmptyState title={t('writing.notFound')} />;
+      return <EmptyState title={speaking ? t('speaking.notFound') : t('writing.notFound')} />;
     }
-    return submission.data.status === SubmissionStatus.Draft ? (
-      <Navigate to="/write/$submissionId" params={{ submissionId: submission.data.id }} replace />
-    ) : (
-      <Navigate to="/review/submissions/$submissionId" params={{ submissionId: submission.data.id }} replace />
-    );
+    if (submission.data.status === SubmissionStatus.Draft) {
+      return isSpeakingType(submission.data.taskType) ? (
+        <Navigate to="/speak/$submissionId" params={{ submissionId: submission.data.id }} replace />
+      ) : (
+        <Navigate to="/write/$submissionId" params={{ submissionId: submission.data.id }} replace />
+      );
+    }
+    return <Navigate to="/review/submissions/$submissionId" params={{ submissionId: submission.data.id }} replace />;
   }
   if (task.status === 'DONE' && task.lastAttemptId) {
     return <Navigate to="/review/attempts/$attemptId" params={{ attemptId: task.lastAttemptId }} replace />;
