@@ -90,8 +90,10 @@ class WeeklyReviewLiveEvalTest {
         Map<String, Double> bands = TutorEvals.JSON.convertValue(c.path("bands"), new TypeReference<Map<String, Double>>() {});
         Map<String, Double> previous = TutorEvals.JSON.convertValue(c.path("previousBands"), new TypeReference<Map<String, Double>>() {});
         int weekNo = c.path("weekNo").asInt();
-        models.save(new LearnerModel(user, 1, CLOSED, language, 4.5, null, "UTC", bands, stats));
-        models.snapshots.put(user + ":" + (weekNo - 1), new LearnerModel(user, 1, CLOSED, language, 4.5, null, "UTC", previous, List.of()));
+        models.save(new LearnerModel(user, 1, CLOSED, language, 4.5, null, "UTC", bands, stats, List.of(), null));
+        models.snapshots.put(
+                user + ":" + (weekNo - 1),
+                new LearnerModel(user, 1, CLOSED, language, 4.5, null, "UTC", previous, List.of(), List.of(), null));
         for (JsonNode s : c.path("scores")) {
             results.save(new PracticeResultRepository.Result(UUID.randomUUID(), user, s.path("taskType").asString(),
                     s.path("accuracy").isNumber() ? s.path("accuracy").asDouble() : null,

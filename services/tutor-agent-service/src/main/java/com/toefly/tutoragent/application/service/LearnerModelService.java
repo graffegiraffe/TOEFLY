@@ -19,6 +19,7 @@ import com.toefly.tutoragent.domain.learner.MistakeStatistics;
 import com.toefly.tutoragent.domain.learner.Opportunity;
 import com.toefly.tutoragent.domain.learner.Severity;
 import com.toefly.tutoragent.domain.learner.SourceType;
+import com.toefly.tutoragent.domain.learner.SpeechSignals;
 import com.toefly.tutoragent.domain.learner.Taxonomy;
 import java.time.Clock;
 import java.time.Duration;
@@ -178,6 +179,60 @@ public class LearnerModelService implements LearnerModelUseCase {
         PracticeResultRepository.Result result = new PracticeResultRepository.Result(
                 submissionId, userId, submission.taskType(), null, version.finalScore(), evaluatedAt);
         append(userId, records, opportunities, cause, result);
+    }
+
+    @Override
+    public void pronunciationAssessed(PronunciationAssessment assessment, Cause cause) {
+        if (!assessment.assessed() || assessment.phonemes().isEmpty() && assessment.fluency() == null) {
+            return;
+        }
+        Instant now = assessment.assessedAt();
+        List<SpeechSignals.AssessedPhoneme> samples = assessment.phonemes().stream()
+                .map(p -> new SpeechSignals.AssessedPhoneme(p.ipa(), p.accuracy()))
+                .toList();
+        List<SpeechSignals.WordTiming> timings = assessment.words().stream()
+                .map(w -> new SpeechSignals.WordTiming(w.offsetMs(), w.durationMs()))
+                .toList();
+        Double pauses = SpeechSignals.longPausesPerMinute(timings);
+        transactions.run(() -> {
+            LearnerModel model = get(assessment.userId());
+            SpeechSignals.Update update =
+                    SpeechSignals.absorb(model.phonemes(), model.fluency(), samples, assessment.fluency(), pauses);
+            List<MistakeRecord> records = new ArrayList<>();
+            Instant dayStart = now.minus(Duration.ofDays(1));
+            for (String group : update.weakGroups()) {
+                boolean alreadyToday = mistakes.records(assessment.userId(), dayStart).stream()
+                        .anyMatch(r -> r.subcategory().equals(group));
+                if (alreadyToday) {
+                    continue;
+                }
+                String code = taxonomy.normalize(group);
+                records.add(new MistakeRecord(
+                        UUID.randomUUID(),
+                        assessment.userId(),
+                        code,
+                        SourceType.SPEAKING,
+                        assessment.recordingId(),
+                        null,
+                        null,
+                        "Phoneme accuracy below 60",
+                        null,
+                        "Focus on " + code,
+                        Severity.MAJOR,
+                        taxonomy.unitRefs(code),
+                        now));
+            }
+            if (!records.isEmpty()) {
+                mistakes.append(assessment.userId(), records, List.of());
+                memory.enqueue(records);
+            }
+            LearnerModel next = model.withSpeech(update.phonemes(), update.fluency(), clock.instant());
+            if (!records.isEmpty()) {
+                next = recomputed(next);
+            }
+            models.save(next);
+            publications.open(assessment.userId(), clock.instant().plus(DEBOUNCE));
+        });
     }
 
     @Override

@@ -6,6 +6,7 @@ import com.toefly.tutoragent.application.port.DependencyUnavailableException;
 import com.toefly.tutoragent.application.port.OwnerRefusedException;
 import com.toefly.tutoragent.application.port.in.ChatRejectedException;
 import com.toefly.tutoragent.application.port.in.EntitlementRequiredException;
+import com.toefly.tutoragent.application.port.in.InterviewSessionException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -56,6 +57,12 @@ class TutorAgentProblemHandler {
     ResponseEntity<ProblemDetail> ownerRefused(OwnerRefusedException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(problem(HttpStatus.CONFLICT, "conflict", exception.getMessage()));
+    }
+
+    @ExceptionHandler
+    ResponseEntity<ProblemDetail> interview(InterviewSessionException exception) {
+        HttpStatus status = HttpStatus.valueOf(exception.status());
+        return ResponseEntity.status(status).body(problem(status, exception.slug(), exception.getMessage()));
     }
 
     @ExceptionHandler

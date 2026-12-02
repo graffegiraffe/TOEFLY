@@ -8,12 +8,21 @@ import com.toefly.events.assessment.SubmissionEvaluatedV1;
 import com.toefly.events.common.SubmissionStatus;
 import com.toefly.events.practice.AttemptScoredV1;
 import com.toefly.events.profile.PreferencesUpdatedV1;
+import com.toefly.events.speech.AssessedPhonemeV1;
+import com.toefly.events.speech.AssessedWordV1;
+import com.toefly.events.speech.PronunciationAssessedV1;
+import com.toefly.events.speech.PronunciationStatus;
 import com.toefly.tutoragent.application.port.in.LearnerModelUseCase;
+import com.toefly.tutoragent.application.port.in.LearnerModelUseCase.AssessedPhoneme;
+import com.toefly.tutoragent.application.port.in.LearnerModelUseCase.PronunciationAssessment;
 import com.toefly.tutoragent.application.port.in.LearnerModelUseCase.ScoredAttempt;
 import com.toefly.tutoragent.application.port.in.LearnerModelUseCase.ScoredItem;
+import com.toefly.tutoragent.application.port.in.LearnerModelUseCase.WordTiming;
 import com.toefly.tutoragent.application.port.out.Cause;
 import com.toefly.tutoragent.domain.learner.ExplanationLanguage;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.stereotype.Component;
@@ -68,6 +77,33 @@ public class LearnerModelListener {
                         e.getVersionNo(),
                         e.getEvaluatedAt(),
                         new Cause(e.getCorrelationId(), e.getEventId())));
+    }
+
+    @ToeflyListener(id = "learner-pronunciation-assessed", topics = "toefly.speech.pronunciation-assessed.v1")
+    void onPronunciation(ConsumerRecord<String, PronunciationAssessedV1> record) {
+        PronunciationAssessedV1 e = record.value();
+        if (e == null || e.getQuotaExhausted() || e.getStatus() != PronunciationStatus.ASSESSED) {
+            return;
+        }
+        List<AssessedPhoneme> phonemes = new ArrayList<>();
+        List<WordTiming> words = new ArrayList<>();
+        if (e.getWords() != null) {
+            for (AssessedWordV1 word : e.getWords()) {
+                words.add(new WordTiming(word.getOffsetMs(), word.getDurationMs()));
+                if (word.getPhonemes() == null) {
+                    continue;
+                }
+                for (AssessedPhonemeV1 phoneme : word.getPhonemes()) {
+                    phonemes.add(new AssessedPhoneme(phoneme.getIpa(), phoneme.getScore()));
+                }
+            }
+        }
+        PronunciationAssessment assessment = new PronunciationAssessment(
+                e.getUserId(), e.getRecordingId(), true, e.getFluency(), phonemes, words, e.getOccurredAt());
+        guard.runOnce(
+                record,
+                "LearnerModelListener.pronunciationAssessed",
+                () -> learner.pronunciationAssessed(assessment, new Cause(e.getCorrelationId(), e.getEventId())));
     }
 
     @ToeflyListener(id = "learner-band-estimate", topics = "toefly.assessment.band-estimate-updated.v1")

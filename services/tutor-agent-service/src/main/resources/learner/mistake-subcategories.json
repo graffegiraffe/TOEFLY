@@ -369,6 +369,118 @@
    "descriptionRu": "Другое",
    "unitCode": null,
    "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.TH",
+   "category": "PRONUNCIATION",
+   "description": "th sounds",
+   "descriptionRu": "звуки th",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.VOWEL_LENGTH",
+   "category": "PRONUNCIATION",
+   "description": "vowel length",
+   "descriptionRu": "долгота гласных",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.V_W",
+   "category": "PRONUNCIATION",
+   "description": "v and w",
+   "descriptionRu": "v и w",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.R_L",
+   "category": "PRONUNCIATION",
+   "description": "r and l",
+   "descriptionRu": "r и l",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.H",
+   "category": "PRONUNCIATION",
+   "description": "h sound",
+   "descriptionRu": "звук h",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.NG",
+   "category": "PRONUNCIATION",
+   "description": "ng sound",
+   "descriptionRu": "звук ng",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.FINAL_CONSONANTS",
+   "category": "PRONUNCIATION",
+   "description": "final consonants",
+   "descriptionRu": "конечные согласные",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.CLUSTERS",
+   "category": "PRONUNCIATION",
+   "description": "consonant clusters",
+   "descriptionRu": "стечения согласных",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.WORD_STRESS",
+   "category": "PRONUNCIATION",
+   "description": "word stress",
+   "descriptionRu": "ударение в слове",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.INTONATION",
+   "category": "PRONUNCIATION",
+   "description": "intonation",
+   "descriptionRu": "интонация",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.REDUCTION",
+   "category": "PRONUNCIATION",
+   "description": "reduction and schwa",
+   "descriptionRu": "редукция и schwa",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "PRONUNCIATION.OTHER",
+   "category": "PRONUNCIATION",
+   "description": "other",
+   "descriptionRu": "Другое",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "FLUENCY.HESITATION",
+   "category": "FLUENCY",
+   "description": "long pauses",
+   "descriptionRu": "длинные паузы",
+   "unitCode": null,
+   "unitTitle": null
+  },
+  {
+   "code": "FLUENCY.OTHER",
+   "category": "FLUENCY",
+   "description": "other",
+   "descriptionRu": "Другое",
+   "unitCode": null,
+   "unitTitle": null
   }
  ]
 }

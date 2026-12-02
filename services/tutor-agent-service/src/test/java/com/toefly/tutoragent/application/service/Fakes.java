@@ -57,6 +57,7 @@ final class Fakes {
                 "COMPREHENSION.WORD_COMPLETION",
                 new Taxonomy.Entry("COMPREHENSION.WORD_COMPLETION", "Word completion", "Слова", null, null));
         entries.put("SPELLING.COMMON", new Taxonomy.Entry("SPELLING.COMMON", "Spelling", "Орфография", null, null));
+        entries.put("PRONUNCIATION.TH", new Taxonomy.Entry("PRONUNCIATION.TH", "th sounds", "звуки th", null, null));
         return new Taxonomy(entries);
     }
 
