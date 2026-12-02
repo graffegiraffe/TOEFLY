@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.github.tomakehurst.wiremock.client.WireMock;
+import com.jayway.jsonpath.JsonPath;
 import com.toefly.common.events.CloudEventHeaders;
 import com.toefly.common.events.EventPayloadSerializer;
 import com.toefly.common.test.ApicurioTestcontainersConfiguration;
@@ -96,7 +97,8 @@ class TutorAgentComponentIT {
             "toefly.practice.time-tracked.v1",
             "toefly.profile.account-deletion-requested.v1",
             "toefly.profile.onboarding-completed.v1",
-            "toefly.profile.preferences-updated.v1");
+            "toefly.profile.preferences-updated.v1",
+            "toefly.speech.pronunciation-assessed.v1");
 
     /**
      * A fresh broker has none of the consumed topics; they are created before the listeners start, so every container
@@ -336,6 +338,51 @@ class TutorAgentComponentIT {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"text\":\"hi\"}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("an interview session is built from the item set, stored and read back (docs/06 §5.9)")
+    void interviewSession() throws Exception {
+        UUID user = UUID.randomUUID();
+        UUID set = UUID.randomUUID();
+        StringBuilder items = new StringBuilder();
+        String[] kinds = {"PERSONAL_EXPERIENCE", "PREFERENCE", "FUTURE_OPINION", "ABSTRACT_OPINION"};
+        for (int i = 1; i <= 4; i++) {
+            items.append(i > 1 ? "," : "")
+                    .append("{\"ordinal\":")
+                    .append(i)
+                    .append(",\"questionType\":\"")
+                    .append(kinds[i - 1])
+                    .append("\",\"responseSeconds\":45,\"audio\":{\"url\":\"https://cdn.example/q")
+                    .append(i)
+                    .append(".wav\",\"origin\":\"TTS\",\"durationSeconds\":3}}");
+        }
+        DEPENDENCIES.stubFor(WireMock.get(urlPathEqualTo("/internal/v1/item-sets/" + set))
+                .willReturn(okJson("{\"id\":\"" + set + "\",\"version\":1,\"taskType\":\"TAKE_AN_INTERVIEW\","
+                        + "\"status\":\"PUBLISHED\",\"payload\":{\"stimulus\":{\"scenario\":\"Campus office\","
+                        + "\"scenarioAudio\":{\"url\":\"https://cdn.example/s.wav\",\"origin\":\"TTS\"}},"
+                        + "\"items\":[" + items + "]}}")));
+
+        MvcResult created = mvc.perform(post("/api/v1/interview-sessions")
+                        .with(JwtFixtures.student(user))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"itemSetId\":\"" + set + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.questions.length()").value(4))
+                .andReturn();
+        String sessionId = JsonPath.read(created.getResponse().getContentAsString(), "$.sessionId");
+
+        assertThat(jdbc.sql("SELECT count(*) FROM interview_session WHERE id = :id AND user_id = :u")
+                        .param("id", UUID.fromString(sessionId))
+                        .param("u", user)
+                        .query(Long.class)
+                        .single())
+                .isEqualTo(1L);
+        mvc.perform(get("/api/v1/interview-sessions/" + sessionId).with(JwtFixtures.student(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.itemSetId").value(set.toString()))
+                .andExpect(jsonPath("$.questions[3].audioUrl").value("https://cdn.example/q4.wav"));
     }
 
     @Test

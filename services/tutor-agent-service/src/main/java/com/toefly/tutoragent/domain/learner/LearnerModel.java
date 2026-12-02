@@ -20,31 +20,56 @@ public record LearnerModel(
         @Nullable LocalDate examDate,
         @Nullable String timezone,
         Map<String, Double> bands,
-        List<MistakeStat> mistakeStats) {
+        List<MistakeStat> mistakeStats,
+        List<PhonemeSignal> phonemes,
+        @Nullable FluencySignals fluency) {
 
     public static final int TOP = 10;
 
     public LearnerModel {
         bands = Map.copyOf(bands);
         mistakeStats = List.copyOf(mistakeStats);
+        phonemes = phonemes == null ? List.of() : List.copyOf(phonemes);
     }
 
     public static LearnerModel empty(UUID userId) {
-        return new LearnerModel(userId, 0, null, ExplanationLanguage.EN, null, null, null, Map.of(), List.of());
+        return new LearnerModel(
+                userId, 0, null, ExplanationLanguage.EN, null, null, null, Map.of(), List.of(), List.of(), null);
     }
 
     public LearnerModel withStats(List<MistakeStat> stats, Instant now) {
-        return new LearnerModel(userId, version + 1, now, language, targetBand, examDate, timezone, bands, stats);
+        return new LearnerModel(
+                userId, version + 1, now, language, targetBand, examDate, timezone, bands, stats, phonemes, fluency);
     }
 
     public LearnerModel withBands(Map<String, Double> newBands, Instant now) {
         return new LearnerModel(
-                userId, version + 1, now, language, targetBand, examDate, timezone, newBands, mistakeStats);
+                userId,
+                version + 1,
+                now,
+                language,
+                targetBand,
+                examDate,
+                timezone,
+                newBands,
+                mistakeStats,
+                phonemes,
+                fluency);
     }
 
     public LearnerModel withLanguage(ExplanationLanguage newLanguage, Instant now) {
         return new LearnerModel(
-                userId, version + 1, now, newLanguage, targetBand, examDate, timezone, bands, mistakeStats);
+                userId,
+                version + 1,
+                now,
+                newLanguage,
+                targetBand,
+                examDate,
+                timezone,
+                bands,
+                mistakeStats,
+                phonemes,
+                fluency);
     }
 
     public LearnerModel withGoal(
@@ -53,7 +78,24 @@ public record LearnerModel(
             @Nullable String zone,
             ExplanationLanguage newLanguage,
             Instant now) {
-        return new LearnerModel(userId, version + 1, now, newLanguage, target, date, zone, bands, mistakeStats);
+        return new LearnerModel(
+                userId, version + 1, now, newLanguage, target, date, zone, bands, mistakeStats, phonemes, fluency);
+    }
+
+    public LearnerModel withSpeech(
+            List<PhonemeSignal> nextPhonemes, @Nullable FluencySignals nextFluency, Instant now) {
+        return new LearnerModel(
+                userId,
+                version + 1,
+                now,
+                language,
+                targetBand,
+                examDate,
+                timezone,
+                bands,
+                mistakeStats,
+                nextPhonemes,
+                nextFluency);
     }
 
     /** The top subcategories by priority, without resolved ones. */

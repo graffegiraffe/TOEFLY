@@ -297,26 +297,49 @@ paths:
     post:
       tags: [InterviewSessions]
       operationId: startInterviewSession
-      summary: Начать сессию AI-интервьюера (этап 6)
-      description: До этапа 6 отвечает `501 not-implemented`.
+      summary: Начать сессию AI-интервьюера Take an Interview (06 §5.9)
+      description: |
+        Без LLM: сценарий строится из опубликованного ItemSet. Текст вопросов в ответ не входит.
+        409 `interview-audio-unavailable`, если аудио набора ещё не синтезировано.
       x-toefly-roles: [STUDENT]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
           application/json:
-            schema: { type: object, additionalProperties: true }
+            schema: { $ref: '#/components/schemas/StartInterviewSessionRequest' }
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '201':
+          description: Сессия создана.
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
   /interview-sessions/{sessionId}:
     get:
       tags: [InterviewSessions]
       operationId: getInterviewSession
-      summary: Сессия AI-интервьюера (этап 6)
+      summary: Сессия AI-интервьюера
       x-toefly-roles: [STUDENT]
       parameters:
         - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
       responses:
-        '501': { $ref: '#/components/responses/NotImplemented' }
+        '200':
+          description: Сессия.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InterviewSession' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /admin/agent-runs:
     get:
       tags: [AdminAgent]
@@ -675,3 +698,51 @@ components:
         mistakeStats: { type: array, items: { $ref: '#/components/schemas/MistakeStat' } }
         bands: { oneOf: [{ $ref: '#/components/schemas/BandSnapshot' }, { type: 'null' }] }
         language: { $ref: '#/components/schemas/ExplanationLanguage' }
+    StartInterviewSessionRequest:
+      type: object
+      required: [itemSetId]
+      properties:
+        itemSetId: { type: string, format: uuid }
+        weekTaskId: { type: [string, 'null'], format: uuid }
+    InterviewSession:
+      type: object
+      required: [sessionId, itemSetId, scenario, interviewer, questions, timeline, createdAt]
+      properties:
+        sessionId: { type: string, format: uuid }
+        itemSetId: { type: string, format: uuid }
+        scenario:
+          type: object
+          required: [text, audioUrl]
+          properties:
+            text: { type: string }
+            audioUrl: { type: string, format: uri }
+        interviewer:
+          type: object
+          required: [name, voice]
+          properties:
+            name: { type: string }
+            voice: { type: string }
+        questions:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: object
+            required: [ordinal, kind, audioUrl, responseSeconds]
+            properties:
+              ordinal: { type: integer, minimum: 1, maximum: 4 }
+              kind:
+                type: string
+                enum: [PERSONAL_EXPERIENCE, PREFERENCE, FUTURE_OPINION, ABSTRACT_OPINION]
+              audioUrl: { type: string, format: uri }
+              responseSeconds: { type: integer, minimum: 1 }
+        timeline:
+          type: object
+          required: [prepSec, beepBeforeRecord, autoAdvance, allowReplay]
+          properties:
+            prepSec: { type: integer, minimum: 0 }
+            beepBeforeRecord: { type: boolean }
+            autoAdvance: { type: boolean }
+            allowReplay: { type: boolean }
+        submissionId: { type: [string, 'null'], format: uuid }
+        createdAt: { type: string, format: date-time }

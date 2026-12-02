@@ -3,12 +3,14 @@ package com.toefly.tutoragent.config;
 import com.toefly.common.security.ClientCredentialsInterceptor;
 import com.toefly.tutoragent.adapter.out.client.AiGatewayAdapter;
 import com.toefly.tutoragent.adapter.out.client.AssessmentClientAdapter;
+import com.toefly.tutoragent.adapter.out.client.ContentItemSetAdapter;
 import com.toefly.tutoragent.adapter.out.client.GatewayChatModelAdapter;
 import com.toefly.tutoragent.adapter.out.client.OwnerToolsAdapter;
 import com.toefly.tutoragent.adapter.out.client.PracticeClientAdapter;
 import com.toefly.tutoragent.adapter.out.client.PromptClientAdapter;
 import com.toefly.tutoragent.adapter.out.client.ServiceToken;
 import com.toefly.tutoragent.application.port.in.ChatUseCase;
+import com.toefly.tutoragent.application.port.in.InterviewSessionUseCase;
 import com.toefly.tutoragent.application.port.in.LearnerModelUseCase;
 import com.toefly.tutoragent.application.port.in.MemoryUseCase;
 import com.toefly.tutoragent.application.port.in.ProjectionUseCase;
@@ -18,8 +20,10 @@ import com.toefly.tutoragent.application.port.out.AiPort;
 import com.toefly.tutoragent.application.port.out.AssessmentPort;
 import com.toefly.tutoragent.application.port.out.ChatModelPort;
 import com.toefly.tutoragent.application.port.out.ChatRepository;
+import com.toefly.tutoragent.application.port.out.ContentItemSetPort;
 import com.toefly.tutoragent.application.port.out.DeferredReviewRepository;
 import com.toefly.tutoragent.application.port.out.EntitlementPort;
+import com.toefly.tutoragent.application.port.out.InterviewSessionRepository;
 import com.toefly.tutoragent.application.port.out.LearnerEventPublisherPort;
 import com.toefly.tutoragent.application.port.out.LearnerModelRepository;
 import com.toefly.tutoragent.application.port.out.MistakeMemoryRepository;
@@ -37,6 +41,7 @@ import com.toefly.tutoragent.application.port.out.ReviewEventPublisherPort;
 import com.toefly.tutoragent.application.port.out.ToolLog;
 import com.toefly.tutoragent.application.port.out.WeeklyReviewRepository;
 import com.toefly.tutoragent.application.service.ChatService;
+import com.toefly.tutoragent.application.service.InterviewerAgentService;
 import com.toefly.tutoragent.application.service.LearnerModelService;
 import com.toefly.tutoragent.application.service.MemoryService;
 import com.toefly.tutoragent.application.service.ProjectionService;
@@ -276,6 +281,21 @@ class TutorAgentConfig {
     @Bean
     ProjectionUseCase projectionService(ProjectionRepository projections) {
         return new ProjectionService(projections);
+    }
+
+    @Bean
+    ContentItemSetPort contentItemSetPort(
+            RestClient.Builder builder,
+            OAuth2AuthorizedClientManager clients,
+            TutorAgentProperties p,
+            JsonMapper json) {
+        return new ContentItemSetAdapter(client(builder, clients, p.contentUrl(), p.toolReadTimeout()), json);
+    }
+
+    @Bean
+    InterviewSessionUseCase interviewerAgentService(
+            ContentItemSetPort content, InterviewSessionRepository sessions, Transactions transactions, Clock clock) {
+        return new InterviewerAgentService(content, sessions, transactions, clock);
     }
 
     @Bean

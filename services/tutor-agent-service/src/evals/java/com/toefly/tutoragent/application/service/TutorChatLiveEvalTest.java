@@ -209,7 +209,18 @@ class TutorChatLiveEvalTest {
                     MistakeStatus.ACTIVE, count, count, count, count * 2, Instant.now(), Fakes.taxonomy().unitRefs(code)));
         }
         Map<String, Double> bands = TutorEvals.JSON.convertValue(learner.path("bands"), new TypeReference<Map<String, Double>>() {});
-        return new LearnerModel(user, 1, Instant.now(), language, 4.5, null, "Europe/Minsk", bands == null ? Map.of() : bands, stats);
+        return new LearnerModel(
+                user,
+                1,
+                Instant.now(),
+                language,
+                4.5,
+                null,
+                "Europe/Minsk",
+                bands == null ? Map.of() : bands,
+                stats,
+                List.of(),
+                null);
     }
 
     static @Nullable ChatContext screen(

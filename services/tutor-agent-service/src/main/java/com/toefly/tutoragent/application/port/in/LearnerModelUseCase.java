@@ -21,6 +21,12 @@ public interface LearnerModelUseCase {
     /** An evaluated writing version; its comments are read from assessment-service. */
     void submissionEvaluated(UUID userId, UUID submissionId, int versionNo, Instant evaluatedAt, Cause cause);
 
+    /**
+     * Pronunciation of one recording (docs/06 §6.2): EWMA phoneme accuracies, fluency signals, and at most one
+     * {@code PRONUNCIATION.*} mistake record per group per day when accuracy stays below 60 after 5 samples.
+     */
+    void pronunciationAssessed(PronunciationAssessment assessment, Cause cause);
+
     void bandsUpdated(UUID userId, Map<String, Double> bands, Cause cause);
 
     void goalChanged(
@@ -46,4 +52,23 @@ public interface LearnerModelUseCase {
     }
 
     record ScoredItem(UUID itemId, boolean answered, boolean correct) {}
+
+    record PronunciationAssessment(
+            UUID userId,
+            UUID recordingId,
+            boolean assessed,
+            @Nullable Double fluency,
+            List<AssessedPhoneme> phonemes,
+            List<WordTiming> words,
+            Instant assessedAt) {
+
+        public PronunciationAssessment {
+            phonemes = List.copyOf(phonemes);
+            words = List.copyOf(words);
+        }
+    }
+
+    record AssessedPhoneme(String ipa, double accuracy) {}
+
+    record WordTiming(int offsetMs, int durationMs) {}
 }

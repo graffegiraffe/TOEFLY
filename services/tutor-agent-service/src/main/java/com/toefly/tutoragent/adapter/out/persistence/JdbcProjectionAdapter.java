@@ -130,7 +130,8 @@ public class JdbcProjectionAdapter implements ProjectionRepository {
                 "active_exam_session",
                 "learner_activity",
                 "week_progress_view",
-                "reengagement_message")) {
+                "reengagement_message",
+                "interview_session")) {
             jdbc.sql("DELETE FROM " + table + " WHERE user_id = :u")
                     .param("u", userId)
                     .update();
