@@ -56,7 +56,7 @@ toefly:
     # WeekGenerator (docs/06 §5.2): background group of ai-gateway calls; a call waits up to 60 s for quota inside it.
     ai-gateway-url: http://localhost:8095
     ai-read-timeout: PT120S
-    # Writing joins in phase 5b; the open Speaking types wait for phase 6 (docs/12, phase 4 decision 2, 5b decision 14).
+    # Writing (5b) and Speaking (6) are open; vocabulary review and mock exams stay gated (docs/12 phase 6 decision 14).
     available-task-types:
       - COMPLETE_THE_WORDS
       - READ_DAILY_LIFE
@@ -68,6 +68,8 @@ toefly:
       - BUILD_A_SENTENCE
       - WRITE_EMAIL
       - WRITE_ACADEMIC_DISCUSSION
+      - LISTEN_AND_REPEAT
+      - TAKE_AN_INTERVIEW
       - GRAMMAR_EXERCISE
     vocabulary-review-enabled: false
     mock-exam-enabled: false
