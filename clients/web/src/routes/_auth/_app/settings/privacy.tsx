@@ -23,6 +23,7 @@ function Privacy() {
   const consentOf = (type: ConsentType) => data?.items.find((consent) => consent.consentType === type);
   const toggles: [ConsentType, string][] = [
     [ConsentType.AiProcessing, t('settings.privacy.aiProcessing')],
+    [ConsentType.VoiceRecordings, t('settings.privacy.voiceRecordings')],
     [ConsentType.MarketingEmails, t('settings.privacy.marketing')],
   ];
   // The API answers 403 when the last sign-in is older than five minutes (AC-31.04.1).

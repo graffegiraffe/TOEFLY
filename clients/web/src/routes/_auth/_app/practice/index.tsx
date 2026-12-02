@@ -9,9 +9,10 @@ import { Button, buttonClass } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/cn';
+import { isSpeakingType } from '@/lib/speaking';
 import { isWritingType } from '@/lib/writing';
 
-/** Task types by section; Writing opens in phase 5b, Speaking arrives with phase 6 (docs/12 §4). */
+/** Task types by section; Writing opens in phase 5b, Speaking in phase 6 (docs/12 §4). */
 export const PRACTICE_GROUPS = [
   { id: 'READING', types: ['COMPLETE_THE_WORDS', 'READ_DAILY_LIFE', 'READ_ACADEMIC_PASSAGE'] },
   {
@@ -19,6 +20,7 @@ export const PRACTICE_GROUPS = [
     types: ['LISTEN_CHOOSE_RESPONSE', 'LISTEN_CONVERSATION', 'LISTEN_ANNOUNCEMENT', 'LISTEN_ACADEMIC_TALK'],
   },
   { id: 'WRITING', types: ['BUILD_A_SENTENCE', 'WRITE_EMAIL', 'WRITE_ACADEMIC_DISCUSSION'] },
+  { id: 'SPEAKING', types: ['LISTEN_AND_REPEAT', 'TAKE_AN_INTERVIEW'] },
   { id: 'GRAMMAR', types: ['GRAMMAR_EXERCISE'] },
   { id: 'VOCABULARY', types: ['VOCAB_EXERCISE'] },
   { id: 'LEGACY', types: ['LEGACY_READING', 'LEGACY_LISTENING'] },
@@ -49,19 +51,28 @@ function PracticeHub() {
   const sets = useQuery(itemSetsQuery(type));
   const drafts = useQuery(draftSubmissionsQuery);
   const startAttempt = useStartAttempt();
-  const startWriting = useCreateSubmission();
+  const startSubmission = useCreateSubmission();
   const writing = isWritingType(type);
-  const start = writing
-    ? { isPending: startWriting.isPending, isError: startWriting.isError, variables: startWriting.variables?.itemSetId }
+  const speaking = isSpeakingType(type);
+  const openResponse = writing || speaking;
+  const start = openResponse
+    ? {
+        isPending: startSubmission.isPending,
+        isError: startSubmission.isError,
+        variables: startSubmission.variables?.itemSetId,
+      }
     : startAttempt;
 
   const begin = (itemSetId: string) =>
-    writing
-      ? startWriting.mutate(
+    openResponse
+      ? startSubmission.mutate(
           { itemSetId },
           {
             onSuccess: (submission) =>
-              void navigate({ to: '/write/$submissionId', params: { submissionId: submission.id } }),
+              void navigate({
+                to: isSpeakingType(submission.taskType) ? '/speak/$submissionId' : '/write/$submissionId',
+                params: { submissionId: submission.id },
+              }),
           },
         )
       : startAttempt.mutate(itemSetId, {
@@ -85,7 +96,7 @@ function PracticeHub() {
               <li key={draft.id} className="flex items-center gap-3 py-2">
                 <span className="flex-1 text-body text-ink">{t(`practice.taskType.${draft.taskType}`)}</span>
                 <Link
-                  to="/write/$submissionId"
+                  to={isSpeakingType(draft.taskType) ? '/speak/$submissionId' : '/write/$submissionId'}
                   params={{ submissionId: draft.id }}
                   className={buttonClass('secondary')}
                 >
@@ -154,7 +165,14 @@ function PracticeHub() {
                   <div className="flex-1">
                     <h3 className="text-body font-semibold text-ink">{set.topic}</h3>
                     <p className="mt-1 flex flex-wrap items-center gap-x-3 text-caption text-ink-muted">
-                      {!writing && <span>{t('practice.questions', { count: set.itemCount })}</span>}
+                      {!openResponse && <span>{t('practice.questions', { count: set.itemCount })}</span>}
+                      {speaking && (
+                        <span>
+                          {type === 'TAKE_AN_INTERVIEW'
+                            ? t('practice.speaking.interviewItems', { count: set.itemCount })
+                            : t('practice.speaking.repeatItems', { count: set.itemCount })}
+                        </span>
+                      )}
                       <span className="inline-flex items-center gap-1">
                         <Clock className="size-3" aria-hidden="true" />
                         {t('practice.minutes', { count: Math.max(1, Math.round(set.estimatedMinutes)) })}

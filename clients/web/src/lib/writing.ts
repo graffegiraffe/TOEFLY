@@ -203,15 +203,30 @@ export const CRITERIA = [
   'conventions',
 ] as const;
 
+/** Speaking criteria (docs/12 phase 6 decision 6 / AC-11.04.3). */
+export const SPEAKING_CRITERIA_ORDER = [
+  'accuracy',
+  'pronunciation',
+  'delivery',
+  'languageUse',
+  'topicDevelopment',
+] as const;
+
 export function criterionOrder(criterion: string): number {
-  const index = (CRITERIA as readonly string[]).indexOf(criterion);
-  return index < 0 ? CRITERIA.length : index;
+  const writing = (CRITERIA as readonly string[]).indexOf(criterion);
+  if (writing >= 0) return writing;
+  const speaking = (SPEAKING_CRITERIA_ORDER as readonly string[]).indexOf(criterion);
+  return speaking < 0 ? CRITERIA.length + SPEAKING_CRITERIA_ORDER.length : CRITERIA.length + speaking;
 }
 
 /** The i18n key of a criterion; for an academic discussion `conventions` reads "Contribution". */
 export function criterionKey(criterion: string, taskType: string): string {
   if (criterion === 'conventions' && taskType === 'WRITE_ACADEMIC_DISCUSSION') return 'contribution';
-  return (CRITERIA as readonly string[]).includes(criterion) ? criterion : 'other';
+  if ((CRITERIA as readonly string[]).includes(criterion)) return criterion;
+  if ((SPEAKING_CRITERIA_ORDER as readonly string[]).includes(criterion as (typeof SPEAKING_CRITERIA_ORDER)[number])) {
+    return criterion;
+  }
+  return 'other';
 }
 
 // ---------------------------------------------------------------------------------------------------------------

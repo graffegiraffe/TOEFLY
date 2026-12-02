@@ -67,11 +67,50 @@ export function currentVersionOf(submission: Submission): SubmissionVersion | un
   return submission.versions.find((version) => version.versionNo === submission.currentVersionNo);
 }
 
-export function createSubmission(itemSetId: string, weekTaskId?: string): Promise<Submission> {
+export function createSubmission(
+  itemSetId: string,
+  weekTaskId?: string,
+  interviewSessionId?: string | null,
+): Promise<Submission> {
   return api.submissions.createSubmission({
     idempotencyKey: newKey(),
-    createSubmissionRequest: { itemSetId, weekTaskId: weekTaskId ?? null, mode: AttemptMode.Practice },
+    createSubmissionRequest: {
+      itemSetId,
+      weekTaskId: weekTaskId ?? null,
+      interviewSessionId: interviewSessionId ?? null,
+      mode: AttemptMode.Practice,
+    },
   });
+}
+
+/** Binds a speech-service recording to a Speaking item (docs/05 §6.5, phase 6 decision 7). */
+export async function attachRecording(
+  submissionId: string,
+  version: number,
+  itemId: string,
+  recordingId: string,
+): Promise<number> {
+  const put = async (ifMatch: number) => {
+    const response = await api.submissions.attachRecordingRaw({
+      submissionId,
+      itemId,
+      ifMatch: `"${ifMatch}"`,
+      attachRecordingRequest: { recordingId },
+    });
+    return versionOf(response.raw.headers.get('ETag'), ifMatch + 1);
+  };
+  try {
+    return await put(version);
+  } catch (error) {
+    if (error instanceof ResponseError && error.response.status === 412) {
+      const fresh = await fetchSubmission(submissionId);
+      if (currentVersionOf(fresh.submission)?.status !== SubmissionStatus.Draft) {
+        throw new DraftConflictError('The draft was already submitted');
+      }
+      return put(fresh.version);
+    }
+    throw error;
+  }
 }
 
 export function useCreateSubmission() {
