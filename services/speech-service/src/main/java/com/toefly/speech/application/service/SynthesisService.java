@@ -101,8 +101,9 @@ public class SynthesisService implements SynthesizeSpeechUseCase {
 
     @Override
     public ItemSetJob synthesizeItemSet(UUID itemSetId) {
+        // The admin call has no consumed event to commit with; the events still go out in one transaction (outbox).
         return synthesizeItemSet(itemSetId, Cause.none(), effect -> {
-            effect.run();
+            transactions.run(effect);
             return true;
         });
     }
