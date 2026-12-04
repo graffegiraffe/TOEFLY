@@ -51,7 +51,7 @@ public class JdbcAccessRepositoryAdapter implements AccessRepository {
                         """)
                 .param("u", userId)
                 .param("g", granted)
-                .param("at", changedAt)
+                .param("at", timestamp(changedAt))
                 .update();
     }
 
@@ -67,7 +67,7 @@ public class JdbcAccessRepositoryAdapter implements AccessRepository {
                 .param("u", userId)
                 .param("f", entitlements.toArray(String[]::new))
                 .param("v", version)
-                .param("at", at)
+                .param("at", timestamp(at))
                 .update();
     }
 
@@ -79,5 +79,10 @@ public class JdbcAccessRepositoryAdapter implements AccessRepository {
         jdbc.sql("DELETE FROM entitlement_view WHERE user_id = :u")
                 .param("u", userId)
                 .update();
+    }
+
+    private static java.sql.@org.jspecify.annotations.Nullable Timestamp timestamp(
+            java.time.@org.jspecify.annotations.Nullable Instant at) {
+        return at == null ? null : java.sql.Timestamp.from(at);
     }
 }

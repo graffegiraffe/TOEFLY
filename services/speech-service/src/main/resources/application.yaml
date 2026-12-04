@@ -53,7 +53,7 @@ toefly:
     ai-gateway-url: http://localhost:8095
     content-url: http://localhost:8082
     ai-read-timeout: PT90S
-    content-connect-timeout: PT500MS
+    content-connect-timeout: 500ms
     content-read-timeout: PT2S
     s3:
       endpoint: ${S3_ENDPOINT:http://localhost:9000}

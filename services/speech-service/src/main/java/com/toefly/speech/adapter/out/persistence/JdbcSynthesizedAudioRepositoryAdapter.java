@@ -44,7 +44,12 @@ public class JdbcSynthesizedAudioRepositoryAdapter implements SynthesizedAudioRe
                 .param("purpose", audio.purpose().name())
                 .param("size", audio.sizeBytes())
                 .param("duration", audio.durationMs())
-                .param("created", audio.createdAt())
+                .param("created", timestamp(audio.createdAt()))
                 .update();
+    }
+
+    private static java.sql.@org.jspecify.annotations.Nullable Timestamp timestamp(
+            java.time.@org.jspecify.annotations.Nullable Instant at) {
+        return at == null ? null : java.sql.Timestamp.from(at);
     }
 }

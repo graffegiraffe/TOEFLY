@@ -10,7 +10,7 @@ public record SpeechProperties(
         @DefaultValue("http://localhost:8095") String aiGatewayUrl,
         @DefaultValue("http://localhost:8082") String contentUrl,
         @DefaultValue("PT90S") Duration aiReadTimeout,
-        @DefaultValue("PT500MS") Duration contentConnectTimeout,
+        @DefaultValue("500ms") Duration contentConnectTimeout,
         @DefaultValue("PT2S") Duration contentReadTimeout,
         @DefaultValue S3 s3,
         @DefaultValue Retention retention) {
