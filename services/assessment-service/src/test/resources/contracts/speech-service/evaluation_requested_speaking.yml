@@ -1,0 +1,42 @@
+name: evaluation_requested_speaking
+description: >-
+  speech-service starts STT and pronunciation for a Speaking submission: one recording per item in content order,
+  the item ordinals and, for Listen and Repeat, the reference texts (docs/12 phase 6, decision 4)
+input:
+  triggeredBy: evaluationRequestedSpeaking()
+outputMessage:
+  sentTo: toefly.assessment.evaluation-requested.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/assessment-service
+    content-type: application/avro
+    ce_type: toefly.assessment.evaluation-requested.v1
+  body:
+    versionNo: 1
+    taskType: LISTEN_AND_REPEAT
+    mode: PRACTICE
+    attemptNo: 1
+    itemOrdinals: [1, 2, 3, 4, 5, 6, 7]
+    referenceTexts:
+      - The library opens at nine.
+      - Please sign the visitor book.
+      - Bags stay at the front desk.
+      - Quiet rooms are on the second floor.
+      - You can print at the help desk.
+      - Return your books by Friday.
+      - Ask staff if you need a guide.
+  matchers:
+    body:
+      - path: $.submissionId
+        type: by_regex
+        predefined: uuid
+      - path: $.userId
+        type: by_regex
+        predefined: uuid
+      - path: $.recordingIds
+        type: by_type
+        minOccurrence: 7
+        maxOccurrence: 7
+      - path: $.recordingIds[0]
+        type: by_regex
+        predefined: uuid

@@ -39,6 +39,13 @@ import com.toefly.events.practice.AbilityUpdatedV1;
 import com.toefly.events.practice.AttemptScoredV1;
 import com.toefly.events.practice.ItemResultV1;
 import com.toefly.events.profile.OnboardingCompletedV1;
+import com.toefly.events.speech.AssessedPhonemeV1;
+import com.toefly.events.speech.AssessedWordV1;
+import com.toefly.events.speech.PronunciationAssessedV1;
+import com.toefly.events.speech.PronunciationMode;
+import com.toefly.events.speech.PronunciationStatus;
+import com.toefly.events.speech.TranscribedWordV1;
+import com.toefly.events.speech.TranscriptionCompletedV1;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,6 +60,7 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.apache.avro.specific.SpecificRecord;
+import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
@@ -76,6 +84,8 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.config.KafkaListenerEndpointRegistry;
+import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -100,9 +110,31 @@ import tools.jackson.databind.json.JsonMapper;
     PostgresTestcontainersConfiguration.class,
     KafkaTestcontainersConfiguration.class,
     ApicurioTestcontainersConfiguration.class,
-    AssessmentComponentIT.TestClock.class
+    AssessmentComponentIT.TestClock.class,
+    AssessmentComponentIT.Topics.class
 })
 class AssessmentComponentIT {
+
+    /** Consumed topics exist before the listeners subscribe; a topic created later is seen only on a metadata refresh. */
+    static final List<String> CONSUMED = List.of(
+            "toefly.assessment.evaluation-requested.v1",
+            "toefly.practice.ability-updated.v1",
+            "toefly.practice.attempt-scored.v1",
+            "toefly.profile.onboarding-completed.v1",
+            "toefly.speech.pronunciation-assessed.v1",
+            "toefly.speech.transcription-completed.v1");
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Topics {
+        @Bean
+        KafkaAdmin.NewTopics consumedTopics() {
+            return new KafkaAdmin.NewTopics(CONSUMED.stream()
+                    .flatMap(topic -> Stream.of(topic, topic + ".retry", topic + ".dlq"))
+                    .map(topic ->
+                            TopicBuilder.name(topic).partitions(3).replicas(1).build())
+                    .toArray(NewTopic[]::new));
+        }
+    }
 
     static final JsonMapper JSON = JsonMapper.builder().build();
     static final Path FIXTURES = Path.of("src/test/resources/ai-fixtures");
@@ -611,6 +643,164 @@ class AssessmentComponentIT {
         Awaitility.await()
                 .atMost(Duration.ofSeconds(30))
                 .until(() -> OutboxAssertions.published(jdbc, ESTIMATE).size() > before);
+    }
+
+    // ---- Speaking (phase 6) ----
+
+    static final String REPEAT_SET = "6f1e2d3c-4b5a-4c6d-8e7f-90a1b2c3d4f1";
+    static final String[] REPEAT_LINES = {
+        "The library opens at nine.",
+        "Please sign the visitor book.",
+        "Bags stay at the front desk.",
+        "Quiet rooms are on the second floor.",
+        "You can print at the help desk.",
+        "Return your books by Friday.",
+        "Ask staff if you need a guide."
+    };
+
+    private void repeatSetStub() {
+        StringBuilder items = new StringBuilder();
+        for (int i = 0; i < REPEAT_LINES.length; i++) {
+            items.append(i > 0 ? "," : "")
+                    .append("{\"itemId\":\"")
+                    .append(repeatItem(i + 1))
+                    .append("\",\"ordinal\":")
+                    .append(i + 1)
+                    .append(",\"text\":\"")
+                    .append(REPEAT_LINES[i])
+                    .append("\",\"wordCount\":")
+                    .append(REPEAT_LINES[i].split(" ").length)
+                    .append(",\"responseSeconds\":10,\"audio\":{\"url\":\"https://cdn.example/r")
+                    .append(i + 1)
+                    .append(".wav\",\"origin\":\"TTS\",\"accent\":\"US\",\"durationSeconds\":2}}");
+        }
+        DEPENDENCIES.stubFor(WireMock.get(urlPathEqualTo("/internal/v1/item-sets/" + REPEAT_SET))
+                .willReturn(okJson("{\"id\":\"" + REPEAT_SET + "\",\"version\":1,\"taskType\":\"LISTEN_AND_REPEAT\","
+                        + "\"section\":\"SPEAKING\",\"status\":\"APPROVED\",\"payload\":{\"stimulus\":{\"scenario\":"
+                        + "\"Library tour\"},\"items\":[" + items + "]}}")));
+    }
+
+    private static UUID repeatItem(int ordinal) {
+        return UUID.nameUUIDFromBytes(("repeat-item-" + ordinal).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A Listen and Repeat draft with a recording on every item, submitted; returns the submission id. */
+    private String submittedRepeat(UUID user, List<UUID> recordings) throws Exception {
+        repeatSetStub();
+        String id = body(mvc.perform(post("/api/v1/submissions")
+                                .with(student(user))
+                                .header("Idempotency-Key", UUID.randomUUID().toString())
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"itemSetId\":\"" + REPEAT_SET + "\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn())
+                .path("id")
+                .asString();
+        for (int i = 0; i < REPEAT_LINES.length; i++) {
+            UUID recording = UUID.randomUUID();
+            recordings.add(recording);
+            mvc.perform(put("/api/v1/submissions/" + id + "/responses/" + repeatItem(i + 1))
+                            .with(student(user))
+                            .header("If-Match", "\"" + version(user, id) + "\"")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"recordingId\":\"" + recording + "\"}"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.itemOrdinal").value(i + 1));
+        }
+        mvc.perform(post("/api/v1/submissions/" + id + "/submission")
+                        .with(student(user))
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.status").value("EVALUATING"));
+        return id;
+    }
+
+    @Test
+    @DisplayName("AC-11.04.1 Listen and Repeat: recordings, evaluation-requested, speech results, rubric score")
+    void listenAndRepeatLoop() throws Exception {
+        UUID user = UUID.randomUUID();
+        List<UUID> recordings = new ArrayList<>();
+        String id = submittedRepeat(user, recordings);
+        assertThat(published(REQUESTED, id)).hasSize(1);
+
+        for (int i = 0; i < REPEAT_LINES.length; i++) {
+            speechResults(user, UUID.fromString(id), recordings.get(i), i + 1, REPEAT_LINES[i]);
+        }
+        awaitStatus(user, id, "EVALUATED");
+        JsonNode v1 = body(
+                mvc.perform(get("/api/v1/submissions/" + id + "/versions/1").with(student(user)))
+                        .andExpect(status().isOk())
+                        .andReturn());
+        assertThat(v1.path("evaluation").path("finalScore").asDouble()).isEqualTo(5.0);
+        assertThat(published(EVALUATED, id)).hasSize(1);
+    }
+
+    /** What speech-service publishes for one recording: a word-for-word transcript and a good pronunciation. */
+    private void speechResults(UUID user, UUID submission, UUID recording, int ordinal, String text) throws Exception {
+        String[] words = text.replaceAll("[.,]", "").split(" ");
+        List<TranscribedWordV1> transcribed = new ArrayList<>();
+        List<AssessedWordV1> assessed = new ArrayList<>();
+        for (int i = 0; i < words.length; i++) {
+            transcribed.add(TranscribedWordV1.newBuilder()
+                    .setW(words[i])
+                    .setStartMs(i * 400)
+                    .setEndMs(i * 400 + 350)
+                    .setP(0.98)
+                    .build());
+            assessed.add(AssessedWordV1.newBuilder()
+                    .setWord(words[i])
+                    .setAccuracy(95.0)
+                    .setErrorType("None")
+                    .setOffsetMs(i * 400)
+                    .setDurationMs(350)
+                    .setPhonemes(List.of(AssessedPhonemeV1.newBuilder()
+                            .setIpa("ə")
+                            .setScore(95.0)
+                            .build()))
+                    .build());
+        }
+        TranscriptionCompletedV1 transcript = TranscriptionCompletedV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setRecordingId(recording)
+                .setSubmissionId(submission)
+                .setItemOrdinal(ordinal)
+                .setAvailable(true)
+                .setText(text)
+                .setWords(transcribed)
+                .setDurationMs(words.length * 400)
+                .setLanguage("en")
+                .setProvider("GROQ")
+                .setModel("whisper-large-v3-turbo")
+                .setFallback(false)
+                .build();
+        send("toefly.speech.transcription-completed.v1", user, transcript.getEventId(), transcript);
+        PronunciationAssessedV1 pronunciation = PronunciationAssessedV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setRecordingId(recording)
+                .setSubmissionId(submission)
+                .setItemOrdinal(ordinal)
+                .setMode(PronunciationMode.SCRIPTED)
+                .setStatus(PronunciationStatus.ASSESSED)
+                .setQuotaExhausted(false)
+                .setReferenceText(text)
+                .setAccuracy(95.0)
+                .setFluency(92.0)
+                .setCompleteness(100.0)
+                .setProsody(88.0)
+                .setPronScore(94.0)
+                .setRecognizedText(text)
+                .setWords(assessed)
+                .build();
+        send("toefly.speech.pronunciation-assessed.v1", user, pronunciation.getEventId(), pronunciation);
+    }
+
+    /** Contract trigger: the Speaking form of evaluation-requested that speech-service reads (phase 6, decision 4). */
+    void evaluationRequestedSpeaking() throws Exception {
+        submittedRepeat(UUID.randomUUID(), new ArrayList<>());
     }
 
     // ---- helpers ----
