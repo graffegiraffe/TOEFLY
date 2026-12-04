@@ -51,9 +51,9 @@ public class JdbcRecordingRepositoryAdapter implements RecordingRepository {
                 .param("submission", recording.submissionId())
                 .param("ordinal", recording.itemOrdinal())
                 .param("deleted", recording.audioDeleted())
-                .param("created", recording.createdAt())
-                .param("uploaded", recording.uploadedAt())
-                .param("expires", recording.expiresAt())
+                .param("created", timestamp(recording.createdAt()))
+                .param("uploaded", timestamp(recording.uploadedAt()))
+                .param("expires", timestamp(recording.expiresAt()))
                 .update();
     }
 
@@ -71,8 +71,8 @@ public class JdbcRecordingRepositoryAdapter implements RecordingRepository {
                 .param("submission", recording.submissionId())
                 .param("ordinal", recording.itemOrdinal())
                 .param("deleted", recording.audioDeleted())
-                .param("uploaded", recording.uploadedAt())
-                .param("expires", recording.expiresAt())
+                .param("uploaded", timestamp(recording.uploadedAt()))
+                .param("expires", timestamp(recording.expiresAt()))
                 .param("id", recording.id())
                 .update();
     }
@@ -102,7 +102,7 @@ public class JdbcRecordingRepositoryAdapter implements RecordingRepository {
                         ORDER BY expires_at
                         LIMIT :limit
                         """)
-                .param("now", now)
+                .param("now", timestamp(now))
                 .param("limit", limit)
                 .query(this::recording)
                 .list();
@@ -116,7 +116,7 @@ public class JdbcRecordingRepositoryAdapter implements RecordingRepository {
                         ORDER BY created_at
                         LIMIT :limit
                         """)
-                .param("before", before)
+                .param("before", timestamp(before))
                 .param("limit", limit)
                 .query(this::recording)
                 .list();
@@ -254,5 +254,10 @@ public class JdbcRecordingRepositoryAdapter implements RecordingRepository {
                         ? null
                         : rs.getTimestamp("uploaded_at").toInstant(),
                 rs.getTimestamp("expires_at").toInstant());
+    }
+
+    private static java.sql.@org.jspecify.annotations.Nullable Timestamp timestamp(
+            java.time.@org.jspecify.annotations.Nullable Instant at) {
+        return at == null ? null : java.sql.Timestamp.from(at);
     }
 }
