@@ -12,6 +12,7 @@ import java.net.URI;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -35,6 +36,7 @@ public class SpeechSynthesisController implements SpeechSynthesesApi, AdminSpeec
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ItemSetSynthesis> synthesizeItemSetAudio(UUID itemSetId) {
         ItemSetJob job = synthesis.synthesizeItemSet(itemSetId);
         return ResponseEntity.status(HttpStatus.ACCEPTED)
