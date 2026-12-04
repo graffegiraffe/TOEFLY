@@ -1,0 +1,45 @@
+name: pronunciation_assessed
+description: SpeakingEvaluationAssembler of assessment-service takes the scripted pronunciation scores of each recording
+input:
+  triggeredBy: pronunciationAssessed()
+outputMessage:
+  sentTo: toefly.speech.pronunciation-assessed.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/speech-service
+    content-type: application/avro
+    ce_type: toefly.speech.pronunciation-assessed.v1
+  body:
+    itemOrdinal: 1
+    status: ASSESSED
+    quotaExhausted: false
+    retryAfterSeconds: null
+    referenceText: The library opens at nine.
+    recognizedText: the library opens at nine
+    accuracy: 82.0
+    fluency: 75.0
+    completeness: 100.0
+    prosody: 70.0
+    pronScore: 78.5
+    words:
+      - word: library
+        accuracy: 64.0
+        errorType: Mispronunciation
+        offsetMs: 100
+        durationMs: 200
+        phonemes:
+          - ipa: l
+            score: 90.0
+          - ipa: aɪ
+            score: 40.0
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+      - path: $.submissionId
+        type: by_regex
+        predefined: uuid
+      - path: $.recordingId
+        type: by_regex
+        predefined: uuid

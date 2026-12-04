@@ -1,0 +1,38 @@
+name: transcription_completed
+description: SpeakingEvaluationAssembler of assessment-service takes the transcript of each recording of a submission
+input:
+  triggeredBy: transcriptionCompleted()
+outputMessage:
+  sentTo: toefly.speech.transcription-completed.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/speech-service
+    content-type: application/avro
+    ce_type: toefly.speech.transcription-completed.v1
+  body:
+    itemOrdinal: 1
+    available: true
+    retryAfterSeconds: null
+    text: The library opens at nine.
+    words:
+      - w: The
+        startMs: 0
+        endMs: 100
+        p: 0.98
+      - w: library
+        startMs: 100
+        endMs: 300
+        p: 0.91
+    durationMs: 500
+    fallback: false
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+      - path: $.submissionId
+        type: by_regex
+        predefined: uuid
+      - path: $.recordingId
+        type: by_regex
+        predefined: uuid

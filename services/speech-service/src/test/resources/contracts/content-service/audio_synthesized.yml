@@ -1,0 +1,27 @@
+name: audio_synthesized
+description: content-service fills the AudioRef of a published Speaking item set at payloadPath (ADR-0036)
+input:
+  triggeredBy: audioSynthesized()
+outputMessage:
+  sentTo: toefly.speech.audio-synthesized.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/speech-service
+    content-type: application/avro
+    ce_type: toefly.speech.audio-synthesized.v1
+  body:
+    itemSetVersion: 1
+    payloadPath: /items/0/audio
+    durationMs: 500
+    voice: en-GB-SoniaNeural
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+      - path: $.itemSetId
+        type: by_regex
+        predefined: uuid
+      - path: $.audioUrl
+        type: by_regex
+        regex: 'https?://.+/toefly-audio/tts/[0-9a-f]{64}\.mp3'
