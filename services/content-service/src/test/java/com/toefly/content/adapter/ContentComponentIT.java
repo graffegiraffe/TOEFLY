@@ -7,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.toefly.common.events.CloudEventHeaders;
+import com.toefly.common.events.EventPayloadSerializer;
 import com.toefly.common.test.ApicurioTestcontainersConfiguration;
 import com.toefly.common.test.JwtFixtures;
 import com.toefly.common.test.KafkaTestcontainersConfiguration;
@@ -18,6 +20,8 @@ import com.toefly.common.test.contract.MockMvcExchanger;
 import com.toefly.common.test.contract.OutboxMessageReceiver;
 import com.toefly.content.application.port.in.ImportReport;
 import com.toefly.content.application.port.in.ImportSeedUseCase;
+import com.toefly.events.speech.AudioPurpose;
+import com.toefly.events.speech.AudioSynthesizedV1;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -28,6 +32,13 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.serialization.ByteArraySerializer;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.MethodOrderer;
@@ -38,16 +49,21 @@ import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.kafka.config.TopicBuilder;
+import org.springframework.kafka.core.KafkaAdmin;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.kafka.KafkaContainer;
 
 /** Seed import, keyless delivery, search and moderation on a synthetic bundle with our own texts. */
 @SpringBootTest
@@ -57,9 +73,25 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Import({
     PostgresTestcontainersConfiguration.class,
     KafkaTestcontainersConfiguration.class,
-    ApicurioTestcontainersConfiguration.class
+    ApicurioTestcontainersConfiguration.class,
+    ContentComponentIT.Topics.class
 })
 class ContentComponentIT {
+
+    /** The consumed topic exists before the listener subscribes; a topic created later is seen only on a metadata refresh. */
+    static final String AUDIO_SYNTHESIZED = "toefly.speech.audio-synthesized.v1";
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class Topics {
+        @Bean
+        KafkaAdmin.NewTopics consumedTopics() {
+            return new KafkaAdmin.NewTopics(Stream.of(
+                            AUDIO_SYNTHESIZED, AUDIO_SYNTHESIZED + ".retry", AUDIO_SYNTHESIZED + ".dlq")
+                    .map(topic ->
+                            TopicBuilder.name(topic).partitions(3).replicas(1).build())
+                    .toArray(NewTopic[]::new));
+        }
+    }
 
     static final Path SEED = createSeed();
 
@@ -680,6 +712,117 @@ class ContentComponentIT {
                                 {"key":"B","text":"At nine","rationale":"That is the opening time."}],
                      "answerKey":"A","explanation":{"summary":"Closing time is six."}}]}}}
                 """;
+    }
+
+    // ---- Speaking audio from speech-service (ADR-0036) ----
+
+    @Autowired
+    EventPayloadSerializer serializer;
+
+    @Autowired
+    KafkaContainer kafka;
+
+    @Test
+    @Order(40)
+    @DisplayName("ADR-0036: audio-synthesized fills every TTS AudioRef without a new version, then the set is READY")
+    void synthesizedAudioFillsThePayload() throws Exception {
+        UUID set = UUID.randomUUID();
+        StringBuilder items = new StringBuilder();
+        for (int i = 1; i <= 7; i++) {
+            items.append(i > 1 ? "," : "")
+                    .append("{\"ordinal\":")
+                    .append(i)
+                    .append(",\"text\":\"The library opens at nine today.\",\"wordCount\":6,")
+                    .append("\"audio\":{\"origin\":\"TTS\",\"accent\":\"US\",\"durationSeconds\":3,")
+                    .append("\"durationEstimated\":true}}");
+        }
+        String payload = "{\"stimulus\":{\"scenario\":\"Campus tour\",\"scenarioAudio\":{\"origin\":\"TTS\","
+                + "\"accent\":\"US\",\"durationSeconds\":4,\"durationEstimated\":true}},\"items\":[" + items + "]}";
+        jdbc.sql("""
+                        INSERT INTO item_set (id, seed_id, version, section, task_type, exam_format, cefr, topic, skills,
+                            source_id, provenance, status, ets_norm_seconds, estimated_minutes, item_count, payload,
+                            audio_state, content_hash, published_at, created_at, updated_at)
+                        SELECT :id, 'demo-reading/speaking-repeat', 1, 'SPEAKING', 'LISTEN_AND_REPEAT', exam_format,
+                            cefr, 'campus tour', '{}', source_id, provenance, status, 90, 2.0, 7,
+                            CAST(:payload AS jsonb), 'UNCHECKED', content_hash, now(), now(), now()
+                        FROM item_set WHERE seed_id = 'demo-reading/climate-001'
+                        """).param("id", set).param("payload", payload).update();
+
+        List<String> paths = new java.util.ArrayList<>(List.of("/stimulus/scenarioAudio"));
+        for (int i = 0; i < 7; i++) {
+            paths.add("/items/" + i + "/audio");
+        }
+        for (int i = 0; i < paths.size(); i++) {
+            sendAudio(set, paths.get(i), "https://cdn.example/tts/" + i + ".wav");
+            if (i == 0) {
+                Awaitility.await()
+                        .atMost(java.time.Duration.ofSeconds(60))
+                        .until(() -> payload(set).contains("https://cdn.example/tts/0.wav"));
+                assertThat(audioState(set)).isEqualTo("UNCHECKED");
+            }
+        }
+        Awaitility.await().atMost(java.time.Duration.ofSeconds(60)).until(() -> "READY".equals(audioState(set)));
+        assertThat(payload(set))
+                .contains("https://cdn.example/tts/7.wav", "\"voiceId\": \"en-US-AvaMultilingualNeural\"");
+        assertThat(jdbc.sql("SELECT version FROM item_set WHERE id = :id")
+                        .param("id", set)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+
+        // a duplicate event changes nothing; an event for an older version is skipped
+        sendAudio(set, "/items/0/audio", "https://cdn.example/tts/dup.wav", 0);
+        Thread.sleep(2000);
+        assertThat(payload(set)).doesNotContain("dup.wav");
+    }
+
+    private String payload(UUID set) {
+        return jdbc.sql("SELECT payload::text FROM item_set WHERE id = :id")
+                .param("id", set)
+                .query(String.class)
+                .single();
+    }
+
+    private String audioState(UUID set) {
+        return jdbc.sql("SELECT audio_state FROM item_set WHERE id = :id")
+                .param("id", set)
+                .query(String.class)
+                .single();
+    }
+
+    private void sendAudio(UUID set, String path, String url) throws Exception {
+        sendAudio(set, path, url, 1);
+    }
+
+    private void sendAudio(UUID set, String path, String url, int version) throws Exception {
+        String topic = AUDIO_SYNTHESIZED;
+        UUID eventId = UUID.randomUUID();
+        AudioSynthesizedV1 event = AudioSynthesizedV1.newBuilder()
+                .setEventId(eventId)
+                .setOccurredAt(java.time.Instant.now())
+                .setUserId(null)
+                .setCorrelationId(null)
+                .setCausationId(null)
+                .setRequestId(UUID.randomUUID())
+                .setKey("tts:" + path)
+                .setAudioUrl(url)
+                .setDurationMs(2500)
+                .setVoice("en-US-AvaMultilingualNeural")
+                .setPurpose(AudioPurpose.ITEM)
+                .setCached(false)
+                .setItemSetId(set)
+                .setItemSetVersion(version)
+                .setPayloadPath(path)
+                .build();
+        EventPayloadSerializer.SerializedPayload serialized = serializer.serialize(topic, event);
+        java.util.Properties properties = new java.util.Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
+        try (var producer = new KafkaProducer<>(properties, new StringSerializer(), new ByteArraySerializer())) {
+            ProducerRecord<String, byte[]> record = new ProducerRecord<>(topic, set.toString(), serialized.bytes());
+            record.headers().add(CloudEventHeaders.ID, eventId.toString().getBytes(StandardCharsets.UTF_8));
+            record.headers().add("ce_type", topic.getBytes(StandardCharsets.UTF_8));
+            producer.send(record).get();
+        }
     }
 
     private static String sha256(byte[] bytes) {
