@@ -2,8 +2,8 @@ import type { Page, Route } from '@playwright/test';
 import { API } from './practice-stub';
 
 /**
- * Assessment + speech stubs for Listen and Repeat (docs/05 §6.5–6.6). Short response windows and a fake
- * WAV recorder keep the Playwright run under a minute without a real microphone.
+ * Assessment, speech and interview-session stubs for both Speaking tasks (docs/05 §6.5–6.6). The browser records
+ * with the real WAV recorder from Chrome's fake microphone; short response windows keep the run under a minute.
  */
 type Json = Record<string, unknown>;
 
@@ -57,6 +57,61 @@ export const LISTEN_AND_REPEAT_SET: Json & { id: string } = {
   },
 };
 
+export const INTERVIEW_ITEM_IDS = [
+  '51000000-0000-4000-8000-000000000201',
+  '51000000-0000-4000-8000-000000000202',
+  '51000000-0000-4000-8000-000000000203',
+  '51000000-0000-4000-8000-000000000204',
+] as const;
+
+const QUESTIONS = [
+  { kind: 'PERSONAL_EXPERIENCE', text: 'Tell me about a time you helped a classmate with a project.' },
+  { kind: 'PREFERENCE', text: 'Do you prefer studying alone or in a group? Why?' },
+  { kind: 'FUTURE_OPINION', text: 'Will online classes replace campus lectures in the future?' },
+  { kind: 'ABSTRACT_OPINION', text: 'Why do some people find teamwork harder than working alone?' },
+];
+
+const ANSWERS = [
+  'Last term I helped my roommate with a chemistry project because she missed two classes.',
+  'I prefer a small group because we can explain ideas to each other and stay motivated.',
+  'I think online classes will grow, but campus lectures will stay for labs and discussion.',
+  'Teamwork is harder when people have different schedules and nobody leads the group.',
+];
+
+export const INTERVIEW_SET: Json & { id: string } = {
+  id: '51000000-0000-4000-8000-000000000020',
+  version: 1,
+  taskType: 'TAKE_AN_INTERVIEW',
+  section: 'SPEAKING',
+  examFormat: 'TOEFL_2026',
+  topic: 'study habits',
+  itemCount: 4,
+  estimatedMinutes: 4,
+  status: 'APPROVED',
+  source: LISTEN_AND_REPEAT_SET.source,
+  payload: {
+    stimulus: {
+      scenario: 'A researcher from the university is interviewing students about their study habits.',
+      scenarioAudio: { url: SILENT_WAV, origin: 'TTS', accent: 'US', durationSeconds: 0.2 },
+    },
+    items: QUESTIONS.map((question, index) => ({
+      ordinal: index + 1,
+      itemId: INTERVIEW_ITEM_IDS[index],
+      questionType: question.kind,
+      text: question.text,
+      responseSeconds: 1,
+      audio: { url: SILENT_WAV, origin: 'TTS', accent: 'US', durationSeconds: 0.2 },
+      modelAnswer: {
+        text: ANSWERS[index],
+        source: 'TOEFLY',
+        audio: { url: SILENT_WAV, origin: 'TTS', accent: 'US', durationSeconds: 0.2 },
+      },
+    })),
+  },
+};
+
+export type SpeakingTask = 'LISTEN_AND_REPEAT' | 'TAKE_AN_INTERVIEW';
+
 export interface SpeakingStubState {
   creates: number;
   recordings: string[];
@@ -64,9 +119,16 @@ export interface SpeakingStubState {
   completions: number;
   attachments: { itemId: string; recordingId: string }[];
   submits: number;
+  interviewSessions: number;
+  /** Every uploaded file as the browser recorded it from the fake microphone. */
+  wavs: { sampleRate: number; channels: number; bitsPerSample: number; rms: number }[];
 }
 
-export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
+export async function stubSpeaking(page: Page, task: SpeakingTask = 'LISTEN_AND_REPEAT'): Promise<SpeakingStubState> {
+  const interview = task === 'TAKE_AN_INTERVIEW';
+  const set = interview ? INTERVIEW_SET : LISTEN_AND_REPEAT_SET;
+  const itemIds: readonly string[] = interview ? INTERVIEW_ITEM_IDS : ITEM_IDS;
+  const spoken = interview ? ANSWERS : SENTENCES;
   const state: SpeakingStubState = {
     creates: 0,
     recordings: [],
@@ -74,50 +136,12 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
     completions: 0,
     attachments: [],
     submits: 0,
+    interviewSessions: 0,
+    wavs: [],
   };
   let aggregate = 1;
   let versionStatus = 'DRAFT';
   let evaluation: Json | null = null;
-
-  await page.addInitScript(() => {
-    window.__toeflyCreateWavRecorder = async () => ({
-      async record(durationMs: number, handlers?: { onCaptureStart?: () => void; onLevel?: (n: number) => void }) {
-        await new Promise((resolve) => setTimeout(resolve, 30));
-        handlers?.onCaptureStart?.();
-        const steps = Math.max(1, Math.round(durationMs / 100));
-        for (let i = 0; i < steps; i += 1) {
-          handlers?.onLevel?.(0.2 + (i % 5) * 0.1);
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-        const samples = Math.max(1, Math.round((durationMs / 1000) * 16_000));
-        const buffer = new ArrayBuffer(44 + samples * 2);
-        const view = new DataView(buffer);
-        const write = (offset: number, text: string) => {
-          for (let i = 0; i < text.length; i += 1) view.setUint8(offset + i, text.charCodeAt(i));
-        };
-        write(0, 'RIFF');
-        view.setUint32(4, 36 + samples * 2, true);
-        write(8, 'WAVE');
-        write(12, 'fmt ');
-        view.setUint32(16, 16, true);
-        view.setUint16(20, 1, true);
-        view.setUint16(22, 1, true);
-        view.setUint32(24, 16_000, true);
-        view.setUint32(28, 32_000, true);
-        view.setUint16(32, 2, true);
-        view.setUint16(34, 16, true);
-        write(36, 'data');
-        view.setUint32(40, samples * 2, true);
-        return {
-          blob: new Blob([buffer], { type: 'audio/wav' }),
-          durationMs,
-          sizeBytes: 44 + samples * 2,
-          levels: Array.from({ length: 32 }, (_, i) => 0.15 + (i % 4) * 0.05),
-        };
-      },
-      async close() {},
-    });
-  });
 
   const settleEvaluation = () => {
     if (versionStatus !== 'EVALUATING') return;
@@ -127,15 +151,23 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
       versionNo: 1,
       evaluator: 'AI',
       tutorId: null,
-      rubricId: 'speaking.repeat.rules',
+      rubricId: interview ? 'speaking.interview' : 'speaking.repeat.rules',
       finalScore: 4,
       overallScore: 4,
-      criteria: [
-        { criterion: 'accuracy', level: 4, note: 'Most content words matched.' },
-        { criterion: 'pronunciation', level: 4, note: 'Clear enough overall.' },
-      ],
-      strengths: ['Clear repetition of the reference.'],
-      priorities: ['Match every content word of the reference sentence.'],
+      criteria: interview
+        ? [
+            { criterion: 'delivery', level: 4, note: 'Steady pace with short pauses.' },
+            { criterion: 'languageUse', level: 4, note: 'Good range with small slips.' },
+            { criterion: 'topicDevelopment', level: 3, note: 'Add one concrete example.' },
+          ]
+        : [
+            { criterion: 'accuracy', level: 4, note: 'Most content words matched.' },
+            { criterion: 'pronunciation', level: 4, note: 'Clear enough overall.' },
+          ],
+      strengths: interview ? ['Answers stay on the question.'] : ['Clear repetition of the reference.'],
+      priorities: interview
+        ? ['Support each opinion with one concrete example.']
+        : ['Match every content word of the reference sentence.'],
       annotations: [],
       agreement: 'AGREED',
       needsHumanReview: false,
@@ -151,9 +183,9 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
     return {
       id: SUBMISSION_ID,
       userId: 'u1',
-      itemSetId: LISTEN_AND_REPEAT_SET.id,
+      itemSetId: set.id,
       itemSetVersion: 1,
-      taskType: 'LISTEN_AND_REPEAT',
+      taskType: task,
       mode: 'PRACTICE',
       weekTaskId: null,
       examSessionId: null,
@@ -247,26 +279,47 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
     if (path === '/api/v1/item-sets' && method === 'GET') {
       const requested = url.searchParams.get('taskType');
       const items =
-        !requested || requested === 'LISTEN_AND_REPEAT'
+        !requested || requested === task
           ? [
               {
-                id: LISTEN_AND_REPEAT_SET.id,
+                id: set.id,
                 version: 1,
-                taskType: 'LISTEN_AND_REPEAT',
+                taskType: task,
                 section: 'SPEAKING',
                 examFormat: 'TOEFL_2026',
-                topic: LISTEN_AND_REPEAT_SET.topic,
-                itemCount: 7,
-                estimatedMinutes: 3,
+                topic: set.topic,
+                itemCount: set.itemCount,
+                estimatedMinutes: set.estimatedMinutes,
                 status: 'APPROVED',
-                source: LISTEN_AND_REPEAT_SET.source,
+                source: set.source,
                 cefr: 'B2',
               },
             ]
           : [];
       return json({ items, page: { hasMore: false, limit: 50 } });
     }
-    if (path === `/api/v1/item-sets/${LISTEN_AND_REPEAT_SET.id}`) return json(LISTEN_AND_REPEAT_SET);
+    if (path === `/api/v1/item-sets/${set.id}`) return json(set);
+    if (path === '/api/v1/interview-sessions' && method === 'POST') {
+      state.interviewSessions += 1;
+      return json(
+        {
+          sessionId: '51000000-0000-4000-8000-000000000300',
+          itemSetId: INTERVIEW_SET.id,
+          scenario: { text: 'A researcher is interviewing students about their study habits.', audioUrl: SILENT_WAV },
+          interviewer: { name: 'Ava', voice: 'en-US-AvaMultilingualNeural' },
+          questions: QUESTIONS.map((question, index) => ({
+            ordinal: index + 1,
+            kind: question.kind,
+            audioUrl: SILENT_WAV,
+            responseSeconds: 1,
+          })),
+          timeline: { prepSec: 0, beepBeforeRecord: true, autoAdvance: true, allowReplay: false },
+          submissionId: null,
+          createdAt: '2026-12-01T10:00:00Z',
+        },
+        201,
+      );
+    }
 
     if (path === '/api/v1/submissions' && method === 'POST') {
       state.creates += 1;
@@ -291,7 +344,7 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
       return json(
         {
           itemId,
-          itemOrdinal: ITEM_IDS.indexOf(itemId as (typeof ITEM_IDS)[number]) + 1,
+          itemOrdinal: itemIds.indexOf(itemId) + 1,
           recordingId: body.recordingId,
         },
         200,
@@ -333,6 +386,8 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
     }
     if (path.startsWith('/api/v1/__fake-upload/') && method === 'PUT') {
       state.uploads += 1;
+      const body = route.request().postDataBuffer();
+      if (body) state.wavs.push(readWav(body));
       return route.fulfill({ status: 200, headers: cors, body: '' });
     }
     if (path.match(/^\/api\/v1\/recordings\/[^/]+\/upload-completion$/) && method === 'POST') {
@@ -372,13 +427,13 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
         0,
         state.attachments.findIndex((row) => row.recordingId === recordingId),
       );
-      const text = SENTENCES[ordinal] ?? SENTENCES[0]!;
+      const text = spoken[ordinal] ?? spoken[0]!;
       return json({
         recordingId,
-        mode: 'SCRIPTED',
+        mode: interview ? 'UNSCRIPTED' : 'SCRIPTED',
         status: 'ASSESSED',
         quotaExhausted: false,
-        referenceText: text,
+        referenceText: interview ? null : text,
         accuracy: 82,
         fluency: 78,
         completeness: 90,
@@ -401,7 +456,7 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
         0,
         state.attachments.findIndex((row) => row.recordingId === recordingId),
       );
-      const text = SENTENCES[ordinal] ?? SENTENCES[0]!;
+      const text = spoken[ordinal] ?? spoken[0]!;
       return json({
         recordingId,
         available: true,
@@ -419,4 +474,22 @@ export async function stubSpeaking(page: Page): Promise<SpeakingStubState> {
   });
 
   return state;
+}
+
+/** Header and loudness of a PCM WAV upload (ADR-0035: 16-bit, 16 kHz, mono). */
+function readWav(body: Buffer): SpeakingStubState['wavs'][number] {
+  const riff = body.toString('ascii', 0, 4) === 'RIFF' && body.toString('ascii', 8, 12) === 'WAVE';
+  if (!riff) return { sampleRate: 0, channels: 0, bitsPerSample: 0, rms: 0 };
+  const samples = (body.length - 44) / 2;
+  let sum = 0;
+  for (let i = 0; i < samples; i += 1) {
+    const value = body.readInt16LE(44 + i * 2) / 32768;
+    sum += value * value;
+  }
+  return {
+    channels: body.readUInt16LE(22),
+    sampleRate: body.readUInt32LE(24),
+    bitsPerSample: body.readUInt16LE(34),
+    rms: samples > 0 ? Math.sqrt(sum / samples) : 0,
+  };
 }
