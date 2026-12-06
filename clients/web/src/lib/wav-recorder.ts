@@ -126,26 +126,8 @@ export async function playBeep(context: AudioContext): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, BEEP_MS + 20));
 }
 
-declare global {
-  interface Window {
-    /** Playwright / vitest hook: skip the real mic and return a silent WAV (ADR-0035 still encoded). */
-    __toeflyCreateWavRecorder?: () => Promise<WavRecorder>;
-  }
-}
-
-/** Builds a silent WAV of the given duration (used by the e2e fake recorder). */
-export function silentWav(durationMs: number): WavRecording {
-  const samples = Math.max(1, Math.round((durationMs / 1000) * TARGET_RATE));
-  const pcm = new Float32Array(samples);
-  const blob = encodeWav(pcm, TARGET_RATE);
-  return { blob, durationMs, sizeBytes: blob.size, levels: Array.from({ length: 32 }, () => 0.05) };
-}
-
 /** Opens the mic once and returns a recorder that reuses the stream for every sentence. */
 export async function createWavRecorder(): Promise<WavRecorder> {
-  if (typeof window !== 'undefined' && window.__toeflyCreateWavRecorder) {
-    return window.__toeflyCreateWavRecorder();
-  }
   if (!supportsSpeakingRecording()) {
     throw new Error('UNSUPPORTED');
   }
