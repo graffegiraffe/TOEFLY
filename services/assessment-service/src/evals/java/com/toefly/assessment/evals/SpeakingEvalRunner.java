@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 
 /** Runs SpeakingGrader over synthetic fixtures; Listen and Repeat is offline, Interview uses scripted passes. */
 public final class SpeakingEvalRunner {
@@ -36,10 +37,18 @@ public final class SpeakingEvalRunner {
     static final UUID EVAL_USER = UUID.fromString("00000000-0000-4000-8000-0000000e0a16");
 
     private final SpeakingThresholds thresholds;
+    private final Function<SpeakingEvalCase, AiGradingPort> ai;
     final List<String> errors = new ArrayList<>();
 
+    /** Offline: scripted meaning checks and content passes from the fixtures. */
     public SpeakingEvalRunner(SpeakingThresholds thresholds) {
+        this(thresholds, SpeakingEvalRunner::scriptedFor);
+    }
+
+    /** Live: the content passes and meaning checks come from {@code ai} (ai-gateway). */
+    public SpeakingEvalRunner(SpeakingThresholds thresholds, Function<SpeakingEvalCase, AiGradingPort> ai) {
         this.thresholds = thresholds;
+        this.ai = ai;
     }
 
     public List<CaseResult> run(List<SpeakingEvalCase> cases) {
@@ -84,7 +93,7 @@ public final class SpeakingEvalRunner {
                     (c.id() + ":rec:" + item.ordinal()).getBytes(StandardCharsets.UTF_8));
             recordings.add(recording(submissionId, recordingId, item));
         }
-        SpeakingGrader grader = new SpeakingGrader(scriptedFor(c), thresholds);
+        SpeakingGrader grader = new SpeakingGrader(ai.apply(c), thresholds);
         GradingResult result = grader.grade(
                 new SpeakingGradingInput(submissionId, Math.max(1, c.version()), EVAL_USER, type, task, recordings));
         return new CaseResult(
