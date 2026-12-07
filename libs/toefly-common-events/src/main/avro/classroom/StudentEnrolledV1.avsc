@@ -1,0 +1,112 @@
+{
+  "type": "record",
+  "name": "StudentEnrolledV1",
+  "namespace": "com.toefly.events.classroom",
+  "doc": "A learner joined a tutor (toefly.classroom.student-enrolled.v1, AC-22.03.2): billing assigns a seat, data holders open the tutor's access.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."
+    },
+    {
+      "name": "userId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Learner the event is about (sub of Keycloak); equals the partition key."
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "End-to-end chain identifier; equals ce_correlationid."
+    },
+    {
+      "name": "causationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "ce_id of the event that caused this one; equals ce_causationid."
+    },
+    {
+      "name": "enrollmentId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Enrollment."
+    },
+    {
+      "name": "tutorId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Tutor the learner joined."
+    },
+    {
+      "name": "studentId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Learner; equals userId."
+    },
+    {
+      "name": "scopes",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "enum",
+          "name": "EnrollmentScope",
+          "namespace": "com.toefly.events.classroom",
+          "doc": "Category of the learner's data the tutor may read (AC-22.03.1).",
+          "symbols": [
+            "UNKNOWN",
+            "WEEKS",
+            "TASKS",
+            "SUBMISSIONS",
+            "RECORDINGS",
+            "SCORES",
+            "TIME",
+            "REVIEWS"
+          ],
+          "default": "UNKNOWN"
+        }
+      },
+      "doc": "Data categories the learner agreed to share."
+    },
+    {
+      "name": "enrolledAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Start of the enrollment, UTC."
+    }
+  ]
+}
