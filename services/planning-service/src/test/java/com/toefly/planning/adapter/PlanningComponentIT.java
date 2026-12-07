@@ -34,6 +34,8 @@ import com.toefly.events.assessment.SubmissionEvaluatedV1;
 import com.toefly.events.common.AttemptMode;
 import com.toefly.events.common.MistakeCategory;
 import com.toefly.events.common.Section;
+import com.toefly.events.mockexam.ExamCompletedV1;
+import com.toefly.events.mockexam.ExamKind;
 import com.toefly.events.practice.AttemptScoredV1;
 import com.toefly.events.practice.AttemptStartedV1;
 import com.toefly.events.profile.OnboardingCompletedV1;
@@ -68,6 +70,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -133,6 +136,7 @@ class PlanningComponentIT {
             "toefly.assessment.submission-evaluated.v1",
             "toefly.content.item-set-hidden.v1",
             "toefly.content.item-set-published.v1",
+            "toefly.mockexam.exam-completed.v1",
             "toefly.practice.ability-updated.v1",
             "toefly.practice.attempt-scored.v1",
             "toefly.practice.attempt-started.v1",
@@ -832,6 +836,41 @@ class PlanningComponentIT {
         SubmissionEvaluatedV1 draft = evaluated(user, task, 1);
         send("toefly.assessment.submission-evaluated.v1", user.toString(), draft.getEventId(), draft);
         send("toefly.assessment.submission-evaluated.v1", user.toString(), draft.getEventId(), draft);
+
+        Awaitility.await()
+                .atMost(KAFKA_WAIT)
+                .untilAsserted(() -> assertThat(taskStatus(task.id())).isEqualTo("DONE"));
+        assertThat(jdbc.sql("""
+                        SELECT count(*) FROM outbox_event
+                        WHERE topic = 'toefly.planning.week-task-completed.v1' AND subject LIKE :subject
+                        """)
+                        .param("subject", "%/tasks/" + task.id())
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("docs/12 phase 7 decision 6: exam-completed with the task of the week closes MOCK_EXAM")
+    void examCompletedClosesMockExam() throws Exception {
+        UUID user = UUID.randomUUID();
+        plans.onboardingCompleted(
+                new OnboardingGoal(user, 1, LocalDate.now(MINSK).plusDays(10), MINSK, 60, Map.of("OVERALL", 4.5)),
+                Cause.none());
+        WeekTask task = firstOf(user, WeekTaskKind.MOCK_EXAM);
+        ExamCompletedV1 event = ExamCompletedV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setSessionId(UUID.randomUUID())
+                .setKind(ExamKind.MOCK_EXAM)
+                .setWeekTaskId(task.id())
+                .setSections(List.of())
+                .setStartedAt(Instant.now().minus(Duration.ofHours(2)))
+                .setCompletedAt(Instant.now())
+                .build();
+        send("toefly.mockexam.exam-completed.v1", user.toString(), event.getEventId(), event);
+        send("toefly.mockexam.exam-completed.v1", user.toString(), event.getEventId(), event);
 
         Awaitility.await()
                 .atMost(KAFKA_WAIT)

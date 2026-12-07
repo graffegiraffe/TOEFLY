@@ -207,6 +207,29 @@ class PlanningScenarioTest {
         }
 
         @Test
+        @DisplayName("docs/12 phase 7 decision 6: exam-completed closes the MOCK_EXAM task once, no other task")
+        void examCompleted() {
+            UUID user = onboard(MINSK, LocalDate.of(2026, 11, 20), 60);
+            WeekTask mock = week(user, 1).tasks().stream()
+                    .filter(candidate -> candidate.kind() == WeekTaskKind.MOCK_EXAM)
+                    .findFirst()
+                    .orElseThrow();
+            WeekTask other = week(user, 1).tasks().stream()
+                    .filter(candidate -> candidate.kind() == WeekTaskKind.ITEM_SET)
+                    .findFirst()
+                    .orElseThrow();
+            UUID session = UUID.randomUUID();
+            fakes.attempts.examCompleted(user, other.id(), session, START, Cause.none());
+            fakes.attempts.examCompleted(UUID.randomUUID(), mock.id(), session, START, Cause.none());
+            for (int i = 0; i < 2; i++) {
+                fakes.attempts.examCompleted(user, mock.id(), session, START, Cause.none());
+            }
+            assertThat(week(user, 1).task(mock.id()).status()).isEqualTo(WeekTaskStatus.DONE);
+            assertThat(week(user, 1).task(other.id()).status()).isEqualTo(WeekTaskStatus.PENDING);
+            assertThat(fakes.events.of("week-task-completed")).hasSize(1);
+        }
+
+        @Test
         @DisplayName("NFR-SEC-02: an attempt of another user and an attempt without a task change no week")
         void foreign() {
             UUID user = onboard(MINSK, null, 60);

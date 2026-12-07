@@ -9,6 +9,7 @@ import com.toefly.planning.application.port.out.WeekRepository;
 import com.toefly.planning.domain.plan.LearnerCalendar;
 import com.toefly.planning.domain.week.TaskType;
 import com.toefly.planning.domain.week.Week;
+import com.toefly.planning.domain.week.WeekTaskKind;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -20,7 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@code attempt-started} opens the task and the week, {@code attempt-scored} closes the task once and publishes
- * {@code week-task-completed} (AC-04.03.3, docs/03 §10.8). A repeat of either event changes nothing.
+ * {@code week-task-completed} (AC-04.03.3, docs/03 §10.8); {@code exam-completed} closes a {@code MOCK_EXAM} task the
+ * same way. A repeat of any event changes nothing.
  */
 @Service
 @Transactional
@@ -69,11 +71,22 @@ public class AttemptTrackingService implements TrackAttemptUseCase {
         if (practice) {
             signals.recordResult(userId, attemptId, taskType, correct, total, scoredAt);
         }
-        Optional<Week> owned = ownWeek(userId, weekTaskId);
-        if (owned.isEmpty()) {
-            return;
+        if (weekTaskId != null) {
+            ownWeek(userId, weekTaskId).ifPresent(week -> close(week, weekTaskId, attemptId, cause));
         }
-        Week week = owned.get();
+    }
+
+    @Override
+    public void examCompleted(
+            UUID userId, @Nullable UUID weekTaskId, UUID sessionId, Instant completedAt, Cause cause) {
+        if (weekTaskId != null) {
+            ownWeek(userId, weekTaskId)
+                    .filter(week -> week.task(weekTaskId).kind() == WeekTaskKind.MOCK_EXAM)
+                    .ifPresent(week -> close(week, weekTaskId, sessionId, cause));
+        }
+    }
+
+    private void close(Week week, UUID weekTaskId, UUID attemptId, Cause cause) {
         Instant now = clock.instant();
         LocalDate today = plans.findById(week.planId())
                 .map(plan -> LearnerCalendar.today(now, plan.timezone()))
