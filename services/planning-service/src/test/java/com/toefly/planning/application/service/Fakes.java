@@ -83,7 +83,7 @@ final class Fakes {
         PlanningSettings settings = new PlanningSettings(
                 CLOSED,
                 false,
-                false,
+                true,
                 "TOEFL_2026",
                 List.of(
                         new ResourceLink(
