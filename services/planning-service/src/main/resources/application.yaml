@@ -72,7 +72,7 @@ toefly:
       - TAKE_AN_INTERVIEW
       - GRAMMAR_EXERCISE
     vocabulary-review-enabled: false
-    mock-exam-enabled: false
+    mock-exam-enabled: true
     exam-format: TOEFL_2026
     rollover:
       enabled: true
