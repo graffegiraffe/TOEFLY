@@ -1,8 +1,8 @@
 name: ai-evals
 
 # Evals of the AI workers (docs/06-ai-agent.md §7.4): WritingGrader, SpeakingGrader (phase 6), and Toefly Tutor
-# (chat and weekly review). Until the private bucket of phase 13 exists, author drafts stay local; synthetic Speaking
-# fixtures and reports without texts are in the repo. On a pull request this workflow replays reports: prompts /
+# (chat and weekly review). Until the private bucket of phase 13 exists, author drafts and the Speaking datasets (TST
+# texts) stay local, so the offline Speaking run is skipped in CI; reports without texts are in the repo. On a pull request this workflow replays reports: prompts /
 # Speaking thresholds must match, and metrics must equal the ones recomputed from per-case results. Writing thresholds
 # are warnings while gold comes from an AI rater; Speaking thresholds block (docs/12 phase 6 decision 15).
 on:

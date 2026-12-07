@@ -1,6 +1,7 @@
 package com.toefly.assessment.evals;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -13,7 +14,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Deterministic SpeakingGrader evals (docs/06 §7.1, docs/12 phase 6 decision 15): Listen and Repeat is fully offline;
- * Take an Interview uses scripted content passes. Writes reports under {@code src/evals/reports/}.
+ * Take an Interview uses scripted content passes. Writes reports under {@code src/evals/reports/}. The datasets hold TST
+ * texts and stay outside Git, so CI skips this run and replays the committed reports instead.
  *
  * <pre>./mvnw -Pevals -pl services/assessment-service test -Dtest=SpeakingGraderOfflineEvalTest</pre>
  */
@@ -27,6 +29,9 @@ class SpeakingGraderOfflineEvalTest {
     @MethodSource("suites")
     @DisplayName("SpeakingGrader meets the Speaking thresholds of docs/06 §7.3 on synthetic fixtures")
     void runSuite(String suite) throws Exception {
+        assumeTrue(
+                Files.exists(EvalSupport.root().resolve("evals/data/" + suite + ".jsonl")),
+                "dataset " + suite + " is not on this machine");
         List<SpeakingEvalCase> cases = EvalDataset.loadSpeaking(EvalSupport.root(), suite);
         SpeakingEvalRunner runner = new SpeakingEvalRunner(EvalSupport.SPEAKING);
         List<CaseResult> results = runner.run(cases);
