@@ -1,0 +1,147 @@
+{
+  "type": "record",
+  "name": "CommentAddedV1",
+  "namespace": "com.toefly.events.classroom",
+  "doc": "A comment was added to a thread (toefly.classroom.comment-added.v1, AC-25.01.2); carries ids only, the text stays in classroom-service.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."
+    },
+    {
+      "name": "userId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Learner who owns the thread (sub of Keycloak); equals the partition key."
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "End-to-end chain identifier; equals ce_correlationid."
+    },
+    {
+      "name": "causationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "ce_id of the event that caused this one; equals ce_causationid."
+    },
+    {
+      "name": "threadId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "CommentThread."
+    },
+    {
+      "name": "commentId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Comment."
+    },
+    {
+      "name": "tutorId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Tutor of the thread."
+    },
+    {
+      "name": "authorId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Author of the comment."
+    },
+    {
+      "name": "authorRole",
+      "type": {
+        "type": "enum",
+        "name": "CommentAuthorRole",
+        "namespace": "com.toefly.events.classroom",
+        "doc": "Role of the comment author.",
+        "symbols": [
+          "UNKNOWN",
+          "STUDENT",
+          "TUTOR"
+        ],
+        "default": "UNKNOWN"
+      },
+      "doc": "Role of the author."
+    },
+    {
+      "name": "recipients",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      },
+      "doc": "Users to notify: the other participant."
+    },
+    {
+      "name": "targetType",
+      "type": {
+        "type": "enum",
+        "name": "CommentTargetType",
+        "namespace": "com.toefly.events.classroom",
+        "doc": "Object a comment thread is attached to (docs/03 \u00a76.12).",
+        "symbols": [
+          "UNKNOWN",
+          "SUBMISSION_VERSION",
+          "WEEK",
+          "WEEK_TASK",
+          "ATTEMPT",
+          "WEEKLY_REVIEW"
+        ],
+        "default": "UNKNOWN"
+      },
+      "doc": "Type of the commented object."
+    },
+    {
+      "name": "targetId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Commented object."
+    },
+    {
+      "name": "firstInThread",
+      "type": "boolean",
+      "doc": "The comment opened the thread."
+    }
+  ]
+}
