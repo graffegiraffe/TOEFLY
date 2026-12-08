@@ -2,10 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate, notFound, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { currentVersionOf, submissionQuery, writingItemSetQuery } from '@/api/assessment';
-import { api } from '@/api/client';
 import { SubmissionStatus } from '@/api/generated/assessment';
-import type { InterviewSession } from '@/api/generated/tutoragent';
-import { ResponseError } from '@/api/generated/tutoragent';
+import { interviewSessionQuery } from '@/api/tutor';
 import { SpeakingPlayer } from '@/components/speaking/speaking-player';
 import { EmptyState } from '@/components/ui/empty-state';
 import { isInterview, isSpeakingType } from '@/lib/speaking';
@@ -30,28 +28,8 @@ function SpeakPage() {
     enabled: Boolean(query.data),
   });
   const interview = useQuery({
-    queryKey: ['tutor', 'interview-session', query.data?.submission.itemSetId, submissionId],
+    ...interviewSessionQuery(submissionId, query.data?.submission.itemSetId, query.data?.submission.weekTaskId),
     enabled: Boolean(query.data && isInterview(query.data.submission.taskType) && itemSet.data),
-    staleTime: Infinity,
-    retry: false,
-    queryFn: async (): Promise<InterviewSession | null> => {
-      try {
-        return await api.interviewSessions.startInterviewSession({
-          // Stable per submission so remounts reuse the same InterviewScript.
-          idempotencyKey: submissionId,
-          startInterviewSessionRequest: {
-            itemSetId: query.data!.submission.itemSetId,
-            weekTaskId: query.data!.submission.weekTaskId ?? null,
-          },
-        });
-      } catch (error) {
-        // 501 / 409 / unavailable audio: fall back to content payload audio (docs/12 phase 6).
-        if (error instanceof ResponseError && [409, 501, 503, 404].includes(error.response.status)) {
-          return null;
-        }
-        throw error;
-      }
-    },
   });
 
   if (query.isPending || (query.data && itemSet.isPending)) {

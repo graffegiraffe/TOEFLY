@@ -386,6 +386,64 @@ class PracticeComponentIT {
         heartbeat(user, id(exam), 1, "PAUSED").andExpect(status().isConflict());
     }
 
+    @Test
+    @DisplayName("docs/03 §9.1: an EXAM attempt with itemOrdinals shows and scores only that subset of the set")
+    void examAttemptWithSubset() throws Exception {
+        UUID user = UUID.randomUUID();
+        JsonNode exam = body(mvc.perform(post("/internal/v1/attempts")
+                        .with(service())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of(
+                                "userId", user.toString(),
+                                "itemSetId",
+                                        Fixtures.id("LISTEN_CHOOSE_RESPONSE").toString(),
+                                "examSessionId", UUID.randomUUID().toString(),
+                                "moduleId", UUID.randomUUID().toString(),
+                                "deadlineAt",
+                                        Instant.now()
+                                                .plus(Duration.ofMinutes(10))
+                                                .toString(),
+                                "itemOrdinals", List.of(2)))))
+                .andExpect(status().isCreated())
+                .andReturn());
+        assertThat(exam.path("items").size()).isEqualTo(1);
+        assertThat(exam.path("items").get(0).path("ordinal").asInt()).isEqualTo(2);
+
+        mvc.perform(put("/internal/v1/attempts/" + id(exam) + "/answers/" + itemId(exam, 0))
+                        .with(service())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"answer\":"
+                                + Fixtures.answers("LISTEN_CHOOSE_RESPONSE").get(1) + "}"))
+                .andExpect(status().isOk());
+        mvc.perform(post("/internal/v1/attempts/" + id(exam) + "/submission")
+                        .with(service())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.score.total").value(1))
+                .andExpect(jsonPath("$.score.correct").value(1))
+                .andExpect(jsonPath("$.items.length()").value(1));
+
+        mvc.perform(post("/internal/v1/attempts")
+                        .with(service())
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(JSON.writeValueAsString(Map.of(
+                                "userId", user.toString(),
+                                "itemSetId",
+                                        Fixtures.id("LISTEN_CHOOSE_RESPONSE").toString(),
+                                "examSessionId", UUID.randomUUID().toString(),
+                                "moduleId", UUID.randomUUID().toString(),
+                                "deadlineAt",
+                                        Instant.now()
+                                                .plus(Duration.ofMinutes(10))
+                                                .toString(),
+                                "itemOrdinals", List.of(42)))))
+                .andExpect(status().isConflict());
+    }
+
     // ---- projections and GDPR ----
 
     @Test

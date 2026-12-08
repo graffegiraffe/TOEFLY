@@ -21,7 +21,10 @@ interface SpeakingPlayerProps {
   itemSet: ItemSet;
   interview?: InterviewSession | null;
   onSubmitted: (submission: Submission) => void;
-  onExit: () => void;
+  /** Leaves the player; the exam runner gives none, so there is no way back (AC-06.02.3). */
+  onExit?: () => void;
+  /** Consent and microphone check first; the exam runner checks once before the Speaking section. */
+  gate?: boolean;
 }
 
 type Stage = 'gate' | 'intro' | 'item' | 'submitting';
@@ -30,7 +33,15 @@ type Stage = 'gate' | 'intro' | 'item' | 'submitting';
  * Listen and Repeat + Take an Interview player (docs/07 §5.9 items 11–12):
  * play prompt → beep → auto-record for responseSeconds → upload → attach → next → submit.
  */
-export function SpeakingPlayer({ submission, version, itemSet, interview, onSubmitted, onExit }: SpeakingPlayerProps) {
+export function SpeakingPlayer({
+  submission,
+  version,
+  itemSet,
+  interview,
+  onSubmitted,
+  onExit,
+  gate = true,
+}: SpeakingPlayerProps) {
   const { t } = useTranslation();
   const content = speakingContentOf(itemSet);
   const interviewMode = submission.taskType === 'TAKE_AN_INTERVIEW';
@@ -47,7 +58,7 @@ export function SpeakingPlayer({ submission, version, itemSet, interview, onSubm
   );
 
   const items = content.items;
-  const [stage, setStage] = useState<Stage>('gate');
+  const [stage, setStage] = useState<Stage>(gate ? 'gate' : 'intro');
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<RecorderPhase>('idle');
   const [remaining, setRemaining] = useState(0);
@@ -297,8 +308,9 @@ export function SpeakingPlayer({ submission, version, itemSet, interview, onSubm
   );
 }
 
-function ExitLink({ onExit }: { onExit: () => void }) {
+function ExitLink({ onExit }: { onExit?: () => void }) {
   const { t } = useTranslation();
+  if (!onExit) return null;
   return (
     <button
       type="button"

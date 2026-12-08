@@ -1,6 +1,7 @@
 package com.toefly.practice.application.port.in;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -19,6 +20,7 @@ public interface StartAttemptUseCase {
             @Nullable String timeZone,
             UUID correlationId) {}
 
+    /** {@code itemOrdinals} — a subset of the items of the set (docs/03 §9.1); empty means the whole set. */
     record StartExam(
             UUID userId,
             UUID itemSetId,
@@ -26,5 +28,11 @@ public interface StartAttemptUseCase {
             UUID moduleId,
             Instant deadlineAt,
             double timingMultiplier,
-            UUID correlationId) {}
+            List<Integer> itemOrdinals,
+            UUID correlationId) {
+
+        public StartExam {
+            itemOrdinals = List.copyOf(itemOrdinals);
+        }
+    }
 }
