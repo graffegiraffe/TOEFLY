@@ -125,6 +125,7 @@ export const en = {
       privacy: 'Privacy',
       account: 'Account',
       billing: 'Billing',
+      tutor: 'My tutor',
     },
     save: 'Save changes',
     saved: 'Saved',

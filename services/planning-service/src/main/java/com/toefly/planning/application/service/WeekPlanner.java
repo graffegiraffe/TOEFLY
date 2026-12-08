@@ -20,6 +20,7 @@ import com.toefly.planning.domain.week.DraftInfo;
 import com.toefly.planning.domain.week.TaskType;
 import com.toefly.planning.domain.week.Week;
 import com.toefly.planning.domain.week.WeekSection;
+import com.toefly.planning.domain.week.WeekTaskKind;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -97,6 +98,26 @@ class WeekPlanner {
                 GreedyWeekPacker.pack(composition.request(), rules, focus).tasks(),
                 now,
                 DraftInfo.rules(focus.codes()));
+    }
+
+    /** {@link #compose} held for the tutor of the learner: it waits 48 hours for approval (AC-04.08.1). */
+    Week draftForTutor(StudyPlan plan, int weekNo, LocalDate day1, Instant now) {
+        Week week = compose(plan, weekNo, day1, now);
+        week.awaitTutor(now);
+        return week;
+    }
+
+    /** An approved unit of the book tracks the tutor may add: grammar from Round-Up and Collins, vocabulary. */
+    Optional<UnitRef> unit(WeekTaskKind kind, UUID unitId) {
+        List<UnitRef> track = kind == WeekTaskKind.VOCABULARY_UNIT
+                ? units.collinsVocabulary()
+                : java.util.stream.Stream.concat(units.roundUp().stream(), units.collinsGrammar().stream())
+                        .toList();
+        return track.stream().filter(unit -> unit.unitId().equals(unitId)).findFirst();
+    }
+
+    double unitMinutes() {
+        return rules.unitMinutes();
     }
 
     /** The candidate pool of a week that a weekly review drafts again; its own sets count as free. */

@@ -6,6 +6,7 @@ export const SETTINGS_TABS = [
   'goal',
   'schedule',
   'learning',
+  'tutor',
   'appearance',
   'privacy',
   'account',
@@ -14,7 +15,8 @@ export const SETTINGS_TABS = [
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
-const STUDENT_ONLY: readonly SettingsTab[] = ['goal', 'schedule'];
+// "My tutor" (US-26.01) belongs to learners only.
+const STUDENT_ONLY: readonly SettingsTab[] = ['goal', 'schedule', 'tutor'];
 
 export function settingsTabsFor(roles: readonly string[]): SettingsTab[] {
   const student = roles.includes('STUDENT');

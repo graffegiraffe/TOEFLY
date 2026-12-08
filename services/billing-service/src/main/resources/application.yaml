@@ -46,6 +46,7 @@ toefly:
     identity-pepper: ${BILLING_IDENTITY_PEPPER:local-pepper}
     app-store-products:
       app.toefly.pro.monthly: STUDENT_PRO
+    # Saga steps of tutors call classroom-service (docs/05 §9.3.6); the local profile turns it on, tests keep it off.
     classroom:
       enabled: false
       url: http://localhost:8091
@@ -90,6 +91,8 @@ toefly:
   events:
     auto-register: true
   billing:
+    classroom:
+      enabled: ${TOEFLY_BILLING_CLASSROOM_ENABLED:true}
     providers:
       # Without STRIPE_SECRET_KEY the local checkout page of billing-service stands in for Stripe Checkout; its
       # webhooks are signed with this secret and verified like real ones. With keys: STRIPE_EMULATOR=false.

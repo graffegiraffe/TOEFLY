@@ -13,7 +13,7 @@ public final class WeekTask {
     private final WeekTaskKind kind;
     private final WeekSection section;
     private final @Nullable TaskType taskType;
-    private final @Nullable String refId;
+    private @Nullable String refId;
     private final String title;
     private final double estimatedMinutes;
     private final TaskOrigin origin;
@@ -27,6 +27,7 @@ public final class WeekTask {
     private @Nullable Instant startedAt;
     private @Nullable Instant completedAt;
     private @Nullable LocalDate completedOn;
+    private @Nullable String note;
 
     public WeekTask(
             UUID id,
@@ -47,6 +48,49 @@ public final class WeekTask {
             @Nullable Instant startedAt,
             @Nullable Instant completedAt,
             @Nullable LocalDate completedOn) {
+        this(
+                id,
+                kind,
+                section,
+                taskType,
+                refId,
+                title,
+                estimatedMinutes,
+                origin,
+                rationale,
+                repeat,
+                status,
+                skippedReason,
+                dayNo,
+                sortOrder,
+                attemptId,
+                startedAt,
+                completedAt,
+                completedOn,
+                null);
+    }
+
+    /** A stored task with the note of the tutor. */
+    public WeekTask(
+            UUID id,
+            WeekTaskKind kind,
+            WeekSection section,
+            @Nullable TaskType taskType,
+            @Nullable String refId,
+            String title,
+            double estimatedMinutes,
+            TaskOrigin origin,
+            @Nullable String rationale,
+            boolean repeat,
+            WeekTaskStatus status,
+            @Nullable WeekTaskSkipReason skippedReason,
+            int dayNo,
+            int sortOrder,
+            @Nullable UUID attemptId,
+            @Nullable Instant startedAt,
+            @Nullable Instant completedAt,
+            @Nullable LocalDate completedOn,
+            @Nullable String note) {
         this.id = Objects.requireNonNull(id);
         this.kind = Objects.requireNonNull(kind);
         this.section = Objects.requireNonNull(section);
@@ -68,6 +112,7 @@ public final class WeekTask {
         this.startedAt = startedAt;
         this.completedAt = completedAt;
         this.completedOn = completedOn;
+        this.note = note;
     }
 
     /** A new pending task; the day is assigned when the week is distributed. */
@@ -175,6 +220,19 @@ public final class WeekTask {
         sortOrder = value;
     }
 
+    void annotate(@Nullable String text) {
+        note = text;
+    }
+
+    void relink(String url) {
+        refId = url;
+    }
+
+    /** Neither started nor done: the tutor may still remove it (AC-04.08.2). */
+    public boolean untouched() {
+        return status == WeekTaskStatus.PENDING && attemptId == null;
+    }
+
     /** Counted in the denominator of the week progress (AC-04.02.3). */
     public boolean countsInProgress() {
         return !(status == WeekTaskStatus.SKIPPED && skippedReason != null && skippedReason.excludedFromProgress());
@@ -254,5 +312,10 @@ public final class WeekTask {
 
     public @Nullable LocalDate completedOn() {
         return completedOn;
+    }
+
+    /** The note of the tutor on the task. */
+    public @Nullable String note() {
+        return note;
     }
 }

@@ -25,6 +25,7 @@ import {
   Configuration as PlanningConfiguration,
   StudyPlansApi as PlanningStudyPlansApi,
   TodayApi as PlanningTodayApi,
+  TutorApi as PlanningTutorApi,
   WeekTasksApi as PlanningWeekTasksApi,
   WeeksApi as PlanningWeeksApi,
 } from './generated/planning';
@@ -66,6 +67,14 @@ import {
   WeeklyReviewsApi as TutorWeeklyReviewsApi,
 } from './generated/tutoragent';
 import { Configuration as SpeechConfiguration, RecordingsApi as SpeechRecordingsApi } from './generated/speech';
+import {
+  CommentThreadsApi as ClassroomCommentThreadsApi,
+  Configuration as ClassroomConfiguration,
+  EnrollmentsApi as ClassroomEnrollmentsApi,
+  InvitationsApi as ClassroomInvitationsApi,
+  StudentsApi as ClassroomStudentsApi,
+  TutorProfileApi as ClassroomTutorProfileApi,
+} from './generated/classroom';
 import { reportRefusal } from '@/lib/paywall';
 import { API_URL } from './config';
 import { currentCsrfToken } from './session';
@@ -170,7 +179,20 @@ const speechConfiguration = new SpeechConfiguration({
   middleware: [csrfMiddleware, paywallMiddleware],
 });
 
+// classroom-service.yaml keeps its paths relative to /api/v1 (docs/05 §6.11).
+const classroomConfiguration = new ClassroomConfiguration({
+  basePath: `${API_URL}/api/v1`,
+  credentials: 'include',
+  middleware: [csrfMiddleware, paywallMiddleware],
+});
+
 export const api = {
+  tutorProfile: new ClassroomTutorProfileApi(classroomConfiguration),
+  invitations: new ClassroomInvitationsApi(classroomConfiguration),
+  enrollments: new ClassroomEnrollmentsApi(classroomConfiguration),
+  students: new ClassroomStudentsApi(classroomConfiguration),
+  commentThreads: new ClassroomCommentThreadsApi(classroomConfiguration),
+  planningTutor: new PlanningTutorApi(planningConfiguration),
   dictionary: new VocabularyDictionaryApi(vocabularyConfiguration),
   reviews: new VocabularyReviewsApi(vocabularyConfiguration),
   wordSets: new VocabularyWordSetsApi(vocabularyConfiguration),

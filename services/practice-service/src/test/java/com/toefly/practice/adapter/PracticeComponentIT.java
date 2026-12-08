@@ -341,6 +341,58 @@ class PracticeComponentIT {
     }
 
     @Test
+    @DisplayName(
+            "INV-CLS-05, AC-26.02.4: student-enrolled opens the attempts to the tutor, unenrolled closes them at once")
+    void tutorLinkFromClassroomEvents() throws Exception {
+        UUID owner = UUID.randomUUID();
+        UUID tutor = UUID.randomUUID();
+        JsonNode attempt = start(owner, "READ_DAILY_LIFE");
+        submit(owner, id(attempt), UUID.randomUUID()).andExpect(status().isOk());
+        mvc.perform(get("/api/v1/attempts/" + id(attempt) + "/review").with(JwtFixtures.tutor(tutor)))
+                .andExpect(status().isForbidden());
+
+        UUID enrollment = UUID.randomUUID();
+        var enrolled = com.toefly.events.classroom.StudentEnrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(owner)
+                .setEnrollmentId(enrollment)
+                .setTutorId(tutor)
+                .setStudentId(owner)
+                .setScopes(List.of(com.toefly.events.classroom.EnrollmentScope.TASKS))
+                .setEnrolledAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-enrolled.v1", owner.toString(), enrolled.getEventId(), enrolled);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(60))
+                .untilAsserted(() -> mvc.perform(get("/api/v1/attempts/" + id(attempt) + "/review")
+                                .with(JwtFixtures.tutor(tutor)))
+                        .andExpect(status().isOk()));
+        mvc.perform(get("/api/v1/attempts").param("studentId", owner.toString()).with(JwtFixtures.tutor(tutor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1));
+
+        var unenrolled = com.toefly.events.classroom.StudentUnenrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(owner)
+                .setEnrollmentId(enrollment)
+                .setTutorId(tutor)
+                .setStudentId(owner)
+                .setEndedBy(com.toefly.events.classroom.EnrollmentEndedBy.TUTOR)
+                .setEndedAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-unenrolled.v1", owner.toString(), unenrolled.getEventId(), unenrolled);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(60))
+                .untilAsserted(
+                        () -> mvc.perform(get("/api/v1/attempts/" + id(attempt)).with(JwtFixtures.tutor(tutor)))
+                                .andExpect(status().isForbidden()));
+        mvc.perform(get("/api/v1/attempts").param("studentId", owner.toString()).with(JwtFixtures.tutor(tutor)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     @DisplayName("INV-ATT-06: a hidden set accepts no new attempts; running attempts continue")
     void hiddenSet() throws Exception {
         UUID user = UUID.randomUUID();

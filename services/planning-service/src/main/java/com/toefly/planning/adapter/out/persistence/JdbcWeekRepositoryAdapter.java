@@ -3,6 +3,7 @@ package com.toefly.planning.adapter.out.persistence;
 import com.toefly.planning.application.port.out.ConcurrencyConflictException;
 import com.toefly.planning.application.port.out.WeekRepository;
 import com.toefly.planning.domain.week.AiStamp;
+import com.toefly.planning.domain.week.Approval;
 import com.toefly.planning.domain.week.DraftInfo;
 import com.toefly.planning.domain.week.DraftSource;
 import com.toefly.planning.domain.week.TaskOrigin;
@@ -24,6 +25,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -77,16 +80,44 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
     }
 
     @Override
+    public List<UUID> awaitingDue(Instant now) {
+        return jdbc.sql("""
+                        SELECT id FROM week
+                        WHERE status = 'AWAITING_TUTOR_APPROVAL' AND approval_deadline <= :now
+                        ORDER BY approval_deadline
+                        """)
+                .param("now", Timestamp.from(now))
+                .query(UUID.class)
+                .list();
+    }
+
+    @Override
+    public List<Week> awaitingOf(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) {
+            return List.of();
+        }
+        return load(
+                        "w.status = 'AWAITING_TUTOR_APPROVAL' AND w.user_id IN (:users)",
+                        Map.of("users", new ArrayList<>(userIds)))
+                .stream()
+                .sorted(Comparator.comparing(
+                        week -> week.approval().deadline(), Comparator.nullsLast(Comparator.naturalOrder())))
+                .toList();
+    }
+
+    @Override
     public void insert(Week week) {
         jdbc.sql("""
                         INSERT INTO week (id, plan_id, user_id, week_no, status, day1, minutes_per_day, mock_exam,
                             weak_types, rationale, generated_at, published_at, completed_at, closed_on, closed_by,
                             rebalanced_at, rebalance_count, rebalance_skipped, last_rollover_date, progress_percent,
-                            version, draft_source, review_id, focus, ai_stamp)
+                            version, draft_source, review_id, focus, ai_stamp, approval_deadline, auto_published,
+                            tutor_edited, tutor_note)
                         VALUES (:id, :plan, :user, :no, :status, :day1, :minutes, :mock, CAST(:weak AS jsonb),
                             :rationale, :generated, :published, :completed, :closedOn, :closedBy, :rebalancedAt,
                             :rebalanceCount, CAST(:rebalanceSkipped AS jsonb), :rollover, :progress, :version,
-                            :draftSource, :reviewId, CAST(:focus AS jsonb), CAST(:aiStamp AS jsonb))
+                            :draftSource, :reviewId, CAST(:focus AS jsonb), CAST(:aiStamp AS jsonb), :deadline,
+                            :autoPublished, :tutorEdited, :tutorNote)
                         """).params(weekParams(week)).update();
         writeTasks(week);
     }
@@ -100,7 +131,9 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
                             rebalance_skipped = CAST(:rebalanceSkipped AS jsonb), last_rollover_date = :rollover,
                             progress_percent = :progress, rationale = :rationale, generated_at = :generated,
                             draft_source = :draftSource, review_id = :reviewId, focus = CAST(:focus AS jsonb),
-                            ai_stamp = CAST(:aiStamp AS jsonb), version = version + 1
+                            ai_stamp = CAST(:aiStamp AS jsonb), approval_deadline = :deadline,
+                            auto_published = :autoPublished, tutor_edited = :tutorEdited, tutor_note = :tutorNote,
+                            version = version + 1
                         WHERE id = :id AND version = :version
                         """).params(weekParams(week)).update();
         if (changed != 1) {
@@ -215,7 +248,8 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
             List<UUID> rebalanceSkipped,
             @Nullable LocalDate lastRollover,
             int version,
-            DraftInfo draft) {
+            DraftInfo draft,
+            Approval approval) {
 
         Week toWeek(List<WeekTask> tasks) {
             return new Week(
@@ -240,7 +274,8 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
                     lastRollover,
                     version,
                     tasks,
-                    draft);
+                    draft,
+                    approval);
         }
     }
 
@@ -276,7 +311,12 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
                         DraftSource.valueOf(rs.getString("draft_source")),
                         rs.getObject("review_id", UUID.class),
                         json.readValue(rs.getString("focus"), STRINGS),
-                        stamp == null ? null : json.readValue(stamp, AiStamp.class)));
+                        stamp == null ? null : json.readValue(stamp, AiStamp.class)),
+                new Approval(
+                        instant(rs, "approval_deadline"),
+                        rs.getBoolean("auto_published"),
+                        rs.getBoolean("tutor_edited"),
+                        rs.getString("tutor_note")));
     }
 
     private static WeekTask task(ResultSet rs) throws SQLException {
@@ -300,7 +340,8 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
                 rs.getObject("attempt_id", UUID.class),
                 instant(rs, "started_at"),
                 instant(rs, "completed_at"),
-                date(rs, "completed_on"));
+                date(rs, "completed_on"),
+                rs.getString("note"));
     }
 
     // ---- writing ----
@@ -342,6 +383,10 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
                 week.draft().stamp() == null
                         ? null
                         : json.writeValueAsString(week.draft().stamp()));
+        params.put("deadline", timestamp(week.approval().deadline()));
+        params.put("autoPublished", week.approval().autoPublished());
+        params.put("tutorEdited", week.approval().tutorEdited());
+        params.put("tutorNote", week.approval().note());
         return params;
     }
 
@@ -370,20 +415,23 @@ public class JdbcWeekRepositoryAdapter implements WeekRepository {
             params.put("started", timestamp(task.startedAt()));
             params.put("done", timestamp(task.completedAt()));
             params.put("doneOn", task.completedOn() == null ? null : Date.valueOf(task.completedOn()));
+            params.put("note", task.note());
             jdbc.sql("""
                             INSERT INTO week_task (id, week_id, user_id, day_no, kind, week_section, task_type, ref_id,
                                 title, estimated_minutes, status, origin, rationale, is_repeat, skipped_reason,
-                                sort_order, attempt_id, started_at, completed_at, completed_on)
+                                sort_order, attempt_id, started_at, completed_at, completed_on, note)
                             VALUES (:id, :week, :user, :day, :kind, :section, :type, :ref, :title, :minutes, :status,
-                                :origin, :rationale, :repeat, :reason, :order, :attempt, :started, :done, :doneOn)
+                                :origin, :rationale, :repeat, :reason, :order, :attempt, :started, :done, :doneOn,
+                                :note)
                             ON CONFLICT (id) DO UPDATE SET day_no = EXCLUDED.day_no, status = EXCLUDED.status,
                                 rationale = EXCLUDED.rationale,
                                 skipped_reason = EXCLUDED.skipped_reason, sort_order = EXCLUDED.sort_order,
                                 attempt_id = EXCLUDED.attempt_id, started_at = EXCLUDED.started_at,
-                                completed_at = EXCLUDED.completed_at, completed_on = EXCLUDED.completed_on
+                                completed_at = EXCLUDED.completed_at, completed_on = EXCLUDED.completed_on,
+                                note = EXCLUDED.note, ref_id = EXCLUDED.ref_id
                             """).params(params).update();
         }
-        // A redrafted week drops the tasks of the rules; no other change removes a task.
+        // A redrafted week drops the tasks of the rules; the tutor removes tasks from a draft.
         if (!week.tasks().isEmpty()) {
             jdbc.sql("DELETE FROM week_task WHERE week_id = :week AND id NOT IN (:ids)")
                     .param("week", week.id())

@@ -184,7 +184,7 @@ final class WeekDtoMapper {
         var dto = new com.toefly.planning.adapter.in.web.dto.Today()
                 .date(today.date())
                 .vocabularyReview(new TodayVocabularyReview().dueCount(0).taskId(null))
-                .waitingForTutor(false);
+                .waitingForTutor(today.waitingForTutor());
         if (week == null) {
             return dto.overdue(List.of())
                     .today(List.of())

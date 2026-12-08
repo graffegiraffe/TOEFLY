@@ -49,6 +49,7 @@ class AssessmentProblemHandler {
     ResponseEntity<ProblemDetail> submissionRule(SubmissionRuleException exception) {
         HttpStatus status = switch (exception.code()) {
             case "not-found" -> HttpStatus.NOT_FOUND;
+            case "not-your-student" -> HttpStatus.FORBIDDEN;
             case "validation-failed" -> HttpStatus.UNPROCESSABLE_CONTENT;
             case "invalid-cursor" -> HttpStatus.BAD_REQUEST;
             default -> HttpStatus.CONFLICT;
