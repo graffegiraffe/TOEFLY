@@ -1088,6 +1088,32 @@ class PlanningComponentIT {
         plan();
     }
 
+    /** A learner with a tutor: the next week waits for approval after Day 5 (AC-04.07.2). */
+    void weekDraftAwaitingApproval() throws Exception {
+        UUID user = plan();
+        StudentEnrolledV1 enrolled = StudentEnrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setEnrollmentId(UUID.randomUUID())
+                .setTutorId(UUID.randomUUID())
+                .setStudentId(user)
+                .setScopes(List.of(EnrollmentScope.WEEKS))
+                .setEnrolledAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-enrolled.v1", user.toString(), enrolled.getEventId(), enrolled);
+        Awaitility.await()
+                .atMost(KAFKA_WAIT)
+                .until(() -> jdbc.sql("SELECT count(*) FROM tutor_student_link WHERE student_id = :user")
+                                .param("user", user)
+                                .query(Integer.class)
+                                .single()
+                        == 1);
+        clock.shift(Duration.ofDays(5).plusHours(1));
+        rollover.rolloverAll();
+        clock.reset();
+    }
+
     void weekTaskCompleted() {
         UUID user = plan();
         tasks.complete(user, firstOf(user, WeekTaskKind.EXTERNAL_RESOURCE).id());

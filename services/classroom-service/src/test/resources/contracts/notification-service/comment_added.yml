@@ -1,0 +1,28 @@
+name: comment_added
+description: notification-service sends COMMENT_ADDED to the other members of the thread, by email at most once an hour (AC-19.07.3)
+input:
+  triggeredBy: commentAdded()
+outputMessage:
+  sentTo: toefly.classroom.comment-added.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/classroom-service
+    content-type: application/avro
+    ce_type: toefly.classroom.comment-added.v1
+  body:
+    authorRole: TUTOR
+    targetType: SUBMISSION_VERSION
+  matchers:
+    body:
+      - path: $.threadId
+        type: by_regex
+        predefined: uuid
+      - path: $.authorId
+        type: by_regex
+        predefined: uuid
+      - path: $.recipients
+        type: by_type
+        minOccurrence: 1
+      - path: $.targetId
+        type: by_regex
+        predefined: uuid

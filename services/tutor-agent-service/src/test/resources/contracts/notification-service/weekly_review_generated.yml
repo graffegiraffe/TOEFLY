@@ -1,0 +1,21 @@
+name: weekly_review_generated
+description: notification-service sends WEEKLY_REVIEW_READY to the learner and their tutor with a link to the review (AC-18.01.3)
+input:
+  triggeredBy: weeklyReviewGenerated()
+outputMessage:
+  sentTo: toefly.tutor-agent.weekly-review-generated.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/tutor-agent-service
+    content-type: application/avro
+    ce_type: toefly.tutor-agent.weekly-review-generated.v1
+  body:
+    weekNo: 2
+  matchers:
+    body:
+      - path: $.userId
+        type: by_regex
+        predefined: uuid
+      - path: $.reviewId
+        type: by_regex
+        predefined: uuid

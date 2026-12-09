@@ -1,0 +1,22 @@
+name: profile_created
+description: notification-service keeps the roles of the user for the settings screen
+input:
+  triggeredBy: profileCreated()
+outputMessage:
+  sentTo: toefly.profile.profile-created.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/profile-service
+    content-type: application/avro
+    ce_type: toefly.profile.profile-created.v1
+  body:
+    roles: [STUDENT]
+    emailVerified: true
+  matchers:
+    body:
+      - path: $.userId
+        type: by_regex
+        predefined: uuid
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid

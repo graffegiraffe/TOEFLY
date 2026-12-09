@@ -1,0 +1,20 @@
+name: exam_completed
+description: notification-service sends MOCK_EXAM_RESULT to the learner and the tutor with the band, CEFR and the 0-120 score
+input:
+  triggeredBy: examCompleted()
+outputMessage:
+  sentTo: toefly.mockexam.exam-completed.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/mockexam-service
+    content-type: application/avro
+    ce_type: toefly.mockexam.exam-completed.v1
+  body:
+    kind: MOCK_EXAM
+  matchers:
+    body:
+      - path: $.sessionId
+        type: by_regex
+        predefined: uuid
+      - path: $.overall
+        type: by_type
