@@ -290,20 +290,34 @@ struct WeekView: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// A closed week opens its review (docs/07-ux-ui.md §5.11); before that the row says when it comes.
     @ViewBuilder private var weeklyReview: some View {
-        if model.week != nil {
-            HStack(spacing: Space.s3) {
-                IconBox(systemImage: "doc.text.magnifyingglass")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Weekly review").font(.toeflyBodyStrong).foregroundStyle(Color.toefly.ink)
-                    Text(model.weeklyReviewText)
-                        .font(.toeflyCaption)
-                        .foregroundStyle(Color.toefly.inkMuted)
+        if let week = model.week {
+            if week.status == .completed {
+                NavigationLink(value: AppRoute.weeklyReview(weekId: week.id, weekNo: week.weekNo)) {
+                    weeklyReviewRow("Open the review of Week \(week.weekNo)")
                 }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("week-review-link")
+            } else {
+                weeklyReviewRow(model.weeklyReviewText)
             }
-            .padding(.top, Space.s2)
-            .accessibilityElement(children: .combine)
         }
+    }
+
+    private func weeklyReviewRow(_ detail: String) -> some View {
+        HStack(spacing: Space.s3) {
+            IconBox(systemImage: "doc.text.magnifyingglass")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Weekly review").font(.toeflyBodyStrong).foregroundStyle(Color.toefly.ink)
+                Text(detail)
+                    .font(.toeflyCaption)
+                    .foregroundStyle(Color.toefly.inkMuted)
+            }
+        }
+        .padding(.top, Space.s2)
+        .frame(minHeight: 44)
+        .accessibilityElement(children: .combine)
     }
 }
 

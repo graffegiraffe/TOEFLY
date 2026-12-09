@@ -145,6 +145,60 @@ final class AccessibilityUITests: XCTestCase {
         capture(player, "player-cloze", suffix: suffix, run: check)
     }
 
+    /// Phase 12c: the Writing editor and review, Speaking, the tutor chat and the weekly review.
+    private func learningScreens(contentSize: String?, suffix: String, check: Bool) {
+        let writing = Launcher.launch(.withPlan, signedIn: true, arguments: Launcher.speech(), contentSize: contentSize)
+        writing.openTab("Today")
+        let email = writing.buttons["today-task-Email: Missing a Meeting"]
+        email.scrollIntoView(in: writing)
+        email.tap()
+        let editor = writing.textViews["writing-editor"].waitToAppear(timeout: 10)
+        capture(writing, "writing-editor", suffix: suffix, run: check)
+        editor.tap()
+        editor.typeText("Hi Daniel, I miss the meeting.")
+        let submit = writing.buttons["writing-submit"]
+        submit.tap()
+        // The alert lists its buttons twice in the iOS 26 tree; the first match is the one on screen.
+        writing.alerts.firstMatch.buttons["Submit anyway"].firstMatch.waitToAppear().tap()
+        writing.staticTexts["rubric-score"].waitToAppear(timeout: 15)
+        capture(writing, "writing-review", suffix: suffix, run: check)
+
+        let speaking = Launcher.launch(
+            .withPlan,
+            signedIn: true,
+            arguments: Launcher.speech(),
+            contentSize: contentSize,
+        )
+        speaking.openTab("Today")
+        let interview = speaking.buttons["today-task-Take an interview: Remote work"]
+        interview.scrollIntoView(in: speaking)
+        interview.tap()
+        speaking.buttons["speaking-start"].waitToAppear(timeout: 10)
+        capture(speaking, "speaking-prepare", suffix: suffix, run: check)
+
+        let review = Launcher.launch(.withPlan, signedIn: true, arguments: Launcher.speech(), contentSize: contentSize)
+        review.openTab("Weeks")
+        review.buttons["week-card-3"].waitToAppear(timeout: 10).tap()
+        let done = review.buttons["week-task-Listen and repeat: Campus gym"].waitToAppear()
+        done.scrollIntoView(in: review)
+        done.tap()
+        review.staticTexts["rubric-score"].waitToAppear(timeout: 10)
+        capture(review, "speaking-review", suffix: suffix, run: check)
+
+        let home = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
+        home.buttons["home-review-card"].waitToAppear(timeout: 10).tap()
+        home.descendants(matching: .any)["weekly-review"].waitToAppear()
+        capture(home, "weekly-review", suffix: suffix, run: check)
+        home.buttons["tutor-fab"].waitToAppear().tap()
+        let input = home.descendants(matching: .any)["chat-input"].waitToAppear()
+        input.tap()
+        input.typeText("When do I use the past simple?")
+        home.buttons["chat-send"].tap()
+        home.staticTexts["chat-answer"].waitToAppear(timeout: 10)
+        _ = home.keyboards.firstMatch.waitForNonExistence(timeout: 5)
+        capture(home, "tutor-chat", suffix: suffix, run: check)
+    }
+
     private func capture(_ app: XCUIApplication, _ name: String, suffix: String, run: Bool) {
         attachScreenshot(app, named: "\(name)-\(suffix)")
         if run {
@@ -178,5 +232,24 @@ final class AccessibilityUITests: XCTestCase {
 
     func test_dynamicTypeAX3WeekWithoutClipping() {
         weekScreens(appearance: .light, contentSize: Launcher.ax3, check: true)
+    }
+
+    // Phase 12c in tests of their own: each takes about three minutes.
+
+    private func learning(appearance: XCUIDevice.Appearance, contentSize: String? = nil) {
+        let suffix = theme(appearance, contentSize: contentSize)
+        learningScreens(contentSize: contentSize, suffix: suffix, check: true)
+    }
+
+    func test_learningLightThemeLabelsAndAudit() {
+        learning(appearance: .light)
+    }
+
+    func test_learningDarkThemeLabelsAndAudit() {
+        learning(appearance: .dark)
+    }
+
+    func test_learningDynamicTypeAX3WithoutClipping() {
+        learning(appearance: .light, contentSize: Launcher.ax3)
     }
 }

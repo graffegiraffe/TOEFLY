@@ -25,8 +25,9 @@ struct MainTabView: View {
             }
         }
         .sheet(isPresented: $app.isTutorPresented) {
-            TutorSheet(tab: app.selectedTab)
-                .presentationDetents([.medium, .large])
+            // The full chat opens as a large sheet (docs/07-ux-ui.md §5.17).
+            TutorHost(app: app)
+                .presentationDetents([.large])
         }
         .sheet(isPresented: $app.isProfilePresented) {
             NavigationStack {
@@ -51,6 +52,11 @@ struct MainTabView: View {
                         .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .weeks) }
                 }
             }
+        case .home:
+            NavigationStack(path: $app.homePath) {
+                screen(for: tab)
+                    .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .home) }
+            }
         default:
             NavigationStack {
                 screen(for: tab)
@@ -62,7 +68,12 @@ struct MainTabView: View {
         switch tab {
         case .home:
             if let home = app.home {
-                HomeView(model: home, profileTapped: { app.isProfilePresented = true }, openToday: app.openToday)
+                HomeView(
+                    model: home,
+                    profileTapped: { app.isProfilePresented = true },
+                    openToday: app.openToday,
+                    openReview: app.openWeeklyReview,
+                )
             }
         case .today, .weeks, .library, .progress:
             ComingSoonView(tab: tab)
@@ -98,7 +109,26 @@ struct ComingSoonView: View {
     }
 }
 
-/// Context panel of Toefly Tutor; the streaming chat arrives with phase 12c.
+/// The tutor chat with the context of the screen on top (phase 12c); the note without the chat services.
+struct TutorHost: View {
+    @State private var chat: TutorChatViewModel?
+    let app: AppModel
+
+    init(app: AppModel) {
+        self.app = app
+        _chat = State(initialValue: app.tutorChatModel())
+    }
+
+    var body: some View {
+        if let chat {
+            TutorChatView(model: chat)
+        } else {
+            TutorSheet(tab: app.selectedTab)
+        }
+    }
+}
+
+/// Context panel of Toefly Tutor when the chat services are not configured.
 struct TutorSheet: View {
     let tab: AppTab
     @Environment(\.dismiss) private var dismiss
@@ -150,6 +180,8 @@ struct RouteView: View {
             TaskScreen(app: app, task: task, tab: tab)
         case let .review(attemptId):
             ReviewScreen(app: app, attemptId: attemptId)
+        case let .weeklyReview(weekId, weekNo):
+            WeeklyReviewScreen(app: app, weekId: weekId, weekNo: weekNo)
         }
     }
 }
@@ -158,15 +190,44 @@ struct RouteView: View {
 /// loaded one whenever the stack redrew, and the review stayed a skeleton.
 private struct ReviewScreen: View {
     let app: AppModel
+    let attemptId: UUID
     @State private var model: ReviewViewModel
 
     init(app: AppModel, attemptId: UUID) {
         self.app = app
+        self.attemptId = attemptId
         _model = State(initialValue: app.reviewModel(attemptId))
     }
 
     var body: some View {
         ReviewView(model: model) { app.isTutorPresented = true }
+            .onAppear {
+                app.screenContext = ChatContext(type: .attemptReview, ref: attemptId, label: "Your answers")
+            }
+    }
+}
+
+/// The weekly review, its model kept like the one of `ReviewScreen`.
+private struct WeeklyReviewScreen: View {
+    let app: AppModel
+    let weekId: UUID
+    let weekNo: Int
+    @State private var model: WeeklyReviewViewModel?
+
+    init(app: AppModel, weekId: UUID, weekNo: Int) {
+        self.app = app
+        self.weekId = weekId
+        self.weekNo = weekNo
+        _model = State(initialValue: app.weeklyReviewModel(weekId: weekId, weekNo: weekNo))
+    }
+
+    var body: some View {
+        if let model {
+            WeeklyReviewView(model: model) { app.isTutorPresented = true }
+                .onAppear {
+                    app.screenContext = ChatContext(type: .weeklyReview, ref: weekId, label: "Week \(weekNo) review")
+                }
+        }
     }
 }
 
@@ -177,15 +238,20 @@ struct TaskScreen: View {
     let tab: AppTab
     @State private var player: TaskPlayerViewModel?
 
+    @State private var openTask: OpenTaskViewModel?
+
     init(app: AppModel, task: WeekTask, tab: AppTab) {
         self.app = app
         self.task = task
         self.tab = tab
         _player = State(initialValue: TaskDestination.of(task) == .player ? app.playerModel(for: task) : nil)
+        _openTask = State(initialValue: app.openTaskModel(for: task))
     }
 
     var body: some View {
-        if let player {
+        if let openTask {
+            OpenTaskScreen(app: app, model: openTask)
+        } else if let player {
             TaskPlayerView(
                 model: player,
                 onSubmitted: { app.showReview($0, in: tab) },

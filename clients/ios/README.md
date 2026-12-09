@@ -31,6 +31,8 @@ stack, add launch arguments in the scheme:
 | `-authOutcome cancel` | The sign-in sheet is cancelled |
 | `-expireSession` | The refresh token is rejected right after launch |
 | `-appleSignInEnabled` | Treat the Keycloak `apple` provider as configured |
+| `-stubSpeech` | Silent microphone and prompts instead of AVFoundation (UI tests: the simulator has no microphone) |
+| `-speechTimeScale 0.1` | Shorter Speaking recording windows (UI tests) |
 | `-appearance dark` | Dark or light theme regardless of the simulator (UI test screenshots) |
 
 ## Test

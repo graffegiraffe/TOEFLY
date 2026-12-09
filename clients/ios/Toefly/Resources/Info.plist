@@ -24,6 +24,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>TOEFLY records your answers in Speaking tasks to check them. Recordings are deleted after 90 days.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<!-- Only the local Compose stack (Keycloak on 8180, api-gateway on 8080) is plain HTTP; production uses TLS 1.2+ without exceptions (docs/10-security-privacy.md §4.3). -->
