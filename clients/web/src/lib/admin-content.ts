@@ -1,4 +1,4 @@
-import { AdminItemSetPatchStatusEnum, ItemStatus } from '@/api/generated/content';
+import { AdminItemSetPatchStatusEnum, ItemStatus, type Provenance } from '@/api/generated/content';
 
 /** Status changes an administrator may request; they follow the state machine of docs/03-domain-model.md §3.7. */
 export type StatusAction = 'hide' | 'approve' | 'reject';
@@ -30,6 +30,7 @@ export function humanize(value: string): string {
 export interface ContentFilters {
   status?: ItemStatus;
   taskType?: string;
+  provenance?: Provenance;
   sourceCode?: string;
   legacy?: boolean;
   reported?: boolean;

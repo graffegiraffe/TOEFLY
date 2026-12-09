@@ -1,14 +1,15 @@
 import { createFileRoute, notFound } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { GenerationPanel } from '@/components/admin/generation-panel';
 import { ItemSetsPanel } from '@/components/admin/item-sets-panel';
 import { ReportsPanel } from '@/components/admin/reports-panel';
 import { SourcesPanel } from '@/components/admin/sources-panel';
 import { UnitsPanel } from '@/components/admin/units-panel';
 import { cn } from '@/lib/cn';
 
-type Tab = 'itemSets' | 'units' | 'reports' | 'sources';
-const TABS: Tab[] = ['itemSets', 'units', 'reports', 'sources'];
+type Tab = 'itemSets' | 'generation' | 'units' | 'reports' | 'sources';
+const TABS: Tab[] = ['itemSets', 'generation', 'units', 'reports', 'sources'];
 
 /** Content administration (docs/02-functional-requirements.md, admin of the item bank); ADMIN only. */
 export const Route = createFileRoute('/_auth/_app/admin/content')({
@@ -50,6 +51,7 @@ function AdminContent() {
       </div>
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'itemSets' && <ItemSetsPanel />}
+        {tab === 'generation' && <GenerationPanel />}
         {tab === 'units' && <UnitsPanel />}
         {tab === 'reports' && <ReportsPanel />}
         {tab === 'sources' && <SourcesPanel />}

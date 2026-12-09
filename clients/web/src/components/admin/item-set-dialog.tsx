@@ -5,6 +5,7 @@ import { adminItemSetQuery } from '@/api/content';
 import { Button } from '@/components/ui/button';
 import { humanize } from '@/lib/admin-content';
 import { ExtractionNotes } from './extraction-notes';
+import { GenerationNotes } from './generation-notes';
 import { StatusBadge } from './status-badge';
 
 interface Props {
@@ -53,12 +54,19 @@ export function ItemSetDialog({ itemSetId, onClose }: Props) {
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-caption">
             <dt className="text-ink-muted">{t('admin.detail.source')}</dt>
             <dd>{data.source.attribution}</dd>
+            {data.provenance && (
+              <>
+                <dt className="text-ink-muted">{t('admin.detail.provenance')}</dt>
+                <dd>{t(`admin.provenance.${data.provenance}`)}</dd>
+              </>
+            )}
             <dt className="text-ink-muted">{t('admin.detail.items')}</dt>
             <dd>{data.itemCount}</dd>
             <dt className="text-ink-muted">{t('admin.detail.minutes')}</dt>
             <dd>{data.estimatedMinutes}</dd>
           </dl>
           <ExtractionNotes extraction={data.extraction} />
+          {data.generation && <GenerationNotes generation={data.generation} />}
           <section aria-label={t('admin.detail.payload')}>
             <h3 className="mb-2 text-body font-semibold">{t('admin.detail.payload')}</h3>
             {/* scrollable, so it takes keyboard focus (WCAG 2.1.1) */}

@@ -2,7 +2,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adminItemSetsQuery, sourcesQuery, usePatchItemSet } from '@/api/content';
-import { ItemStatus, TaskType, type AdminItemSetRow } from '@/api/generated/content';
+import { ItemStatus, Provenance, TaskType, type AdminItemSetRow } from '@/api/generated/content';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { actionsFor, humanize, TARGET_STATUS, type ContentFilters, type StatusAction } from '@/lib/admin-content';
@@ -55,6 +55,23 @@ export function ItemSetsPanel() {
             {Object.values(TaskType).map((type) => (
               <option key={type} value={type}>
                 {humanize(type)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-caption font-semibold">
+          {t('admin.filters.provenance')}
+          <select
+            className={selectClass}
+            value={filters.provenance ?? ''}
+            onChange={(e) =>
+              setFilters({ ...filters, provenance: (e.target.value || undefined) as Provenance | undefined })
+            }
+          >
+            <option value="">{t('admin.filters.all')}</option>
+            {Object.values(Provenance).map((provenance) => (
+              <option key={provenance} value={provenance}>
+                {t(`admin.provenance.${provenance}`)}
               </option>
             ))}
           </select>
