@@ -7,6 +7,9 @@ import ProfileAPI
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 /// Builds the generated clients over one transport and the shared middlewares.
 public struct APIClients: Sendable {
@@ -15,9 +18,10 @@ public struct APIClients: Sendable {
     public let practice: PracticeAPI.Client
 
     public init(configuration: AppConfiguration, transport: any ClientTransport, tokens: any AccessTokenProviding) {
-        // The first middleware is the outermost. Client info and idempotency first, then problems, then auth next to
-        // the transport: it must see a 401 and repeat the request before a problem is thrown.
+        // The first middleware is the outermost. Plain headers, client info and idempotency first, then problems,
+        // then auth next to the transport: it must see a 401 and repeat the request before a problem is thrown.
         let middlewares: [any ClientMiddleware] = [
+            PlainHeaderMiddleware(),
             ClientInfoMiddleware(version: configuration.clientVersion),
             IdempotencyMiddleware(),
             ProblemMiddleware(),

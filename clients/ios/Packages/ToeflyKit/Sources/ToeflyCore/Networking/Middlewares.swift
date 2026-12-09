@@ -89,11 +89,36 @@ public struct IdempotencyMiddleware: ClientMiddleware {
     }
 }
 
+/// The generated clients percent-encode header parameters (`"7"` leaves as `%227%22`), but `If-Match` and
+/// `Last-Event-ID` must reach the services as they are (docs/05-api-contracts.md §2.7, §4.4).
+public struct PlainHeaderMiddleware: ClientMiddleware {
+    static let names: [HTTPField.Name] = [.ifMatch, .ifNoneMatch, .lastEventID]
+
+    public init() {}
+
+    public func intercept(
+        _ request: HTTPRequest,
+        body: HTTPBody?,
+        baseURL: URL,
+        operationID _: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?),
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        for name in Self.names {
+            if let value = request.headerFields[name], let plain = value.removingPercentEncoding, plain != value {
+                request.headerFields[name] = plain
+            }
+        }
+        return try await next(request, body, baseURL)
+    }
+}
+
 extension HTTPField.Name {
     // The names are valid header tokens, so the failable initializer cannot fail.
     // swiftlint:disable force_unwrapping
     static let clientPlatform = HTTPField.Name("X-Client-Platform")!
     static let clientVersion = HTTPField.Name("X-Client-Version")!
     static let idempotencyKey = HTTPField.Name("Idempotency-Key")!
+    static let lastEventID = HTTPField.Name("Last-Event-ID")!
     // swiftlint:enable force_unwrapping
 }
