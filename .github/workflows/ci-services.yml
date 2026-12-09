@@ -59,6 +59,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.services != '[]'
     runs-on: ubuntu-24.04
+    # A job takes 2-6 minutes; hung Kafka tests used to hold one for 48.
+    timeout-minutes: 20
     permissions:
       contents: read
     strategy:
