@@ -383,6 +383,44 @@ class ContentFactoryComponentIT {
     }
 
     @Test
+    @DisplayName("decision 1: a busy solver keeps the draft, and the next run goes on from it without generating again")
+    void busySolverKeepsTheDraft() throws Exception {
+        stubGenerator(TaskType.LISTEN_ACADEMIC_TALK, Drafts.of(TaskType.LISTEN_ACADEMIC_TALK));
+        DEPENDENCIES.stubFor(post(urlPathEqualTo(COMPLETIONS))
+                .inScenario("busy solver")
+                .whenScenarioStateIs(Scenario.STARTED)
+                .withRequestBody(matchingJsonPath("$.promptKey", equalTo("factory.solve")))
+                .willReturn(aResponse().withStatus(503).withHeader("Retry-After", "60"))
+                .willSetStateTo("free"));
+        UUID jobId = admin(TaskType.LISTEN_ACADEMIC_TALK, 1);
+
+        worker.runNext();
+
+        assertThat(slotAttempts(jobId)).isZero();
+        assertThat(jdbc.sql("SELECT attempt FROM generation_draft WHERE generation_job_id = :j")
+                        .param("j", jobId)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+
+        Setup.CLOCK.offset = Duration.ofMinutes(2);
+        runUntilDone(jobId);
+
+        assertThat(jobStatus(jobId)).isEqualTo("COMPLETED");
+        DEPENDENCIES.verify(
+                1,
+                postRequestedFor(urlPathEqualTo(COMPLETIONS))
+                        .withRequestBody(
+                                matchingJsonPath("$.promptKey", equalTo(TaskType.LISTEN_ACADEMIC_TALK.promptKey()))));
+        assertThat(jdbc.sql("SELECT count(*) FROM generation_draft WHERE generation_job_id = :j")
+                        .param("j", jobId)
+                        .query(Integer.class)
+                        .single())
+                .as("a finished attempt drops its draft")
+                .isZero();
+    }
+
+    @Test
     @DisplayName("docs/05 §6.3: only administrators see the jobs; the request is idempotent by its key")
     void adminApi() throws Exception {
         UUID key = UUID.randomUUID();

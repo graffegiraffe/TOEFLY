@@ -3,6 +3,7 @@ package com.toefly.contentfactory.application.service;
 import com.toefly.contentfactory.application.port.in.RunGenerationUseCase;
 import com.toefly.contentfactory.application.port.out.AiUnavailableException;
 import com.toefly.contentfactory.application.port.out.ContentCatalogPort;
+import com.toefly.contentfactory.application.port.out.DraftStorePort;
 import com.toefly.contentfactory.application.port.out.GeneratedSetPublisherPort;
 import com.toefly.contentfactory.application.port.out.GeneratedSetPublisherPort.GeneratedSet;
 import com.toefly.contentfactory.application.port.out.GenerationJobRepository;
@@ -81,6 +82,7 @@ public class GenerationPipeline implements RunGenerationUseCase {
     private final SolverPort solver;
     private final ItemValidatorPort validator;
     private final ContentCatalogPort catalog;
+    private final DraftStorePort drafts;
     private final GeneratedSetPublisherPort publisher;
     private final TaskProfilePort profiles;
     private final PayloadSchemaPort schemas;
@@ -95,6 +97,7 @@ public class GenerationPipeline implements RunGenerationUseCase {
             SolverPort solver,
             ItemValidatorPort validator,
             ContentCatalogPort catalog,
+            DraftStorePort drafts,
             GeneratedSetPublisherPort publisher,
             TaskProfilePort profiles,
             PayloadSchemaPort schemas,
@@ -107,6 +110,7 @@ public class GenerationPipeline implements RunGenerationUseCase {
         this.solver = solver;
         this.validator = validator;
         this.catalog = catalog;
+        this.drafts = drafts;
         this.publisher = publisher;
         this.profiles = profiles;
         this.schemas = schemas;
@@ -206,12 +210,14 @@ public class GenerationPipeline implements RunGenerationUseCase {
             run(a);
         } catch (AiUnavailableException failure) {
             if (!failure.permanent()) {
+                // The kept draft (if the generation got through) waits for the next run of the slot.
                 throw failure;
             }
             // The answer broke the output schema or the prompt was refused: the attempt is spent (docs/05 §9.3.8).
             a.stage("AI", false, Map.of("error", String.valueOf(failure.getMessage())));
             fail(a, List.of("The previous answer was not usable: " + failure.getMessage()), false);
         }
+        transactions.run(() -> drafts.drop(job.id(), slot.number()));
     }
 
     private void run(Attempt a) {
@@ -242,18 +248,28 @@ public class GenerationPipeline implements RunGenerationUseCase {
                         "bTarget",
                         a.bTarget));
 
-        // GENERATING
+        // GENERATING, or the draft an unavailable solver or validator left for this attempt.
         a.stageOf(GenerationJobStatus.GENERATING);
-        ItemGeneratorPort.Generated generated = generator.generate(new ItemGeneratorPort.Call(
-                type,
-                a.cefr,
-                DifficultyEstimator.difficultyOf(a.bTarget),
-                a.request.topicArea(),
-                a.request.skillFocus(),
-                examples.stream().map(ContentCatalogPort.Example::payload).toList(),
-                avoid,
-                seed,
-                slot.feedback()));
+        int attemptNo = slot.attempts() + 1;
+        Optional<ItemGeneratorPort.Generated> kept =
+                transactions.once(() -> drafts.kept(job.id(), slot.number(), attemptNo));
+        ItemGeneratorPort.Generated generated;
+        if (kept.isPresent()) {
+            generated = kept.get();
+        } else {
+            generated = generator.generate(new ItemGeneratorPort.Call(
+                    type,
+                    a.cefr,
+                    DifficultyEstimator.difficultyOf(a.bTarget),
+                    a.request.topicArea(),
+                    a.request.skillFocus(),
+                    examples.stream().map(ContentCatalogPort.Example::payload).toList(),
+                    avoid,
+                    seed,
+                    slot.feedback()));
+            ItemGeneratorPort.Generated fresh = generated;
+            transactions.run(() -> drafts.keep(job.id(), slot.number(), attemptNo, fresh));
+        }
         a.draft = generated.draft();
         a.model = generated.model();
         a.promptVersion = generated.promptVersion();
@@ -266,7 +282,9 @@ public class GenerationPipeline implements RunGenerationUseCase {
                         "promptVersion",
                         generated.promptVersion(),
                         "aiCallId",
-                        generated.aiCallId()));
+                        generated.aiCallId(),
+                        "resumed",
+                        kept.isPresent()));
 
         // GUARD (the output guard ran inside the generation call, policy GENERATED_CONTENT).
         GuardOutcome guard = generated.integrityFlags().contains("UNSAFE_CONTENT")
