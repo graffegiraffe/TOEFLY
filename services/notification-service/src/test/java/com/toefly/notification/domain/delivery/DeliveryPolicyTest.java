@@ -149,6 +149,18 @@ class DeliveryPolicyTest {
     }
 
     @Test
+    @DisplayName("AC-19.07.3 a comment in quiet hours waits for their end, or for the hour of the summary if later")
+    void commentInQuietHours() {
+        var plain = external(DeliveryPolicy.plan(NotificationType.COMMENT_ADDED, learner(), WEB, NIGHT, NIGHT));
+        assertThat(plain.scheduledAt()).isEqualTo(Instant.parse("2026-12-11T07:00:00Z"));
+        Instant pending = Instant.parse("2026-12-11T07:30:00Z");
+        var joins = external(DeliveryPolicy.plan(
+                NotificationType.COMMENT_ADDED, learner(), new RecipientState(false, 0, null, pending), NIGHT, NIGHT));
+        assertThat(joins.status()).isEqualTo(NotificationStatus.DEFERRED);
+        assertThat(joins.scheduledAt()).isEqualTo(pending);
+    }
+
+    @Test
     @DisplayName("AC-19.07.1 with email and push off and a device, the suppressed row names push")
     void nothingExternal() {
         var preference = learner();
