@@ -6,6 +6,8 @@ import ToeflyCore
 /// external resource; the rest arrives with later sub-phases.
 public enum TaskDestination: Equatable, Sendable {
     case player
+    /// A Writing or Speaking response: the editor, the Speaking player or the review (phase 12c).
+    case openTask
     case review(attemptId: UUID)
     case external(URL)
     case later(String)
@@ -13,6 +15,9 @@ public enum TaskDestination: Equatable, Sendable {
     public static func of(_ task: WeekTask) -> TaskDestination {
         switch task.kind {
         case .itemSet:
+            if let type = task.taskType, type.isWriting || type.isSpeaking, task.itemSetId != nil {
+                return .openTask
+            }
             guard PlayerLayout.of(task.taskType) != nil, task.itemSetId != nil else {
                 let what = task
                     .section == .speaking ? "Speaking tasks" :
@@ -441,7 +446,7 @@ public final class TodayViewModel {
     /// "Start" begins the first unfinished task that opens on iOS now (§5.5).
     public var startTask: WeekTask? {
         (today?.orderedTasks ?? []).first {
-            $0.status.isOpen && TaskDestination.of($0) == .player
+            $0.status.isOpen && [.player, .openTask].contains(TaskDestination.of($0))
         }
     }
 }

@@ -24,6 +24,7 @@ public actor FixtureBackend {
     private var consents: [String: Bool] = [:]
     private var hasPlan: Bool
     private var study: FixtureStudy
+    private var open = FixtureOpenTasks()
     public private(set) var savedRequests: [String] = []
 
     /// Heartbeats the time tracker sent, in order (AC-16.01.1).
@@ -68,10 +69,105 @@ public actor FixtureBackend {
         }
     }
 
-    /// Status and JSON body of one operation.
-    func respondData(operationID: String, path: String, body: Data?) -> (Int, Data?) {
+    /// The recordings of the seeded Listen and Repeat submission, as the device stored them (phase 12c).
+    public nonisolated static var seededSpeakingResponses: [UUID: [(itemId: UUID, recordingId: UUID)]] {
+        guard let id = UUID(uuidString: FixtureOpenTasks.seededSubmissionId) else { return [:] }
+        return [id: FixtureOpenTasks.seededResponses]
+    }
+
+    /// Status, body, content type and ETag of one operation.
+    func respondData(operationID: String, path: String, body: Data?, ifMatch: String?) -> FixtureReply {
+        if let reply = respondOpenTask(operationID: operationID, path: path, body: body, ifMatch: ifMatch) {
+            return reply
+        }
         let (status, json) = respond(operationID: operationID, path: path, body: body)
-        return (status, json.flatMap { try? JSONSerialization.data(withJSONObject: $0) })
+        return FixtureReply(status: status, json: json)
+    }
+
+    /// The request of an operation of phase 12c: its JSON body, its path parts and its query.
+    private struct OpenTaskRequest {
+        let json: [String: Any]
+        let parts: [String]
+        let components: URLComponents?
+        let ifMatch: String?
+
+        /// The path part after `name`: `after("submissions")` of `/submissions/{id}/…` is the id.
+        func after(_ name: String) -> String {
+            parts.firstIndex(of: name).flatMap { parts.indices.contains($0 + 1) ? parts[$0 + 1] : nil } ?? ""
+        }
+
+        func query(_ name: String) -> String? {
+            components?.queryItems?.first { $0.name == name }?.value
+        }
+    }
+
+    /// assessment-service, speech-service, content-service and tutor-agent-service (phase 12c).
+    private func respondOpenTask(operationID: String, path: String, body: Data?, ifMatch: String?) -> FixtureReply? {
+        let components = URLComponents(string: path)
+        let request = OpenTaskRequest(
+            json: body.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:],
+            parts: (components?.path ?? path).split(separator: "/").map(String.init),
+            components: components,
+            ifMatch: ifMatch,
+        )
+        let reply = respondAssessment(operationID, request) ?? respondTutor(operationID, request)
+        guard var reply, reply.status >= 400, reply.body == nil else { return reply }
+        reply.body = try? JSONSerialization.data(withJSONObject: problem(reply.status, "Request failed"))
+        return reply
+    }
+
+    private func respondAssessment(_ operationID: String, _ request: OpenTaskRequest) -> FixtureReply? {
+        let submissionId = request.after("submissions")
+        let recordingId = request.after("recordings")
+        switch operationID {
+        case "listSubmissions": return FixtureReply(open.listSubmissions(weekTaskId: request.query("weekTaskId")))
+        case "createSubmission": return FixtureReply(open.createSubmission(request.json))
+        case "getSubmission": return FixtureReply(open.submission(submissionId))
+        case "saveDraft": return open.saveDraft(submissionId, ifMatch: request.ifMatch, body: request.json)
+        case "attachRecording":
+            return open.attachRecording(
+                submissionId,
+                itemId: request.after("responses"),
+                ifMatch: request.ifMatch,
+                body: request.json,
+            )
+        case "submitSubmission":
+            let (result, taskId) = open.submit(submissionId)
+            if result.0 == 202, let taskId {
+                study.complete(taskId: taskId)
+            }
+            return FixtureReply(result)
+        case "createVersion": return FixtureReply(open.createVersion(submissionId))
+        case "streamSubmissionEvents":
+            let (status, text) = open.evaluationEvents(submissionId)
+            return FixtureReply(status: status, text: text)
+        case "createRecording": return FixtureReply(open.createRecording(request.json))
+        case "completeRecordingUpload", "getRecording": return FixtureReply(open.recording(recordingId))
+        case "getLatestTranscription": return FixtureReply(open.transcription(recordingId))
+        case "getLatestPronunciationAssessment": return FixtureReply(open.pronunciation(recordingId))
+        default: return nil
+        }
+    }
+
+    private func respondTutor(_ operationID: String, _ request: OpenTaskRequest) -> FixtureReply? {
+        let threadId = request.after("chat-threads")
+        switch operationID {
+        case "getItemSet": return FixtureReply(open.itemSet(request.after("item-sets")))
+        case "listChatThreads": return FixtureReply(open.listThreads())
+        case "createChatThread": return FixtureReply(open.createThread(request.json))
+        case "patchChatThread": return FixtureReply(open.patchThread(threadId, body: request.json))
+        case "listChatMessages": return FixtureReply(open.messages(threadId))
+        case "sendChatMessage":
+            let (status, text) = open.send(threadId, body: request.json)
+            return FixtureReply(status: status, text: text)
+        case "resumeChatStream":
+            let (status, text) = open.resume(request.after("messages"))
+            return FixtureReply(status: status, text: text)
+        case "stopChatStream": return FixtureReply(status: 204, json: nil)
+        case "listWeeklyReviews": return FixtureReply(open.weeklyReviews(weekId: request.query("weekId")))
+        case "startInterviewSession": return FixtureReply(open.startInterview(request.json))
+        default: return nil
+        }
     }
 
     private func respond(operationID: String, path fullPath: String, body: Data?) -> (Int, Any?) {
@@ -285,15 +381,44 @@ public struct FixtureTransport: ClientTransport {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         var data: Data?
         if let body {
-            data = try await Data(collecting: body, upTo: 1024 * 1024)
+            data = try await Data(collecting: body, upTo: 4 * 1024 * 1024)
         }
-        let (status, payload) = await backend.respondData(
+        let reply = await backend.respondData(
             operationID: operationID,
             path: request.path ?? "",
             body: data,
+            ifMatch: request.headerFields[.ifMatch],
         )
-        var response = HTTPResponse(status: .init(code: status))
-        response.headerFields[.contentType] = status >= 400 ? "application/problem+json" : "application/json"
-        return (response, payload.map { HTTPBody($0) })
+        var response = HTTPResponse(status: .init(code: reply.status))
+        response.headerFields[.contentType] = reply.status >= 400 ? "application/problem+json" : reply.contentType
+        if let etag = reply.etag {
+            response.headerFields[.eTag] = etag
+        }
+        return (response, reply.body.map { HTTPBody($0) })
+    }
+}
+
+/// One answer of the in-memory backend: JSON, or an SSE stream for the chat and the check of a submission.
+struct FixtureReply {
+    var status: Int
+    var body: Data?
+    var contentType: String
+    var etag: String?
+
+    init(_ result: (Int, Any?)) {
+        self.init(status: result.0, json: result.1)
+    }
+
+    init(status: Int, json: Any?, etag: String? = nil) {
+        self.status = status
+        body = json.flatMap { try? JSONSerialization.data(withJSONObject: $0) }
+        contentType = "application/json"
+        self.etag = etag
+    }
+
+    init(status: Int, text: String) {
+        self.status = status
+        body = Data(text.utf8)
+        contentType = status >= 400 ? "application/problem+json" : "text/event-stream"
     }
 }

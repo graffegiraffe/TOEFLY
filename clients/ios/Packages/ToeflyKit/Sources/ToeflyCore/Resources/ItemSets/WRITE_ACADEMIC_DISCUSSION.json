@@ -1,0 +1,39 @@
+{
+ "id": "5b1e2c3d-4f50-4a61-8b72-9c83d4e5f602",
+ "taskType": "WRITE_ACADEMIC_DISCUSSION",
+ "section": "WRITING",
+ "etsNormSeconds": 600,
+ "topic": "Longevity",
+ "payload": {
+  "stimulus": {
+   "course": "Sociology",
+   "professor": {
+    "name": "Dr. Gupta",
+    "post": "People live longer than ever before. Is a longer life mostly good for society, or does it create more problems than it solves? Why?"
+   },
+   "students": [
+    {
+     "name": "Nora",
+     "post": "Longer lives mean that older people can share their experience with younger workers. That makes companies and families stronger."
+    },
+    {
+     "name": "Liam",
+     "post": "I think it puts pressure on health systems and pensions. Governments will have to spend much more money on care."
+    }
+   ],
+   "minWords": 100,
+   "timeLimitSeconds": 600
+  },
+  "items": [
+   {
+    "ordinal": 1,
+    "modelAnswers": [
+     {
+      "text": "I believe a longer life is mostly good for society, although Liam is right that it costs money.",
+      "source": "Toefly Tutor sample answer"
+     }
+    ]
+   }
+  ]
+ }
+}
