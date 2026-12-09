@@ -48,7 +48,7 @@ class TutorAndEstimateScenarioTest {
         assertThatThrownBy(() -> app.commands.tutorEvaluation(
                         TUTOR_CALLER, submission.id(), new TutorEvaluationCommand(1, 4.5, Map.of(), ""), null))
                 .extracting("code")
-                .isEqualTo("not-found");
+                .isEqualTo("not-your-student");
         app.tutorLinks.enrolled(TUTOR, STUDENT);
         Evaluation tutor = app.commands.tutorEvaluation(
                 TUTOR_CALLER,
@@ -64,7 +64,9 @@ class TutorAndEstimateScenarioTest {
         assertThat(app.queries.list(TUTOR_CALLER, STUDENT, new SubmissionFilter(null, null, null), 0, 10))
                 .hasSize(1);
         app.tutorLinks.unenrolled(TUTOR, STUDENT);
-        assertThatThrownBy(() -> app.queries.get(TUTOR_CALLER, submission.id())).hasMessageContaining("No such");
+        assertThatThrownBy(() -> app.queries.get(TUTOR_CALLER, submission.id()))
+                .extracting("code")
+                .isEqualTo("not-your-student");
     }
 
     @Test
