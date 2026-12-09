@@ -3,6 +3,7 @@ package com.toefly.mockexam.adapter.in.kafka;
 import com.toefly.common.events.ToeflyListener;
 import com.toefly.common.outbox.ProcessedEventGuard;
 import com.toefly.events.billing.EntitlementsChangedV1;
+import com.toefly.events.content.ItemDifficultyRecalibratedV1;
 import com.toefly.events.content.ItemSetHiddenV1;
 import com.toefly.events.content.ItemSetPublishedV1;
 import com.toefly.mockexam.application.port.in.ExamProjectionUseCase;
@@ -57,6 +58,23 @@ public class ProjectionListener {
         }
         guard.runOnce(
                 record, "ProjectionListener.itemSetHidden", () -> projections.itemSetHidden(event.getItemSetId()));
+    }
+
+    @ToeflyListener(
+            id = "mockexam-item-difficulty-recalibrated",
+            topics = "toefly.content.item-difficulty-recalibrated.v1")
+    void onRecalibrated(ConsumerRecord<String, ItemDifficultyRecalibratedV1> record) {
+        ItemDifficultyRecalibratedV1 event = record.value();
+        if (event == null) {
+            return;
+        }
+        java.util.Map<java.util.UUID, Double> itemB = new java.util.HashMap<>();
+        event.getItems().forEach(item -> itemB.put(item.getItemId(), item.getBNew()));
+        guard.runOnce(
+                record,
+                "ProjectionListener.recalibrated",
+                () -> projections.itemDifficultyRecalibrated(
+                        event.getItemSetId(), event.getVersion(), event.getDifficultyB(), itemB));
     }
 
     @ToeflyListener(id = "mockexam-entitlements", topics = "toefly.billing.entitlements-changed.v1")

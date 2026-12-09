@@ -55,6 +55,12 @@ public class ExamProjectionService implements ExamProjectionUseCase {
     }
 
     @Override
+    public void itemDifficultyRecalibrated(
+            UUID itemSetId, int version, double bMean, java.util.Map<UUID, Double> itemB) {
+        pool.recalibrate(itemSetId, version, bMean, itemB);
+    }
+
+    @Override
     public void entitlementsChanged(UUID userId, List<String> entitlements, long version, Instant changedAt) {
         access.entitlements(userId, entitlements, version, changedAt);
     }

@@ -113,7 +113,8 @@ class MockexamComponentIT {
     static final String ENTITLEMENTS = "toefly.billing.entitlements-changed.v1";
     static final String EVALUATED = "toefly.assessment.submission-evaluated.v1";
     static final String COMPLETED = "toefly.mockexam.exam-completed.v1";
-    static final List<String> CONSUMED = List.of(PUBLISHED, HIDDEN, ENTITLEMENTS, EVALUATED);
+    static final String RECALIBRATED = "toefly.content.item-difficulty-recalibrated.v1";
+    static final List<String> CONSUMED = List.of(PUBLISHED, HIDDEN, ENTITLEMENTS, EVALUATED, RECALIBRATED);
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Topics {
@@ -692,6 +693,63 @@ class MockexamComponentIT {
                         .query(Long.class)
                         .single()
                 > 0;
+    }
+
+    @Test
+    @DisplayName("docs/12 stage 9: a recalibrated difficulty replaces the starting one in the item pool")
+    void recalibratedDifficulty() throws Exception {
+        UUID set = UUID.randomUUID();
+        publish(set, "TOEFL_2026", null);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .until(() -> jdbc.sql("SELECT count(*) FROM item_pool WHERE item_set_id = :id")
+                                .param("id", set)
+                                .query(Integer.class)
+                                .single()
+                        == 1);
+        UUID item = UUID.fromString(jdbc.sql("SELECT items->0->>'itemId' FROM item_pool WHERE item_set_id = :id")
+                .param("id", set)
+                .query(String.class)
+                .single());
+        var event = com.toefly.events.content.ItemDifficultyRecalibratedV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setItemSetId(set)
+                .setVersion(1)
+                .setTaskType("READ_DAILY_LIFE")
+                .setDifficultyB(0.65)
+                .setItems(List.of(com.toefly.events.content.RecalibratedItem.newBuilder()
+                        .setItemId(item)
+                        .setOrdinal(1)
+                        .setBOld(0.2)
+                        .setBNew(0.65)
+                        .setSampleSize(40)
+                        .build()))
+                .build();
+
+        send(RECALIBRATED, set, event.getEventId(), event);
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .until(() -> jdbc.sql("SELECT (items->0->>'b')::float8 FROM item_pool WHERE item_set_id = :id")
+                                .param("id", set)
+                                .query(Double.class)
+                                .single()
+                        == 0.65);
+        assertThat(jdbc.sql("SELECT b_mean FROM item_pool WHERE item_set_id = :id")
+                        .param("id", set)
+                        .query(Double.class)
+                        .single())
+                .isEqualTo(0.65);
+        // The real set leaves the pool again: exam forms of other tests take sets of the fake practice only.
+        ItemSetHiddenV1 hidden = ItemSetHiddenV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setItemSetId(set)
+                .setReason("ADMIN")
+                .build();
+        send(HIDDEN, set, hidden.getEventId(), hidden);
+        Awaitility.await().atMost(Duration.ofSeconds(30)).until(() -> !inPool(set));
     }
 
     private void publish(UUID set, String format, @Nullable UUID tutor) throws Exception {
