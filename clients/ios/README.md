@@ -43,5 +43,9 @@ cd clients/ios/Packages/ToeflyKit && swift test --enable-code-coverage
 cd clients/ios && xcodebuild test -project Toefly.xcodeproj -scheme Toefly -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -skipPackagePluginValidation
 ```
 
+ToeflyKit also builds and tests on Linux with Swift 6.4 ([swiftly](https://www.swift.org/install/linux/)): the
+Keychain store and CryptoKit stay Apple-only behind `#if canImport`, and Linux uses `FoundationNetworking` and a small
+SHA-256 for PKCE.
+
 After changing `project.yml`, run `xcodegen generate`; after changing a color token, run
 `python3 scripts/generate-color-assets.py`. `swiftformat .` and `swiftlint --strict` run in the pre-commit hook and CI.

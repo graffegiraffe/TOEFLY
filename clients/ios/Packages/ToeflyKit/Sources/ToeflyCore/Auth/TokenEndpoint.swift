@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 /// Tokens of one session. The access token lives only in memory; the refresh token goes to the Keychain
 /// (docs/10-security-privacy.md §4.3).

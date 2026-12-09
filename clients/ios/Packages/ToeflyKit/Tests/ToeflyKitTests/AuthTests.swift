@@ -1,6 +1,9 @@
 import Foundation
 import Testing
 @testable import ToeflyCore
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 @Suite("Authorization request")
 struct AuthorizationRequestTests {
@@ -346,22 +349,24 @@ struct SessionManagerTests {
         #expect(try await once.refresh("r").accessTokenExpiresAt <= Date())
     }
 
-    @Test("Keychain store round trip (docs/10 §4.3)")
-    func keychainStoreRoundTripDocs10() throws {
-        let store = KeychainRefreshTokenStore(account: "test-\(UUID().uuidString)")
-        defer { store.delete() }
-        do {
-            try store.save("one")
-        } catch let error as KeychainError {
-            // A test runner without a keychain (CI on macOS without a login keychain) cannot store items.
-            withKnownIssue("No keychain in this environment: \(error.status)") { throw error }
-            return
+    #if canImport(Security)
+        @Test("Keychain store round trip (docs/10 §4.3)")
+        func keychainStoreRoundTripDocs10() throws {
+            let store = KeychainRefreshTokenStore(account: "test-\(UUID().uuidString)")
+            defer { store.delete() }
+            do {
+                try store.save("one")
+            } catch let error as KeychainError {
+                // A test runner without a keychain (CI on macOS without a login keychain) cannot store items.
+                withKnownIssue("No keychain in this environment: \(error.status)") { throw error }
+                return
+            }
+            try store.save("two")
+            #expect(store.load() == "two")
+            store.delete()
+            #expect(store.load() == nil)
         }
-        try store.save("two")
-        #expect(store.load() == "two")
-        store.delete()
-        #expect(store.load() == nil)
-    }
+    #endif
 }
 
 actor Flag {
