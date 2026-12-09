@@ -58,4 +58,8 @@ describe('who fills the onboarding', () => {
     expect(needsOnboarding(['STUDENT', 'TUTOR'], 'NOT_STARTED')).toBe(false);
     expect(needsOnboarding(['ADMIN'], undefined)).toBe(false);
   });
+
+  it('US-28: never an administrator account, although every account is also a STUDENT', () => {
+    expect(needsOnboarding(['STUDENT', 'ADMIN'], 'NOT_STARTED')).toBe(false);
+  });
 });

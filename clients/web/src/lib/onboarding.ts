@@ -25,10 +25,11 @@ export function isOnboardingStep(value: string): value is OnboardingStepSlug {
 
 /**
  * A learner fills the onboarding before the app (AC-02.04.1). Every account has STUDENT (realm default role), so a
- * tutor account skips it: tutors set up their workspace instead (AC-22.01.1).
+ * tutor account skips it: tutors set up their workspace instead (AC-22.01.1). An administrator skips it too and goes
+ * straight to the administration (US-28).
  */
 export function needsOnboarding(roles: readonly string[], status: string | undefined): boolean {
-  return roles.includes('STUDENT') && !roles.includes('TUTOR') && status !== 'COMPLETED';
+  return roles.includes('STUDENT') && !roles.includes('TUTOR') && !roles.includes('ADMIN') && status !== 'COMPLETED';
 }
 
 /** The first step without saved values; consents follow once every data step is filled (AC-02.04.2). */
