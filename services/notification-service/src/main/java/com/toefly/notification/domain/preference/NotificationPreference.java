@@ -4,7 +4,6 @@ import com.toefly.notification.domain.notification.NotificationChannel;
 import com.toefly.notification.domain.notification.NotificationType;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.UUID;
 
@@ -27,6 +26,8 @@ public record NotificationPreference(
 
     public static final LocalTime DEFAULT_REMINDER = LocalTime.of(19, 0);
     public static final int DEFAULT_MINUTES = 30;
+    /** The zone of a user whose profile has none yet (a tutor without onboarding), shown as "UTC". */
+    public static final ZoneId UTC = ZoneId.of("UTC");
 
     public NotificationPreference {
         roles = Set.copyOf(roles);
@@ -41,7 +42,7 @@ public record NotificationPreference(
                 roles.isEmpty() ? Set.of("STUDENT") : roles,
                 ChannelMatrix.allOn(),
                 QuietHours.DEFAULT,
-                ZoneOffset.UTC,
+                UTC,
                 false,
                 DEFAULT_REMINDER,
                 false,

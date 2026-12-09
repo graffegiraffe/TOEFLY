@@ -88,7 +88,10 @@ public class PreferencesController implements PreferencesApi {
                 .quietHours(new QuietHours()
                         .start(HH_MM.format(preference.quietHours().start()))
                         .end(HH_MM.format(preference.quietHours().end())))
-                .timezone(preference.zone().getId())
+                .timezone(
+                        "Z".equals(preference.zone().getId())
+                                ? "UTC"
+                                : preference.zone().getId())
                 .hasPushDevice(view.hasPushDevice());
         return ResponseEntity.ok().eTag(ETags.of(preference.version())).body(body);
     }
