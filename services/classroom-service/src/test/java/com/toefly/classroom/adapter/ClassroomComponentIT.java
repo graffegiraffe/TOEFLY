@@ -18,15 +18,23 @@ import com.toefly.common.test.JwtFixtures;
 import com.toefly.common.test.KafkaTestcontainersConfiguration;
 import com.toefly.common.test.OutboxAssertions;
 import com.toefly.common.test.PostgresTestcontainersConfiguration;
+import com.toefly.common.test.contract.ContractCoverage;
+import com.toefly.common.test.contract.ContractTests;
+import com.toefly.common.test.contract.OutboxMessageReceiver;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -512,6 +520,53 @@ class ClassroomComponentIT {
     // ---- helpers ----
 
     /** The tutor has a workspace and an invitation; the learner joined. Returns a submission version id. */
+    // ---- producer contracts (ADR-0031) ----
+
+    static final Path CONTRACTS = Path.of("src/test/resources/contracts");
+
+    @Value("${toefly.events.registry-url}")
+    String registryUrl;
+
+    @TestFactory
+    @DisplayName("ADR-0031: classroom events fulfil the contracts of notification-service")
+    Stream<DynamicTest> eventContracts() {
+        OutboxMessageReceiver receiver = new OutboxMessageReceiver(jdbc, registryUrl);
+        return ContractTests.messages(CONTRACTS, this, receiver).onClose(receiver::close);
+    }
+
+    @Test
+    @DisplayName("docs/11 §8.5: every classroom topic has a message contract")
+    void contractsCoverTopics() {
+        ContractCoverage.assertMessagesCover(CONTRACTS, List.of(ENROLLED, UNENROLLED, COMMENT_ADDED));
+    }
+
+    void studentEnrolled() throws Exception {
+        tutor = UUID.randomUUID();
+        student = UUID.randomUUID();
+        join();
+    }
+
+    void studentUnenrolled() throws Exception {
+        studentEnrolled();
+        String enrollmentId = body(mvc.perform(get("/api/v1/enrollments").with(learner(student))))
+                .path("items")
+                .get(0)
+                .path("enrollmentId")
+                .asString();
+        mvc.perform(delete("/api/v1/enrollments/" + enrollmentId).with(user(tutor, "Anna K.", "TUTOR")))
+                .andExpect(status().isNoContent());
+    }
+
+    void commentAdded() throws Exception {
+        studentEnrolled();
+        mvc.perform(post("/api/v1/comment-threads")
+                        .with(user(tutor, "Anna K.", "TUTOR"))
+                        .header("Idempotency-Key", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(threadRequest(UUID.randomUUID(), student)))
+                .andExpect(status().isCreated());
+    }
+
     UUID join() throws Exception {
         activate(tutor, 10);
         accept(student, invite(tutor, UUID.randomUUID(), null).path("code").asString(), false)

@@ -403,6 +403,16 @@ class ProfileComponentIT {
                 .andExpect(status().isOk());
     }
 
+    void marketingConsentGranted() throws Exception {
+        UUID userId = UUID.randomUUID();
+        mvc.perform(get("/api/v1/me").with(student(userId))).andExpect(status().isOk());
+        mvc.perform(put("/api/v1/me/consents/MARKETING_EMAILS")
+                        .with(student(userId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"granted\":true}"))
+                .andExpect(status().isOk());
+    }
+
     void accountDeletionRequested() throws Exception {
         mvc.perform(post("/api/v1/me/deletion-request")
                         .with(student(UUID.randomUUID()))

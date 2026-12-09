@@ -1,0 +1,22 @@
+name: week_draft_generated
+description: notification-service tells the tutor that a draft awaits approval until the deadline, again 12 hours before it (AC-04.07.2, AC-19.05.1)
+input:
+  triggeredBy: weekDraftAwaitingApproval()
+outputMessage:
+  sentTo: toefly.planning.week-draft-generated.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/planning-service
+    content-type: application/avro
+    ce_type: toefly.planning.week-draft-generated.v1
+  body:
+    weekNo: 2
+    status: AWAITING_TUTOR_APPROVAL
+  matchers:
+    body:
+      - path: $.weekId
+        type: by_regex
+        predefined: uuid
+      - path: $.approvalDeadline
+        type: by_regex
+        predefined: number

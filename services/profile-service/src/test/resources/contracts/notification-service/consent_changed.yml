@@ -1,0 +1,21 @@
+name: consent_changed
+description: "notification-service keeps the MARKETING_EMAILS consent (AC-19.07.1: marketing is off by default)"
+input:
+  triggeredBy: marketingConsentGranted()
+outputMessage:
+  sentTo: toefly.profile.consent-changed.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/profile-service
+    content-type: application/avro
+    ce_type: toefly.profile.consent-changed.v1
+  body:
+    consentType: MARKETING_EMAILS
+    granted: true
+  matchers:
+    body:
+      - path: $.userId
+        type: by_regex
+        predefined: uuid
+      - path: $.policyVersion
+        type: by_type

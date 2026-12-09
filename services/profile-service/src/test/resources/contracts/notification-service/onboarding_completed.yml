@@ -1,0 +1,23 @@
+name: onboarding_completed
+description: notification-service schedules the reminders at the study time in the zone of the learner (US-19.03)
+input:
+  triggeredBy: onboardingCompleted()
+outputMessage:
+  sentTo: toefly.profile.onboarding-completed.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/profile-service
+    content-type: application/avro
+    ce_type: toefly.profile.onboarding-completed.v1
+  body:
+    minutesPerDay: 60
+    preferredStudyTime: "19:00"
+    timezone: Europe/Minsk
+  matchers:
+    body:
+      - path: $.userId
+        type: by_regex
+        predefined: uuid
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid

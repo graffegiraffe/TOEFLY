@@ -22,12 +22,21 @@ import com.toefly.common.test.JwtFixtures;
 import com.toefly.common.test.KafkaTestcontainersConfiguration;
 import com.toefly.common.test.OutboxAssertions;
 import com.toefly.common.test.PostgresTestcontainersConfiguration;
+import com.toefly.common.test.contract.ContractCoverage;
+import com.toefly.common.test.contract.ContractTests;
+import com.toefly.common.test.contract.OutboxMessageReceiver;
 import com.toefly.events.common.WeekCloseReason;
 import com.toefly.events.common.WeekSection;
 import com.toefly.events.common.WeekStatus;
 import com.toefly.events.planning.SectionProgressV1;
 import com.toefly.events.planning.WeekCompletedV1;
+import com.toefly.tutoragent.application.port.out.ReengagementPublisherPort;
+import com.toefly.tutoragent.application.service.Transactions;
+import com.toefly.tutoragent.domain.learner.ExplanationLanguage;
+import com.toefly.tutoragent.domain.reengagement.ComeBackMessage;
+import com.toefly.tutoragent.domain.reengagement.Situation;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -48,8 +57,11 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.DynamicTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -190,54 +202,7 @@ class TutorAgentComponentIT {
     void weeklyReviewFromEvent() throws Exception {
         UUID user = UUID.randomUUID();
         UUID week = UUID.randomUUID();
-        DEPENDENCIES.stubFor(WireMock.post(urlPathEqualTo("/internal/v1/ai/chat/completions"))
-                .withRequestBody(matchingJsonPath("$.promptKey", WireMock.equalTo("tutor.weekly-review")))
-                .willReturn(okJson("""
-                        {"output":{"headline":"Week 2: solid work","summary":"You finished 9 of 12 tasks.",
-                          "topMistakes":[],"strengths":["Reading tasks done"],"nextWeekFocus":[],
-                          "motivation":"Keep the same pace."},
-                         "aiStamp":{"aiCallId":"call-1","provider":"GROQ","model":"openai/gpt-oss-120b","fallbackDepth":0,
-                          "degraded":false,"cacheHit":false,"createdAt":"2026-11-22T10:00:00Z"},
-                         "usage":{"inputTokens":900,"outputTokens":120,"latencyMs":800},"integrityFlags":[]}
-                        """)));
-        Instant closed = Instant.parse("2026-11-22T10:00:00Z");
-        send(
-                "toefly.planning.week-completed.v1",
-                WeekCompletedV1.newBuilder()
-                        .setEventId(UUID.randomUUID())
-                        .setOccurredAt(closed)
-                        .setUserId(user)
-                        .setCorrelationId(null)
-                        .setCausationId(null)
-                        .setWeekId(week)
-                        .setPlanId(UUID.randomUUID())
-                        .setWeekNo(2)
-                        .setStatus(WeekStatus.COMPLETED)
-                        .setStartDate(LocalDate.parse("2026-11-15"))
-                        .setEndDate(LocalDate.parse("2026-11-21"))
-                        .setClosedAt(closed)
-                        .setDayCount(7)
-                        .setExtended(false)
-                        .setFinishedEarly(false)
-                        .setClosedBy(WeekCloseReason.PROGRESS_70)
-                        .setProgressPercent(75.0)
-                        .setTasksTotal(12)
-                        .setTasksDone(9)
-                        .setTasksSkipped(0)
-                        .setMockExamWeek(false)
-                        .setTutorId(null)
-                        .setSections(List.of(SectionProgressV1.newBuilder()
-                                .setSection(WeekSection.READING)
-                                .setTasksTotal(4)
-                                .setTasksDone(4)
-                                .setMinutesPlanned(60)
-                                .setMinutesDone(60)
-                                .build()))
-                        .build());
-
-        Awaitility.await()
-                .atMost(Duration.ofSeconds(60))
-                .until(() -> !OutboxAssertions.published(jdbc, REVIEW_GENERATED).isEmpty());
+        completeWeek(user, week);
         mvc.perform(get("/api/v1/weekly-reviews")
                         .param("weekId", week.toString())
                         .with(JwtFixtures.student(user)))
@@ -424,5 +389,102 @@ class TutorAgentComponentIT {
             record.headers().add("ce_type", topic.getBytes(StandardCharsets.UTF_8));
             producer.send(record).get();
         }
+    }
+
+    /** week-completed with the AI answer stubbed, until weekly-review-generated of the learner is in the outbox. */
+    private void completeWeek(UUID user, UUID week) throws Exception {
+        DEPENDENCIES.stubFor(WireMock.post(urlPathEqualTo("/internal/v1/ai/chat/completions"))
+                .withRequestBody(matchingJsonPath("$.promptKey", WireMock.equalTo("tutor.weekly-review")))
+                .willReturn(okJson("""
+                        {"output":{"headline":"Week 2: solid work","summary":"You finished 9 of 12 tasks.",
+                          "topMistakes":[],"strengths":["Reading tasks done"],"nextWeekFocus":[],
+                          "motivation":"Keep the same pace."},
+                         "aiStamp":{"aiCallId":"call-1","provider":"GROQ","model":"openai/gpt-oss-120b","fallbackDepth":0,
+                          "degraded":false,"cacheHit":false,"createdAt":"2026-11-22T10:00:00Z"},
+                         "usage":{"inputTokens":900,"outputTokens":120,"latencyMs":800},"integrityFlags":[]}
+                        """)));
+        Instant closed = Instant.parse("2026-11-22T10:00:00Z");
+        send(
+                "toefly.planning.week-completed.v1",
+                WeekCompletedV1.newBuilder()
+                        .setEventId(UUID.randomUUID())
+                        .setOccurredAt(closed)
+                        .setUserId(user)
+                        .setCorrelationId(null)
+                        .setCausationId(null)
+                        .setWeekId(week)
+                        .setPlanId(UUID.randomUUID())
+                        .setWeekNo(2)
+                        .setStatus(WeekStatus.COMPLETED)
+                        .setStartDate(LocalDate.parse("2026-11-15"))
+                        .setEndDate(LocalDate.parse("2026-11-21"))
+                        .setClosedAt(closed)
+                        .setDayCount(7)
+                        .setExtended(false)
+                        .setFinishedEarly(false)
+                        .setClosedBy(WeekCloseReason.PROGRESS_70)
+                        .setProgressPercent(75.0)
+                        .setTasksTotal(12)
+                        .setTasksDone(9)
+                        .setTasksSkipped(0)
+                        .setMockExamWeek(false)
+                        .setTutorId(null)
+                        .setSections(List.of(SectionProgressV1.newBuilder()
+                                .setSection(WeekSection.READING)
+                                .setTasksTotal(4)
+                                .setTasksDone(4)
+                                .setMinutesPlanned(60)
+                                .setMinutesDone(60)
+                                .build()))
+                        .build());
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(60))
+                .until(() -> OutboxAssertions.published(jdbc, REVIEW_GENERATED).stream()
+                        .anyMatch(event -> event.partitionKey().equals(user.toString())));
+    }
+
+    // ---- producer contracts (ADR-0031) ----
+
+    static final Path CONTRACTS = Path.of("src/test/resources/contracts");
+    static final String REENGAGEMENT = "toefly.tutor-agent.reengagement-message-created.v1";
+
+    @Value("${toefly.events.registry-url}")
+    String registryUrl;
+
+    @Autowired
+    ReengagementPublisherPort reengagement;
+
+    @Autowired
+    Transactions transactions;
+
+    @TestFactory
+    @DisplayName("ADR-0031: tutor-agent events fulfil the contracts of notification-service")
+    Stream<DynamicTest> eventContracts() {
+        OutboxMessageReceiver receiver = new OutboxMessageReceiver(jdbc, registryUrl);
+        return ContractTests.messages(CONTRACTS, this, receiver).onClose(receiver::close);
+    }
+
+    @Test
+    @DisplayName("docs/11 §8.5: the weekly review and the come-back message have message contracts")
+    void contractsCoverTopics() {
+        ContractCoverage.assertMessagesCover(CONTRACTS, List.of(REVIEW_GENERATED, REENGAGEMENT));
+    }
+
+    void weeklyReviewGenerated() throws Exception {
+        completeWeek(UUID.randomUUID(), UUID.randomUUID());
+    }
+
+    /** The outbox adapter of ReengagementWriter; the morning check itself has its unit tests. */
+    void reengagementMessageCreated() {
+        transactions.run(() -> reengagement.messageCreated(
+                UUID.randomUUID(),
+                UUID.randomUUID(),
+                Situation.AWAY_2_DAYS,
+                ComeBackMessage.template(
+                        Situation.AWAY_2_DAYS, "A notice about the library", 10, ExplanationLanguage.EN),
+                ExplanationLanguage.EN,
+                true,
+                Instant.now()));
     }
 }

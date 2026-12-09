@@ -1,0 +1,22 @@
+name: week_task_completed
+description: notification-service marks the task done; all tasks of the day meet the goal of the day (AC-19.02.1)
+input:
+  triggeredBy: weekTaskCompleted()
+outputMessage:
+  sentTo: toefly.planning.week-task-completed.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/planning-service
+    content-type: application/avro
+    ce_type: toefly.planning.week-task-completed.v1
+  body:
+    weekNo: 1
+    kind: EXTERNAL_RESOURCE
+    weekSection: RESOURCES
+  matchers:
+    body:
+      - path: $.weekTaskId
+        type: by_regex
+        predefined: uuid
+      - path: $.localDate
+        type: by_type

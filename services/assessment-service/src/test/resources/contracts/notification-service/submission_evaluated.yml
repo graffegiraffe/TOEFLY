@@ -1,0 +1,22 @@
+name: submission_evaluated
+description: notification-service sends EVALUATION_READY with the rubric score and a link to the review (AC-11.03.6, AC-19.05.1)
+input:
+  triggeredBy: submissionEvaluated()
+outputMessage:
+  sentTo: toefly.assessment.submission-evaluated.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/assessment-service
+    content-type: application/avro
+    ce_type: toefly.assessment.submission-evaluated.v1
+  body:
+    taskType: WRITE_ACADEMIC_DISCUSSION
+    status: EVALUATED
+    examSessionId: null
+  matchers:
+    body:
+      - path: $.submissionId
+        type: by_regex
+        predefined: uuid
+      - path: $.rubricScore
+        type: by_type

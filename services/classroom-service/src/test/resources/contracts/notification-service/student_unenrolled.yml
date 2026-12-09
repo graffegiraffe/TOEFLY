@@ -1,0 +1,24 @@
+name: student_unenrolled
+description: notification-service sends STUDENT_LEFT to the learner when the tutor ends tutoring, to the tutor when the learner leaves (AC-22.07.1)
+input:
+  triggeredBy: studentUnenrolled()
+outputMessage:
+  sentTo: toefly.classroom.student-unenrolled.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/classroom-service
+    content-type: application/avro
+    ce_type: toefly.classroom.student-unenrolled.v1
+  body:
+    endedBy: TUTOR
+  matchers:
+    body:
+      - path: $.enrollmentId
+        type: by_regex
+        predefined: uuid
+      - path: $.tutorId
+        type: by_regex
+        predefined: uuid
+      - path: $.studentId
+        type: by_regex
+        predefined: uuid

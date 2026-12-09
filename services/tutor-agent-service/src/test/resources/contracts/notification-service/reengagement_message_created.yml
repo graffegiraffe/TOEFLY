@@ -1,0 +1,28 @@
+name: reengagement_message_created
+description: notification-service delivers the come-back message as REENGAGEMENT with its title, body, button and deep link (AC-19.06.1)
+input:
+  triggeredBy: reengagementMessageCreated()
+outputMessage:
+  sentTo: toefly.tutor-agent.reengagement-message-created.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/tutor-agent-service
+    content-type: application/avro
+    ce_type: toefly.tutor-agent.reengagement-message-created.v1
+  body:
+    situation: AWAY_2_DAYS
+    deepLink: toefly://today
+  matchers:
+    body:
+      - path: $.userId
+        type: by_regex
+        predefined: uuid
+      - path: $.title
+        type: by_regex
+        predefined: non_empty
+      - path: $.body
+        type: by_regex
+        predefined: non_empty
+      - path: $.ctaLabel
+        type: by_regex
+        predefined: non_empty
