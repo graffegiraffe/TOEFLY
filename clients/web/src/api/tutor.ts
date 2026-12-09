@@ -8,6 +8,7 @@ import {
   type ChatContextType,
   type ChatThread,
   type ExplanationLanguage,
+  type InterviewSession,
   type PendingActionResult,
   type WeeklyReview,
 } from './generated/tutoragent';
@@ -178,3 +179,31 @@ export async function stopChatStream(threadId: string, messageId: string): Promi
     headers: headers({}),
   }).catch(() => undefined);
 }
+
+/**
+ * The voiced interview script of a Take an Interview submission (phase 6), stable per submission so remounts reuse
+ * it. When the service cannot give one (501 / 409 / unavailable audio), the player falls back to the item set audio.
+ */
+export const interviewSessionQuery = (
+  submissionId: string,
+  itemSetId: string | undefined,
+  weekTaskId: string | null | undefined,
+) =>
+  queryOptions({
+    queryKey: ['tutor', 'interview-session', itemSetId, submissionId],
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async (): Promise<InterviewSession | null> => {
+      try {
+        return await api.interviewSessions.startInterviewSession({
+          idempotencyKey: submissionId,
+          startInterviewSessionRequest: { itemSetId: itemSetId ?? '', weekTaskId: weekTaskId ?? null },
+        });
+      } catch (error) {
+        if (error instanceof ResponseError && [409, 501, 503, 404].includes(error.response.status)) {
+          return null;
+        }
+        throw error;
+      }
+    },
+  });

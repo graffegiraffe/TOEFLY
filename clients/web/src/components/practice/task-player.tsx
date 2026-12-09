@@ -181,6 +181,7 @@ export function TaskPlayer({ attempt, onSubmitted, onExit }: TaskPlayerProps) {
               items={items}
               attemptId={attempt.attemptId}
               session={session}
+              exam={exam}
             />
           )}
         </div>
@@ -328,10 +329,45 @@ function SubmitConfirm({
   );
 }
 
+/** What the layouts need from a running attempt: Practice passes its AttemptSession, the exam runner its own. */
+export type PlayerSession = Pick<AttemptSession, 'answers' | 'setAnswer' | 'countReplay' | 'setMediaActive'>;
+
 interface LayoutProps {
   stimulus: Stimulus;
   items: AttemptItem[];
-  session: AttemptSession;
+  session: PlayerSession;
+}
+
+interface AttemptBodyProps {
+  attempt: Attempt;
+  /** The Item on screen for step-by-step tasks; cloze and list tasks show the whole set. */
+  itemIndex: number;
+  session: PlayerSession;
+  /** Exam mode: audio plays once, with no replay (docs/07-ux-ui.md §5.9). */
+  exam?: boolean;
+}
+
+/** The task area of the player without its header and footer, for the exam runner (docs/07-ux-ui.md §5.12). */
+export function AttemptBody({ attempt, itemIndex, session, exam = false }: AttemptBodyProps) {
+  const items = [...attempt.items].sort((a, b) => a.ordinal - b.ordinal);
+  const layout = layoutOf(attempt.taskType);
+  const stimulus = (attempt.stimulus ?? {}) as Stimulus;
+  const current = items[Math.min(itemIndex, items.length - 1)];
+  if (layout === 'cloze') return <ClozeLayout stimulus={stimulus} items={items} session={session} />;
+  if (layout === 'list') return <ListLayout stimulus={stimulus} items={items} session={session} />;
+  if (!current) return null;
+  return (
+    <StepLayout
+      key={SET_AUDIO.has(attempt.taskType) ? attempt.attemptId : current.itemId}
+      taskType={attempt.taskType}
+      stimulus={stimulus}
+      item={current}
+      items={items}
+      attemptId={attempt.attemptId}
+      session={session}
+      exam={exam}
+    />
+  );
 }
 
 function contentOf(item: AttemptItem): ItemContent {
@@ -391,10 +427,11 @@ interface StepLayoutProps {
   item: AttemptItem;
   items: AttemptItem[];
   attemptId: string;
-  session: AttemptSession;
+  session: PlayerSession;
+  exam?: boolean;
 }
 
-function StepLayout({ taskType, stimulus, item, items, attemptId, session }: StepLayoutProps) {
+function StepLayout({ taskType, stimulus, item, items, attemptId, session, exam = false }: StepLayoutProps) {
   const { t } = useTranslation();
   const content = contentOf(item);
   const answer = session.answers[item.itemId] ?? null;
@@ -434,6 +471,7 @@ function StepLayout({ taskType, stimulus, item, items, attemptId, session }: Ste
             onFinished={() => setHeardItems((set) => new Set(set).add(item.itemId))}
             onReplay={session.countReplay}
             onPlayingChange={session.setMediaActive}
+            replayable={!exam}
           />
         </div>
         {itemHeard ? (
@@ -465,6 +503,7 @@ function StepLayout({ taskType, stimulus, item, items, attemptId, session }: Ste
           onFinished={() => setHeard(true)}
           onReplay={session.countReplay}
           onPlayingChange={session.setMediaActive}
+          replayable={!exam}
         />
         {heard ? (
           <div key={item.itemId}>{question}</div>
