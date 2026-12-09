@@ -1254,6 +1254,13 @@ components:
         moduleId: { type: string, format: uuid }
         deadlineAt: { type: string, format: date-time }
         timingMultiplier: { type: number, enum: [1.0, 1.5, 2.0], default: 1.0 }
+        itemOrdinals:
+          type: array
+          maxItems: 64
+          description: |
+            Подмножество пунктов набора (docs/03 §9.1, «Подмножества Item набора»): попытка содержит и проверяет только
+            их. Не задано или пусто — весь набор.
+          items: { type: integer, minimum: 1 }
       additionalProperties: false
     AttemptScoreSummary:
       type: object
