@@ -42,7 +42,7 @@ final class Gateway {
     final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     final Fakes.InMemoryQuotaStore store = new Fakes.InMemoryQuotaStore(clock);
     final Fakes.Quotas quotas = new Fakes.Quotas();
-    final Fakes.Resilience resilience = new Fakes.Resilience();
+    final Fakes.Resilience resilience = new Fakes.Resilience(clock);
     final Fakes.ScriptedProvider groq = new Fakes.ScriptedProvider(AiProvider.GROQ);
     final Fakes.ScriptedProvider ollama = new Fakes.ScriptedProvider(AiProvider.OLLAMA);
     final Fakes.Prompts prompts = new Fakes.Prompts();
