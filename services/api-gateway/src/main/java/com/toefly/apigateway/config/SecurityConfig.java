@@ -54,6 +54,9 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 @EnableConfigurationProperties(OAuth2ClientProperties.class)
 public class SecurityConfig {
 
+    /** Unsubscribe links of emails, open without a session (docs/05 §6.13). */
+    public static final String PUBLIC_UNSUBSCRIBE = "/api/v1/notification-unsubscriptions/**";
+
     /**
      * The Keycloak client of the BFF from the explicit endpoints in the properties. Spring Boot resolves an
      * {@code issuer-uri} of a client provider through OIDC discovery at startup, so the gateway would not start
@@ -93,6 +96,10 @@ public class SecurityConfig {
                         .pathMatchers(HttpMethod.OPTIONS)
                         .permitAll()
                         .pathMatchers("/auth/login", "/auth/register", "/auth/callback", "/oauth2/authorization/**")
+                        .permitAll()
+                        // One-click unsubscribe of emails (RFC 8058, docs/05 §6.13): the signed token is the
+                        // credential.
+                        .pathMatchers(PUBLIC_UNSUBSCRIBE)
                         .permitAll()
                         .pathMatchers("/internal/**")
                         .access(internalCallers(properties.internalCallers()))

@@ -110,6 +110,12 @@ spring:
               uri: ${toefly.gateway.services.classroom-service}
               predicates:
                 - Path=/api/v1/tutor-profile,/api/v1/invitations,/api/v1/invitations/**,/api/v1/enrollments,/api/v1/enrollments/**,/api/v1/students,/api/v1/students/*,/api/v1/comment-threads,/api/v1/comment-threads/**
+            # In-app feed, notification settings, iOS devices and templates (docs/05 §6.13). The unsubscribe links of
+            # emails work without a session (RFC 8058): the signed token in the path is the credential.
+            - id: notification-service
+              uri: ${toefly.gateway.services.notification-service}
+              predicates:
+                - Path=/api/v1/notifications,/api/v1/notifications/**,/api/v1/notification-preferences,/api/v1/devices,/api/v1/devices/**,/api/v1/admin/notification-templates,/api/v1/admin/notification-templates/**,/api/v1/notification-unsubscriptions/**
 
 server:
   port: 8080
@@ -142,6 +148,7 @@ toefly:
       speech-service: http://localhost:8086
       mockexam-service: http://localhost:8089
       classroom-service: http://localhost:8091
+      notification-service: http://localhost:8093
     internal-callers: [svc-profile-service]
     # docs/05-api-contracts.md §2.10. "N per minute": rate 1, cost 60/N, burst N * cost; "N per hour": cost 3600/N.
     rate-limits:

@@ -115,4 +115,17 @@ class CsrfWebFilterTest {
                 .block();
         assertThat(passed).isTrue();
     }
+
+    @Test
+    @DisplayName("AC-19.07.4 the one-click unsubscribe of an email passes without the session token (RFC 8058)")
+    void unsubscribePasses() {
+        var exchange = webExchange(
+                MockServerHttpRequest.post("/api/v1/notification-unsubscriptions/abc.def")
+                        .header("Origin", WEB),
+                "secret");
+
+        filter.filter(exchange, chain).block();
+
+        assertThat(passed).isTrue();
+    }
 }
