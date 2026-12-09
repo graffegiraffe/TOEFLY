@@ -14,6 +14,8 @@ tags:
   - name: Consents
   - name: Privacy
   - name: Account
+  - name: Internal
+    description: Service-to-service calls inside the cluster (scope internal), not routed by api-gateway
 paths:
   /api/v1/me:
     get:
@@ -311,9 +313,40 @@ paths:
               schema: { $ref: '#/components/schemas/UserProfile' }
         '409': { $ref: '#/components/responses/Problem' }
         '422': { $ref: '#/components/responses/Problem' }
+  /internal/v1/users/{userId}/contact:
+    get:
+      tags: [Internal]
+      operationId: getUserContact
+      summary: Email, name and language of a user for notification-service (docs/05 §9.3.10)
+      x-toefly-internal: true
+      x-toefly-leaf: true
+      x-toefly-roles: [SVC]
+      x-toefly-callers: [notification-service]
+      security:
+        - serviceAuth: [internal]
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The contact of the user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserContact' }
+        '404': { $ref: '#/components/responses/Problem' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+    serviceAuth:
+      type: oauth2
+      description: Client credentials of svc-<service>
+      flows:
+        clientCredentials:
+          tokenUrl: http://localhost:8180/realms/toefly/protocol/openid-connect/token
+          scopes:
+            internal: Service-to-service calls
   headers:
     ETag:
       description: Version of the resource
@@ -337,6 +370,14 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
   schemas:
+    UserContact:
+      type: object
+      required: [userId, email, explanationLanguage]
+      properties:
+        userId: { type: string, format: uuid }
+        email: { type: string, format: email }
+        displayName: { type: string }
+        explanationLanguage: { $ref: '#/components/schemas/ExplanationLanguage' }
     Role:
       type: string
       enum: [STUDENT, TUTOR, ADMIN]

@@ -1,0 +1,13 @@
+name: get_user_contact
+description: notification-service reads the address of the recipient before it sends an email (docs/05 §9.3.10)
+request:
+  method: GET
+  url: /internal/v1/users/6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8/contact
+  headers:
+    Authorization: Bearer service-token
+response:
+  status: 200
+  body:
+    userId: 6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8
+    email: 6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8@example.com
+    explanationLanguage: en

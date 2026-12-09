@@ -1,6 +1,7 @@
 package com.toefly.profile.application.service;
 
 import com.toefly.profile.application.port.in.GetProfileUseCase;
+import com.toefly.profile.application.port.in.GetUserContactUseCase;
 import com.toefly.profile.application.port.in.SaveOnboardingUseCase;
 import com.toefly.profile.application.port.in.SignedInUser;
 import com.toefly.profile.application.port.in.UpdateProfileUseCase;
@@ -20,14 +21,17 @@ import com.toefly.profile.domain.profile.UserProfile;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public class ProfileCommandService implements GetProfileUseCase, UpdateProfileUseCase, SaveOnboardingUseCase {
+public class ProfileCommandService
+        implements GetProfileUseCase, GetUserContactUseCase, UpdateProfileUseCase, SaveOnboardingUseCase {
 
     private final ProfileStorePort profiles;
     private final ConsentStorePort consents;
@@ -55,6 +59,17 @@ public class ProfileCommandService implements GetProfileUseCase, UpdateProfileUs
     @Transactional
     public UserProfile getOrCreate(SignedInUser user) {
         return profiles.findById(user.userId()).orElseGet(() -> create(user));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<UserContact> contact(UUID userId) {
+        return profiles.findById(userId)
+                .map(profile -> new UserContact(
+                        profile.userId(),
+                        profile.email(),
+                        profile.displayName(),
+                        profile.preferences().explanationLanguage()));
     }
 
     private UserProfile create(SignedInUser user) {

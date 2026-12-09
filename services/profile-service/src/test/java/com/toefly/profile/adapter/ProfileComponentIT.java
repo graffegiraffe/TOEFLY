@@ -11,11 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.toefly.common.test.ApicurioTestcontainersConfiguration;
+import com.toefly.common.test.JwtFixtures;
 import com.toefly.common.test.KafkaTestcontainersConfiguration;
 import com.toefly.common.test.OutboxAssertions;
 import com.toefly.common.test.PostgresTestcontainersConfiguration;
 import com.toefly.common.test.contract.ContractCoverage;
 import com.toefly.common.test.contract.ContractTests;
+import com.toefly.common.test.contract.MockMvcExchanger;
 import com.toefly.common.test.contract.OutboxMessageReceiver;
 import com.toefly.profile.application.port.out.IdentityProviderPort;
 import com.toefly.profile.application.port.out.SessionRevocationPort;
@@ -323,6 +325,32 @@ class ProfileComponentIT {
         OutboxMessageReceiver receiver = new OutboxMessageReceiver(jdbc, registryUrl);
         return ContractTests.messages(CONTRACTS, this, receiver).onClose(receiver::close);
     }
+
+    @TestFactory
+    @DisplayName("ADR-0031 the contact API fulfils the contracts of notification-service")
+    Stream<DynamicTest> contactContracts() throws Exception {
+        mvc.perform(get("/api/v1/me").with(student(CONTRACT_USER))).andExpect(status().isOk());
+        return ContractTests.rest(
+                CONTRACTS.resolve("notification-service"),
+                MockMvcExchanger.of(mvc, JwtFixtures.withRoles(UUID.randomUUID(), "SERVICE")));
+    }
+
+    @Test
+    @DisplayName("docs/05 §9.3.10 the contact is for services only, and every caller has a contract")
+    void contactIsInternal() throws Exception {
+        UUID userId = UUID.randomUUID();
+        mvc.perform(get("/api/v1/me").with(student(userId))).andExpect(status().isOk());
+        mvc.perform(get("/internal/v1/users/" + userId + "/contact").with(student(userId)))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/internal/v1/users/" + userId + "/contact")
+                        .with(JwtFixtures.withRoles(UUID.randomUUID(), "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(userId + "@example.com"))
+                .andExpect(jsonPath("$.explanationLanguage").value("en"));
+        ContractCoverage.assertCallersCover(CONTRACTS, List.of("notification-service"));
+    }
+
+    static final UUID CONTRACT_USER = UUID.fromString("6f1d2c3b-4a5e-4f60-8172-93a4b5c6d7e8");
 
     @Test
     @DisplayName("docs/11 §8.5 every published profile topic has a message contract")
