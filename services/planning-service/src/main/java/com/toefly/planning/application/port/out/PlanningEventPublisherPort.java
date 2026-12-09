@@ -18,6 +18,12 @@ public interface PlanningEventPublisherPort {
     /** {@code week-draft-generated} and {@code week-published} of a week without a tutor (AC-04.07.1). */
     void weekPublished(Week week, Cause cause);
 
+    /** {@code week-draft-generated} of a draft that waits for the tutor until its deadline (AC-04.08.1). */
+    void weekAwaitingApproval(Week week, Cause cause);
+
+    /** {@code week-published} of a draft the tutor approved or that went out without the tutor (AC-04.08.2/3). */
+    void weekApproved(Week week, Cause cause);
+
     void weekTaskCompleted(Week week, WeekTask task, LocalDate localDate, Cause cause);
 
     void weekRebalanced(Week week, Rebalance rebalance, Instant occurredAt, Cause cause);

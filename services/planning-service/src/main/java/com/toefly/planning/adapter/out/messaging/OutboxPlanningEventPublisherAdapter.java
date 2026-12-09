@@ -94,7 +94,21 @@ public class OutboxPlanningEventPublisherAdapter implements PlanningEventPublish
 
     @Override
     public void weekPublished(Week week, Cause cause) {
-        Instant now = Objects.requireNonNullElse(week.publishedAt(), week.generatedAt());
+        UUID draftId = draftGenerated(week, WeekStatus.PUBLISHED, cause);
+        published(week, false, new Cause(cause.correlationId(), draftId));
+    }
+
+    @Override
+    public void weekAwaitingApproval(Week week, Cause cause) {
+        draftGenerated(week, WeekStatus.AWAITING_TUTOR_APPROVAL, cause);
+    }
+
+    @Override
+    public void weekApproved(Week week, Cause cause) {
+        published(week, week.approval().autoPublished(), cause);
+    }
+
+    private UUID draftGenerated(Week week, WeekStatus status, Cause cause) {
         double minutes =
                 week.tasks().stream().mapToDouble(WeekTask::estimatedMinutes).sum();
         UUID draftId = UUID.randomUUID();
@@ -116,17 +130,28 @@ public class OutboxPlanningEventPublisherAdapter implements PlanningEventPublish
                         .setWeekId(week.id())
                         .setPlanId(week.planId())
                         .setWeekNo(week.weekNo())
-                        .setStatus(WeekStatus.PUBLISHED)
-                        .setApprovalDeadline(null)
+                        .setStatus(status)
+                        .setApprovalDeadline(
+                                status == WeekStatus.AWAITING_TUTOR_APPROVAL
+                                        ? week.approval().deadline()
+                                        : null)
                         .setWeakTaskTypes(week.weakTypes().stream()
                                 .map(OutboxPlanningEventPublisherAdapter::type)
                                 .toList())
                         .setTaskCount(week.tasks().size())
                         .setEstimatedMinutes(minutes)
                         .build());
+        return draftId;
+    }
+
+    private void published(Week week, boolean autoPublished, Cause cause) {
+        Instant now = Objects.requireNonNullElse(week.publishedAt(), week.generatedAt());
         UUID eventId = UUID.randomUUID();
         List<PublishedWeekTaskV1> tasks = new ArrayList<>();
         for (WeekTask task : week.tasks()) {
+            if (task.status() == com.toefly.planning.domain.week.WeekTaskStatus.SKIPPED) {
+                continue;
+            }
             tasks.add(PublishedWeekTaskV1.newBuilder()
                     .setWeekTaskId(task.id())
                     .setKind(com.toefly.events.common.WeekTaskKind.valueOf(
@@ -147,18 +172,18 @@ public class OutboxPlanningEventPublisherAdapter implements PlanningEventPublish
                 week.userId(),
                 subject(week),
                 now,
-                new Cause(cause.correlationId(), draftId),
+                cause,
                 WeekPublishedV1.newBuilder()
                         .setEventId(eventId)
                         .setOccurredAt(now)
                         .setUserId(week.userId())
                         .setCorrelationId(cause.correlationId())
-                        .setCausationId(draftId)
+                        .setCausationId(cause.causationId())
                         .setWeekId(week.id())
                         .setPlanId(week.planId())
                         .setWeekNo(week.weekNo())
                         .setDay1(week.day1())
-                        .setAutoPublished(false)
+                        .setAutoPublished(autoPublished)
                         .setLockedByEntitlement(false)
                         .setTasks(tasks)
                         .build());

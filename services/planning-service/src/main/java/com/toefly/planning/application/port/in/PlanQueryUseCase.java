@@ -41,13 +41,15 @@ public interface PlanQueryUseCase {
             boolean mockExam,
             @Nullable Week week) {}
 
+    /** {@code waitingForTutor}: no week is open and the next one waits for the approval of the tutor. */
     record Today(
             LocalDate date,
             @Nullable Week week,
             List<WeekTask> overdue,
             List<WeekTask> today,
             List<WeekTask> getAhead,
-            int minutesPerDay) {}
+            int minutesPerDay,
+            boolean waitingForTutor) {}
 
     record UserData(StudyPlan plan, List<WeekView> weeks) {}
 }

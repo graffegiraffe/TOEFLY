@@ -2,6 +2,8 @@ package com.toefly.planning.application.port.out;
 
 import com.toefly.planning.domain.week.TaskType;
 import com.toefly.planning.domain.week.Week;
+import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,6 +21,12 @@ public interface WeekRepository {
 
     /** Plans with a PUBLISHED or IN_PROGRESS week: the candidates of the nightly check. */
     List<UUID> plansWithOpenWeeks();
+
+    /** Drafts waiting for the tutor whose deadline is not after {@code now} (AC-04.08.3). */
+    List<UUID> awaitingDue(Instant now);
+
+    /** Drafts waiting for the tutor of these learners, by deadline. */
+    List<Week> awaitingOf(Collection<UUID> userIds);
 
     void insert(Week week);
 

@@ -8,6 +8,7 @@ import com.toefly.planning.application.port.out.LearnerModelPort;
 import com.toefly.planning.application.port.out.LearnerSignalPort;
 import com.toefly.planning.application.port.out.PlanningEventPublisherPort;
 import com.toefly.planning.application.port.out.StudyPlanRepository;
+import com.toefly.planning.application.port.out.TutorLinkPort;
 import com.toefly.planning.application.port.out.UnitCatalogPort;
 import com.toefly.planning.application.port.out.WeekDraftAiPort;
 import com.toefly.planning.application.port.out.WeekRepository;
@@ -57,6 +58,7 @@ final class Fakes {
     final Signals signals = new Signals();
     final LearnerModels models = new LearnerModels();
     final Events events = new Events();
+    final TutorLinks links = new TutorLinks();
     final StudyPlanService planService;
     final AttemptTrackingService attempts;
     final WeekTaskService tasks;
@@ -66,6 +68,8 @@ final class Fakes {
     final DraftAi ai = new DraftAi();
     final NextWeekDraftService drafts;
     final AgentTaskService agentTasks;
+    final TutorLinkService tutorLinks;
+    final TutorWeekService tutorWeeks;
 
     static final Set<TaskType> CLOSED = EnumSet.of(
             TaskType.COMPLETE_THE_WORDS,
@@ -96,16 +100,18 @@ final class Fakes {
                                 Set.of(WeekSection.LISTENING))));
         WeekPlanner planner =
                 new WeekPlanner(weeks, catalog, units, signals, models, CompositionRules.standard(), settings);
-        WeekLifecycle lifecycle = new WeekLifecycle(plans, weeks, planner, events);
+        WeekLifecycle lifecycle = new WeekLifecycle(plans, weeks, planner, events, links);
         Transactions transactions = new Transactions(new NoTransactions());
         planService = new StudyPlanService(plans, weeks, planner, events, clock);
         attempts = new AttemptTrackingService(weeks, plans, signals, events, clock);
         tasks = new WeekTaskService(weeks, plans, events, lifecycle, clock);
         queries = new PlanQueryService(plans, weeks, clock);
         rollover = new RolloverService(plans, weeks, lifecycle, events, transactions, clock);
-        sync = new LearnerSyncService(signals, catalog, plans, weeks, models);
+        sync = new LearnerSyncService(signals, catalog, plans, weeks, models, links);
         agentTasks = new AgentTaskService(weeks, plans, catalog, clock);
         drafts = new NextWeekDraftService(plans, weeks, planner, new WeekGenerator(ai), events, clock);
+        tutorLinks = new TutorLinkService(links, plans, weeks, lifecycle, transactions, clock);
+        tutorWeeks = new TutorWeekService(links, plans, weeks, catalog, planner, lifecycle, clock);
     }
 
     // ---- clock ----
@@ -220,6 +226,22 @@ final class Fakes {
                     .filter(week -> week.status().open())
                     .map(Week::planId)
                     .distinct()
+                    .toList();
+        }
+
+        @Override
+        public List<UUID> awaitingDue(Instant now) {
+            return byId.values().stream()
+                    .filter(week -> week.approvalDue(now))
+                    .map(Week::id)
+                    .toList();
+        }
+
+        @Override
+        public List<Week> awaitingOf(java.util.Collection<UUID> userIds) {
+            return byId.values().stream()
+                    .filter(week -> week.awaitingTutor() && userIds.contains(week.userId()))
+                    .sorted(Comparator.comparing(week -> week.approval().deadline()))
                     .toList();
         }
 
@@ -452,6 +474,50 @@ final class Fakes {
         }
     }
 
+    /** tutor_student_link: the learners of each tutor. */
+    static final class TutorLinks implements TutorLinkPort {
+        final Map<UUID, TutorLink> byStudent = new LinkedHashMap<>();
+
+        @Override
+        public void link(TutorLink link) {
+            byStudent.put(link.studentId(), link);
+        }
+
+        @Override
+        public boolean unlink(UUID tutorId, UUID studentId) {
+            TutorLink link = byStudent.get(studentId);
+            if (link == null || !link.tutorId().equals(tutorId)) {
+                return false;
+            }
+            byStudent.remove(studentId);
+            return true;
+        }
+
+        @Override
+        public boolean linked(UUID tutorId, UUID studentId) {
+            TutorLink link = byStudent.get(studentId);
+            return link != null && link.tutorId().equals(tutorId);
+        }
+
+        @Override
+        public Optional<UUID> tutorOf(UUID studentId) {
+            return Optional.ofNullable(byStudent.get(studentId)).map(TutorLink::tutorId);
+        }
+
+        @Override
+        public List<UUID> studentsOf(UUID tutorId) {
+            return byStudent.values().stream()
+                    .filter(link -> link.tutorId().equals(tutorId))
+                    .map(TutorLink::studentId)
+                    .toList();
+        }
+
+        @Override
+        public void deleteByStudent(UUID studentId) {
+            byStudent.remove(studentId);
+        }
+    }
+
     static final class Events implements PlanningEventPublisherPort {
         record Published(String topic, UUID weekId, Object detail) {}
 
@@ -476,6 +542,18 @@ final class Fakes {
         @Override
         public void weekPublished(Week week, Cause cause) {
             published.add(new Published("week-published", week.id(), week.weekNo()));
+        }
+
+        @Override
+        public void weekAwaitingApproval(Week week, Cause cause) {
+            published.add(new Published(
+                    "week-draft-generated", week.id(), week.approval().deadline()));
+        }
+
+        @Override
+        public void weekApproved(Week week, Cause cause) {
+            published.add(
+                    new Published("week-approved", week.id(), week.approval().autoPublished()));
         }
 
         @Override
