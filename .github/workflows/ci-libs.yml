@@ -2,10 +2,10 @@ name: ci-libs
 
 on:
   pull_request:
-    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "pom.xml", ".mvn/**"]
+    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "infra/compose/connect/**", "pom.xml", ".mvn/**"]
   push:
     branches: [develop, main]
-    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "pom.xml", ".mvn/**"]
+    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "infra/compose/connect/**", "pom.xml", ".mvn/**"]
 
 permissions: {}
 
@@ -53,7 +53,7 @@ jobs:
           fi
       # Testcontainers tests (Docker is available on GitHub-hosted runners) and the Avro compatibility check:
       # an incompatible schema change fails AvroSchemaCompatibilityTest.
-      - name: Verify libraries, archetype, Keycloak providers and the outbox round trip
+      - name: Verify libraries, archetype, Keycloak providers, the outbox round trip and the connector startup
         run: >-
           ./mvnw -B -ntp -pl libs/platform-bom,libs/toefly-parent,libs/toefly-common-events,libs/toefly-common-web,libs/toefly-common-security,libs/toefly-common-observability,libs/toefly-common-outbox,libs/toefly-common-test,tools/service-archetype,infra/keycloak/extensions
           verify -Dtoefly.avro.baseline="$RUNNER_TEMP/avro-baseline"
