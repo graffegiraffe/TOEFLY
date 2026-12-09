@@ -153,8 +153,8 @@ public class JdbcItemSetStoreAdapter implements ItemSetStorePort {
     private void insertItems(UUID itemSetId, List<ItemRow> items) {
         for (ItemRow i : items) {
             jdbc.sql("""
-                            INSERT INTO item (id, item_set_id, ordinal, subskill, max_score, b, b_basis)
-                            VALUES (:id, :set, :ordinal, :subskill, :max, :b, :basis)
+                            INSERT INTO item (id, item_set_id, ordinal, subskill, max_score, b, b0, b_basis)
+                            VALUES (:id, :set, :ordinal, :subskill, :max, :b, :b, :basis)
                             """)
                     .param("id", i.id())
                     .param("set", itemSetId)

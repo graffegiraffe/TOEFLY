@@ -50,6 +50,11 @@ toefly:
     embeddings:
       url: http://localhost:11434
       model: nomic-embed-text
+    calibration:
+      # ItemRecalibrationJob of docs/08 §9.4: nightly; learners are kept as HMAC digests with this key.
+      enabled: true
+      cron: "0 30 2 * * *"
+      digest-key: ${CONTENT_CALIBRATION_KEY:local-calibration-digest-key}
 
 management:
   opentelemetry:

@@ -24,6 +24,7 @@ import software.amazon.awssdk.services.s3.S3Client;
 
 @Configuration
 @EnableScheduling
+@net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock(defaultLockAtMostFor = "PT10M")
 @org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity
 class ContentConfig {
 
@@ -66,6 +67,22 @@ class ContentConfig {
                 .forcePathStyle(true)
                 .credentialsProvider(credentials)
                 .build();
+    }
+
+    /** The learner digest of the calibration data (docs/03 §14.1); the key is a secret in the cluster. */
+    @Bean
+    com.toefly.content.application.service.CalibrationService.Settings calibrationSettings(
+            @Value("${toefly.content.calibration.digest-key}") String key) {
+        return new com.toefly.content.application.service.CalibrationService.Settings(key);
+    }
+
+    @Bean
+    net.javacrumbs.shedlock.core.LockProvider lockProvider(org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        return new net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider(
+                net.javacrumbs.shedlock.provider.jdbctemplate.JdbcTemplateLockProvider.Configuration.builder()
+                        .withJdbcTemplate(jdbc)
+                        .usingDbTime()
+                        .build());
     }
 
     @Bean
