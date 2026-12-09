@@ -57,12 +57,13 @@ public final class DeliveryPolicy {
         }
         if (preference.quietHours().contains(at, preference.zone())) {
             Instant end = preference.quietHours().endAfter(at, preference.zone());
+            if (type == NotificationType.COMMENT_ADDED && nextDigest(state, at).isAfter(end)) {
+                end = nextDigest(state, at);
+            }
             return new PlannedDelivery(channel, NotificationStatus.DEFERRED, end, false, PlannedDelivery.QUIET_HOURS);
         }
         if (type == NotificationType.COMMENT_ADDED) {
-            Instant pending = state.pendingDigestAt();
-            Instant last = state.lastDigestSentAt();
-            Instant next = pending != null ? pending : last == null ? at : last.plus(DIGEST_INTERVAL);
+            Instant next = nextDigest(state, at);
             boolean later = next.isAfter(at);
             return new PlannedDelivery(
                     channel,
@@ -75,6 +76,15 @@ public final class DeliveryPolicy {
             return suppressed(channel, at, PlannedDelivery.DAILY_LIMIT);
         }
         return new PlannedDelivery(channel, NotificationStatus.PENDING, at, !at.isAfter(now), null);
+    }
+
+    /** The comment summary joins a pending one, else waits an hour after the last one (AC-19.07.3). */
+    static Instant nextDigest(RecipientState state, Instant at) {
+        if (state.pendingDigestAt() != null) {
+            return state.pendingDigestAt();
+        }
+        Instant last = state.lastDigestSentAt();
+        return last == null ? at : last.plus(DIGEST_INTERVAL);
     }
 
     private static PlannedDelivery suppressed(NotificationChannel channel, Instant at, String reason) {
