@@ -34,6 +34,7 @@
         <module>services/tutor-agent-service</module>
         <module>services/speech-service</module>
         <module>services/mockexam-service</module>
+        <module>services/classroom-service</module>
         <module>tools/service-archetype</module>
         <module>infra/keycloak/extensions</module>
     </modules>
