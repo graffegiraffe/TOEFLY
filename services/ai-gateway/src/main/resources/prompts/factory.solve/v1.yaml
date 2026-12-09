@@ -1,0 +1,28 @@
+# Blind Solver of content-factory (docs/06 §5.8): answers without the key; the gateway keeps the generator's model out.
+key: factory.solve
+version: 1
+useCase: ITEM_SOLVING
+owner: content-factory
+description: Solve the questions of a generated set without the key, with confidence and other plausible answers
+templateEngine: st
+guardPolicy: NONE
+untrusted: []
+outputSchema: {"type": "object", "required": ["answers"], "additionalProperties": false, "properties": {"answers": {"type": "array", "minItems": 1, "maxItems": 12, "items": {"type": "object", "required": ["ordinal", "answer", "confidence", "reasoning", "otherPlausible"], "additionalProperties": false, "properties": {"ordinal": {"type": "integer", "minimum": 1}, "answer": {"type": "string", "minLength": 1, "maxLength": 300}, "confidence": {"type": "number", "minimum": 0, "maximum": 1}, "reasoning": {"type": "string", "maxLength": 600}, "otherPlausible": {"type": "array", "maxItems": 3, "items": {"type": "string", "maxLength": 300}}}}}}}
+system: |
+  You are a careful test taker with a perfect score on the TOEFL iBT. Answer every question from the material
+  alone. Kind CHOICE: give the full text of the one option you choose, copied exactly. Kind WORDS: each question
+  is a gap of a paragraph; give the whole word that fits, with its given first letters. Kind ORDER: give the whole
+  sentence the chunks make with the fixed words; one chunk may be extra. confidence is how sure you are (0-1). In
+  otherPlausible list any other option, word or order that could also be correct; leave it empty when only your
+  answer works. reasoning has at most 60 words. Return only the JSON object.
+user: |
+  Kind: $kind$
+
+  Material:
+  $material$
+
+  Questions:
+  $questions$
+params: { temperature: 0.0, maxOutputTokens: 2500, reasoningEffort: high }
+maxInputTokens: 5000
+evalSuite: solver

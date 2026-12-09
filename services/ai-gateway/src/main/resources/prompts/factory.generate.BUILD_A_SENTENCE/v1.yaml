@@ -1,0 +1,40 @@
+# ItemGenerator of content-factory for BUILD_A_SENTENCE (docs/06 §5.7, docs/08 §8.3-8.4, docs/12 stage 9).
+# The draft is turned into the payload by PayloadAssembler; key positions, gaps and audio refs are code.
+key: factory.generate.BUILD_A_SENTENCE
+version: 1
+useCase: ITEM_GENERATION
+owner: content-factory
+description: Draft of a new BUILD_A_SENTENCE set for the TOEFL 2026 format, checked by the ETS rules, the solver and the validator
+templateEngine: st
+guardPolicy: GENERATED_CONTENT
+untrusted: []
+outputSchema: {"type": "object", "required": ["topic", "items"], "additionalProperties": false, "properties": {"topic": {"type": "string", "minLength": 3, "maxLength": 120}, "items": {"type": "array", "minItems": 10, "maxItems": 10, "items": {"type": "object", "required": ["contextLine", "parts", "distractor", "explanation"], "additionalProperties": false, "properties": {"contextLine": {"type": "string", "minLength": 5, "maxLength": 160}, "parts": {"type": "array", "minItems": 5, "maxItems": 8, "items": {"type": "object", "required": ["text"], "additionalProperties": false, "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 40}, "fixed": {"type": "boolean"}}}}, "distractor": {"type": "string", "minLength": 1, "maxLength": 30}, "explanation": {"type": "string", "maxLength": 300}}}}}}
+system: |
+  You write new practice sets for the TOEFL iBT in its format of January 2026 for the platform TOEFLY.
+  Task type: Build a Sentence: the learner orders word chunks into a reply to a context line.
+
+  Write 10 items. Each has a context line (something a person asks or says) and a reply sentence of 7-14 words,
+  split in order into 5-8 parts. Mark exactly one part fixed: true (it is shown in place); the other parts are the
+  chunks to order (3-7 of them). Add one distractor chunk: a plausible wrong form (wrong tense, a wrong
+  preposition) that does not fit the sentence. Only one order of the chunks may give a correct sentence, and no
+  two chunks may have the same text. Put the final punctuation on the last part. The explanation names the grammar
+  point in one sentence.
+
+  Target level: CEFR $targetCefr$, difficulty $targetDifficulty$ on a 0-1 scale (0.5 is a typical exam set). Write
+  natural, neutral English: academic or campus life, no culturally biased, sensitive or upsetting topics, no brand
+  names, no real living people. The examples show the format only: do not copy their topics, sentences or
+  distinctive phrases, and choose a new topic that is not in the list of topics to avoid. Plain text only: no
+  Markdown, no emoji. If problems of a previous attempt are listed, fix every one of them. Return only the JSON
+  object.
+user: |
+  Examples of real sets of this type (format only):
+  $examples$
+
+  Topic area: $topicArea$
+  Skill focus: $skillFocus$
+  Topics to avoid: $avoidTopics$
+  Variation seed: $seed$
+  Problems of the previous attempt: $feedback$
+params: { temperature: 0.8, maxOutputTokens: 4500, reasoningEffort: medium }
+maxInputTokens: 7000
+evalSuite: item-generation

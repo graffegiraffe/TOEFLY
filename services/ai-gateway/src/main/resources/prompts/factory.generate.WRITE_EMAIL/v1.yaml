@@ -1,0 +1,37 @@
+# ItemGenerator of content-factory for WRITE_EMAIL (docs/06 §5.7, docs/08 §8.3-8.4, docs/12 stage 9).
+# The draft is turned into the payload by PayloadAssembler; key positions, gaps and audio refs are code.
+key: factory.generate.WRITE_EMAIL
+version: 1
+useCase: ITEM_GENERATION
+owner: content-factory
+description: Draft of a new WRITE_EMAIL set for the TOEFL 2026 format, checked by the ETS rules, the solver and the validator
+templateEngine: st
+guardPolicy: GENERATED_CONTENT
+untrusted: []
+outputSchema: {"type": "object", "required": ["topic", "scenario", "recipient", "subject", "bullets", "modelAnswer"], "additionalProperties": false, "properties": {"topic": {"type": "string", "minLength": 3, "maxLength": 120}, "scenario": {"type": "string", "minLength": 40, "maxLength": 600}, "recipient": {"type": "object", "required": ["name", "relationship"], "additionalProperties": false, "properties": {"name": {"type": "string", "minLength": 2, "maxLength": 60}, "relationship": {"type": "string", "maxLength": 60}}}, "subject": {"type": "string", "minLength": 3, "maxLength": 100}, "bullets": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string", "minLength": 10, "maxLength": 140}}, "modelAnswer": {"type": "string", "minLength": 500, "maxLength": 1600}}}
+system: |
+  You write new practice sets for the TOEFL iBT in its format of January 2026 for the platform TOEFLY.
+  Task type: Write an Email: a situation and three points the learner's email must cover.
+
+  Write a scenario of 2-3 sentences in which the learner must write to someone, the recipient's name and
+  relationship, a subject line and exactly 3 points as short instructions ('Describe ...', 'Explain ...', 'Suggest
+  ...'). Then write a model email of 120-180 words that covers all three points in a polite, natural register.
+
+  Target level: CEFR $targetCefr$, difficulty $targetDifficulty$ on a 0-1 scale (0.5 is a typical exam set). Write
+  natural, neutral English: academic or campus life, no culturally biased, sensitive or upsetting topics, no brand
+  names, no real living people. The examples show the format only: do not copy their topics, sentences or
+  distinctive phrases, and choose a new topic that is not in the list of topics to avoid. Plain text only: no
+  Markdown, no emoji. If problems of a previous attempt are listed, fix every one of them. Return only the JSON
+  object.
+user: |
+  Examples of real sets of this type (format only):
+  $examples$
+
+  Topic area: $topicArea$
+  Skill focus: $skillFocus$
+  Topics to avoid: $avoidTopics$
+  Variation seed: $seed$
+  Problems of the previous attempt: $feedback$
+params: { temperature: 0.8, maxOutputTokens: 3500, reasoningEffort: medium }
+maxInputTokens: 7000
+evalSuite: item-generation

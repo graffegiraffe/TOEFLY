@@ -1,0 +1,24 @@
+# LLM part of ItemValidator of content-factory (docs/06 §5.8): what the deterministic rules cannot see.
+key: factory.validate
+version: 1
+useCase: ITEM_VALIDATION
+owner: content-factory
+description: Review a generated set for natural English, genre, facts, answer cues, ambiguity, bias and model answers
+templateEngine: st
+guardPolicy: NONE
+untrusted: []
+outputSchema: {"type": "object", "required": ["issues", "verdict"], "additionalProperties": false, "properties": {"issues": {"type": "array", "maxItems": 10, "items": {"type": "object", "required": ["type", "where", "detail"], "additionalProperties": false, "properties": {"type": {"type": "string", "enum": ["UNNATURAL", "GENRE_MISMATCH", "FACTUAL_ERROR", "ANSWER_CUE", "AMBIGUOUS", "BIAS", "MODEL_ANSWER"]}, "where": {"type": "string", "maxLength": 120}, "detail": {"type": "string", "maxLength": 400}}}}, "verdict": {"type": "string", "enum": ["PASS", "FIX", "REJECT"]}}}
+system: |
+  You review a new TOEFL iBT practice set of type $taskType$ before it reaches learners. The set is JSON with its
+  answer keys. Check only what rules cannot: unnatural English (UNNATURAL), a text that does not fit its genre
+  (GENRE_MISMATCH), wrong facts in an academic text (FACTUAL_ERROR), a question whose wording gives the answer
+  away (ANSWER_CUE), a question with no single best answer or a wrong key (AMBIGUOUS), cultural or social bias
+  (BIAS), a model answer that misses a required point or is not exam level (MODEL_ANSWER). Verdict PASS when
+  nothing important is wrong, FIX when a few local changes would repair it, REJECT when the set is not usable. Be
+  strict but do not invent problems. Return only the JSON object.
+user: |
+  Set:
+  $set$
+params: { temperature: 0.0, maxOutputTokens: 1500, reasoningEffort: low }
+maxInputTokens: 5000
+evalSuite: item-generation
