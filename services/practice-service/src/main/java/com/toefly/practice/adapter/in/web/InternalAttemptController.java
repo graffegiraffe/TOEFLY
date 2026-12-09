@@ -29,6 +29,7 @@ import com.toefly.practice.application.port.in.SubmitAttemptUseCase;
 import com.toefly.practice.application.port.in.UserDataUseCase;
 import com.toefly.practice.domain.time.ContextType;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -83,6 +84,7 @@ public class InternalAttemptController implements InternalAttemptsApi {
                     request.getTimingMultiplier() == null
                             ? 1.0
                             : request.getTimingMultiplier().getValue().doubleValue(),
+                    request.getItemOrdinals() == null ? List.of() : request.getItemOrdinals(),
                     UUID.randomUUID()));
             return new Outcome<>(
                     HttpStatus.CREATED,

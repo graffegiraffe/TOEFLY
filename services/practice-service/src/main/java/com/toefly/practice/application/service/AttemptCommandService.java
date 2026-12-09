@@ -147,7 +147,7 @@ public class AttemptCommandService
                     content.section(),
                     content.examFormat(),
                     AttemptMode.EXAM,
-                    pin(entry, content),
+                    pin(entry, content, command.itemOrdinals()),
                     null,
                     command.examSessionId(),
                     command.moduleId(),
@@ -171,13 +171,27 @@ public class AttemptCommandService
 
     /** Joins the items of the content with the identifiers and difficulties of the published set. */
     private static List<PinnedItem> pin(PoolEntry entry, ItemSetContent content) {
+        return pin(entry, content, List.of());
+    }
+
+    /**
+     * Pins the items of the set, or only {@code ordinals} when given: an exam module takes a subset of a set
+     * (docs/03 §9.1), and the attempt then shows and scores only those items.
+     */
+    private static List<PinnedItem> pin(PoolEntry entry, ItemSetContent content, List<Integer> ordinals) {
         if (!content.taskType().closed()) {
             throw new TaskTypeNotSupportedException(content.taskType());
+        }
+        if (!content.items().keySet().containsAll(ordinals)) {
+            throw new ItemSetUnavailableException(content.itemSetId());
         }
         Map<Integer, PoolItem> byOrdinal = new HashMap<>();
         entry.items().forEach(item -> byOrdinal.put(item.ordinal(), item));
         List<PinnedItem> items = new ArrayList<>();
-        for (Integer ordinal : content.items().keySet().stream().sorted().toList()) {
+        for (Integer ordinal : content.items().keySet().stream()
+                .filter(ordinal -> ordinals.isEmpty() || ordinals.contains(ordinal))
+                .sorted()
+                .toList()) {
             PoolItem item = byOrdinal.get(ordinal);
             if (item == null) {
                 throw new ItemSetUnavailableException(content.itemSetId());
