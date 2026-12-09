@@ -1,10 +1,11 @@
-// Settings tabs of docs/07-ux-ui.md §5.19. Notifications open with notification-service (phase 11b); Billing
+// Settings tabs of docs/07-ux-ui.md §5.19; Notifications come from notification-service (phase 11b). Billing
 // (phase 11a) leads to its own page /billing (§5.20).
 
 export const SETTINGS_TABS = [
   'profile',
   'goal',
   'schedule',
+  'notifications',
   'learning',
   'tutor',
   'appearance',
