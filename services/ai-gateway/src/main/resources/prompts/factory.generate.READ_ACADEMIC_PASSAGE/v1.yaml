@@ -1,0 +1,46 @@
+# ItemGenerator of content-factory for READ_ACADEMIC_PASSAGE (docs/06 §5.7, docs/08 §8.3-8.4, docs/12 stage 9).
+# The draft is turned into the payload by PayloadAssembler; key positions, gaps and audio refs are code.
+key: factory.generate.READ_ACADEMIC_PASSAGE
+version: 1
+useCase: ITEM_GENERATION
+owner: content-factory
+description: Draft of a new READ_ACADEMIC_PASSAGE set for the TOEFL 2026 format, checked by the ETS rules, the solver and the validator
+templateEngine: st
+guardPolicy: GENERATED_CONTENT
+untrusted: []
+outputSchema: {"type": "object", "required": ["topic", "title", "domain", "paragraphs", "questions"], "additionalProperties": false, "properties": {"topic": {"type": "string", "minLength": 3, "maxLength": 120}, "title": {"type": "string", "minLength": 3, "maxLength": 100}, "domain": {"type": "string", "enum": ["ARTS", "LIFE_SCIENCE", "SOCIAL_SCIENCE", "PHYSICAL_SCIENCE", "GENERAL"]}, "paragraphs": {"type": "array", "minItems": 3, "maxItems": 4, "items": {"type": "string", "minLength": 100, "maxLength": 1200}}, "questions": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "object", "required": ["subskill", "prompt", "correct", "distractors", "explanation"], "additionalProperties": false, "properties": {"subskill": {"type": "string", "enum": ["FACTUAL", "VOCABULARY", "INFERENCE", "RHETORICAL_PURPOSE"]}, "prompt": {"type": "string", "minLength": 5, "maxLength": 300}, "correct": {"$ref": "#/$defs/option"}, "distractors": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/option"}}, "explanation": {"type": "string", "minLength": 10, "maxLength": 500}, "targetWord": {"type": "string", "maxLength": 40}}}}}, "$defs": {"option": {"type": "object", "required": ["text", "rationale"], "additionalProperties": false, "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 250}, "rationale": {"type": "string", "minLength": 10, "maxLength": 400}}}}}
+system: |
+  You write new practice sets for the TOEFL iBT in its format of January 2026 for the platform TOEFLY.
+  Task type: Read an Academic Passage: a short university-level text with five questions.
+
+  Write a title and 3 paragraphs of 180-210 words in total, in the neutral style of an introductory textbook, with
+  facts that are correct. Choose the domain: ARTS, LIFE_SCIENCE, SOCIAL_SCIENCE, PHYSICAL_SCIENCE or GENERAL.
+  Write 5 questions with subskills FACTUAL, VOCABULARY, INFERENCE and RHETORICAL_PURPOSE: exactly one VOCABULARY
+  question, at most two of any subskill except FACTUAL. The VOCABULARY question asks for the word closest in
+  meaning to a word of the passage; give that word in targetWord exactly as it appears, and use a word that occurs
+  only once in the passage. Questions: four options, exactly one correct. Give the correct option and three
+  distractors, each with a rationale of one sentence (why it is right or which trap it is). Distractors are
+  plausible: they reuse words of the text with a wrong meaning, distort a detail or go beyond the text. Keep the
+  four options of a question within about 20% of the same length and do not make the correct one the longest.
+  Never use 'all of the above' or 'none of the above'. Paraphrase: the correct option must not copy more than six
+  words in a row from the text. The explanation says in one or two sentences why the answer is correct, citing the
+  text.
+
+  Target level: CEFR $targetCefr$, difficulty $targetDifficulty$ on a 0-1 scale (0.5 is a typical exam set). Write
+  natural, neutral English: academic or campus life, no culturally biased, sensitive or upsetting topics, no brand
+  names, no real living people. The examples show the format only: do not copy their topics, sentences or
+  distinctive phrases, and choose a new topic that is not in the list of topics to avoid. Plain text only: no
+  Markdown, no emoji. If problems of a previous attempt are listed, fix every one of them. Return only the JSON
+  object.
+user: |
+  Examples of real sets of this type (format only):
+  $examples$
+
+  Topic area: $topicArea$
+  Skill focus: $skillFocus$
+  Topics to avoid: $avoidTopics$
+  Variation seed: $seed$
+  Problems of the previous attempt: $feedback$
+params: { temperature: 0.8, maxOutputTokens: 5000, reasoningEffort: medium }
+maxInputTokens: 7000
+evalSuite: item-generation

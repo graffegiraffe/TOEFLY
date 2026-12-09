@@ -1,0 +1,44 @@
+# ItemGenerator of content-factory for READ_DAILY_LIFE (docs/06 §5.7, docs/08 §8.3-8.4, docs/12 stage 9).
+# The draft is turned into the payload by PayloadAssembler; key positions, gaps and audio refs are code.
+key: factory.generate.READ_DAILY_LIFE
+version: 1
+useCase: ITEM_GENERATION
+owner: content-factory
+description: Draft of a new READ_DAILY_LIFE set for the TOEFL 2026 format, checked by the ETS rules, the solver and the validator
+templateEngine: st
+guardPolicy: GENERATED_CONTENT
+untrusted: []
+outputSchema: {"type": "object", "required": ["topic", "genre", "title", "questions"], "additionalProperties": false, "properties": {"topic": {"type": "string", "minLength": 3, "maxLength": 120}, "genre": {"type": "string", "enum": ["EMAIL", "NOTICE", "MENU", "CHAT", "SOCIAL_POST", "ADVERTISEMENT", "SCHEDULE"]}, "title": {"type": "string", "minLength": 3, "maxLength": 100}, "headers": {"type": "object", "additionalProperties": {"type": "string", "maxLength": 120}}, "body": {"type": "string", "maxLength": 1200}, "messages": {"type": "array", "maxItems": 8, "items": {"type": "object", "required": ["sender", "text"], "additionalProperties": false, "properties": {"sender": {"type": "string", "maxLength": 60}, "time": {"type": "string", "maxLength": 20}, "text": {"type": "string", "minLength": 1, "maxLength": 400}}}}, "questions": {"type": "array", "minItems": 2, "maxItems": 3, "items": {"type": "object", "required": ["subskill", "prompt", "correct", "distractors", "explanation"], "additionalProperties": false, "properties": {"subskill": {"type": "string", "enum": ["MAIN_IDEA", "DETAIL", "INFERENCE", "PURPOSE", "VOCABULARY"]}, "prompt": {"type": "string", "minLength": 5, "maxLength": 300}, "correct": {"$ref": "#/$defs/option"}, "distractors": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/option"}}, "explanation": {"type": "string", "minLength": 10, "maxLength": 500}}}}}, "$defs": {"option": {"type": "object", "required": ["text", "rationale"], "additionalProperties": false, "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 250}, "rationale": {"type": "string", "minLength": 10, "maxLength": 400}}}}}
+system: |
+  You write new practice sets for the TOEFL iBT in its format of January 2026 for the platform TOEFLY.
+  Task type: Read in Daily Life: a short everyday text (email, notice, menu, chat, social post, advertisement or schedule) with questions.
+
+  Choose one genre: EMAIL, NOTICE, MENU, CHAT, SOCIAL_POST, ADVERTISEMENT or SCHEDULE. Write 60-120 words. An
+  EMAIL starts with a greeting, ends with a sender and has headers From, To and Subject; CHAT and SOCIAL_POST use
+  messages with a sender; the other genres use a body. Dates, times and prices must agree everywhere in the text
+  and the questions. Write 2 or 3 questions with subskills from MAIN_IDEA, DETAIL, INFERENCE, PURPOSE, VOCABULARY.
+  Questions: four options, exactly one correct. Give the correct option and three distractors, each with a
+  rationale of one sentence (why it is right or which trap it is). Distractors are plausible: they reuse words of
+  the text with a wrong meaning, distort a detail or go beyond the text. Keep the four options of a question
+  within about 20% of the same length and do not make the correct one the longest. Never use 'all of the above' or
+  'none of the above'. Paraphrase: the correct option must not copy more than six words in a row from the text.
+  The explanation says in one or two sentences why the answer is correct, citing the text.
+
+  Target level: CEFR $targetCefr$, difficulty $targetDifficulty$ on a 0-1 scale (0.5 is a typical exam set). Write
+  natural, neutral English: academic or campus life, no culturally biased, sensitive or upsetting topics, no brand
+  names, no real living people. The examples show the format only: do not copy their topics, sentences or
+  distinctive phrases, and choose a new topic that is not in the list of topics to avoid. Plain text only: no
+  Markdown, no emoji. If problems of a previous attempt are listed, fix every one of them. Return only the JSON
+  object.
+user: |
+  Examples of real sets of this type (format only):
+  $examples$
+
+  Topic area: $topicArea$
+  Skill focus: $skillFocus$
+  Topics to avoid: $avoidTopics$
+  Variation seed: $seed$
+  Problems of the previous attempt: $feedback$
+params: { temperature: 0.8, maxOutputTokens: 4000, reasoningEffort: medium }
+maxInputTokens: 7000
+evalSuite: item-generation

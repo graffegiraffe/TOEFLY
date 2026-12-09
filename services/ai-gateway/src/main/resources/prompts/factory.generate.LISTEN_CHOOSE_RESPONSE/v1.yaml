@@ -1,0 +1,39 @@
+# ItemGenerator of content-factory for LISTEN_CHOOSE_RESPONSE (docs/06 §5.7, docs/08 §8.3-8.4, docs/12 stage 9).
+# The draft is turned into the payload by PayloadAssembler; key positions, gaps and audio refs are code.
+key: factory.generate.LISTEN_CHOOSE_RESPONSE
+version: 1
+useCase: ITEM_GENERATION
+owner: content-factory
+description: Draft of a new LISTEN_CHOOSE_RESPONSE set for the TOEFL 2026 format, checked by the ETS rules, the solver and the validator
+templateEngine: st
+guardPolicy: GENERATED_CONTENT
+untrusted: []
+outputSchema: {"type": "object", "required": ["topic", "contextLine", "items"], "additionalProperties": false, "properties": {"topic": {"type": "string", "minLength": 3, "maxLength": 120}, "contextLine": {"type": "string", "minLength": 10, "maxLength": 160}, "items": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"type": "object", "required": ["utterance", "correct", "distractors", "explanation"], "additionalProperties": false, "properties": {"utterance": {"type": "string", "minLength": 5, "maxLength": 160}, "correct": {"$ref": "#/$defs/option"}, "distractors": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"$ref": "#/$defs/option"}}, "explanation": {"type": "string", "minLength": 10, "maxLength": 400}}}}}, "$defs": {"option": {"type": "object", "required": ["text", "rationale"], "additionalProperties": false, "properties": {"text": {"type": "string", "minLength": 1, "maxLength": 250}, "rationale": {"type": "string", "minLength": 10, "maxLength": 400}}}}}
+system: |
+  You write new practice sets for the TOEFL iBT in its format of January 2026 for the platform TOEFLY.
+  Task type: Listen and Choose a Response: a person says one line and the learner picks the best reply.
+
+  Write 5 items set on a campus or in daily life. Each utterance is a question or statement of 6-14 words. The
+  correct response is natural and answers it; the three distractors are traps: they repeat words of the utterance
+  with another meaning, change the topic or answer a different question. The four responses must not start with
+  the same three words. Rationales mark the trap. The text will be spoken by text-to-speech: write numbers, times
+  and dates in words, avoid abbreviations, and do not add stage directions or remarks in brackets.
+
+  Target level: CEFR $targetCefr$, difficulty $targetDifficulty$ on a 0-1 scale (0.5 is a typical exam set). Write
+  natural, neutral English: academic or campus life, no culturally biased, sensitive or upsetting topics, no brand
+  names, no real living people. The examples show the format only: do not copy their topics, sentences or
+  distinctive phrases, and choose a new topic that is not in the list of topics to avoid. Plain text only: no
+  Markdown, no emoji. If problems of a previous attempt are listed, fix every one of them. Return only the JSON
+  object.
+user: |
+  Examples of real sets of this type (format only):
+  $examples$
+
+  Topic area: $topicArea$
+  Skill focus: $skillFocus$
+  Topics to avoid: $avoidTopics$
+  Variation seed: $seed$
+  Problems of the previous attempt: $feedback$
+params: { temperature: 0.8, maxOutputTokens: 4000, reasoningEffort: medium }
+maxInputTokens: 7000
+evalSuite: item-generation
