@@ -4,9 +4,10 @@ on:
   pull_request:
     paths:
       - "clients/ios/**"
-      # The generated Swift clients read these contracts through links in clients/ios/Packages/ToeflyKit.
+      # The Swift clients are generated from these contracts (a link for profile, normalized copies for the rest).
       - "services/profile-service/src/main/openapi/**"
       - "services/planning-service/src/main/openapi/**"
+      - "services/practice-service/src/main/openapi/**"
       - ".github/workflows/ci-ios.yml"
   push:
     branches: [develop, main]
@@ -14,6 +15,7 @@ on:
       - "clients/ios/**"
       - "services/profile-service/src/main/openapi/**"
       - "services/planning-service/src/main/openapi/**"
+      - "services/practice-service/src/main/openapi/**"
       - ".github/workflows/ci-ios.yml"
 
 permissions: {}
@@ -41,6 +43,8 @@ jobs:
           command -v swiftformat >/dev/null || brew install swiftformat
       - run: swiftlint --strict
       - run: swiftformat --lint .
+      - name: Test the OpenAPI normalizer
+        run: python3 -m unittest discover -s scripts -v
       - name: Unit tests and view model coverage (≥ 80%)
         working-directory: clients/ios/Packages/ToeflyKit
         run: |
