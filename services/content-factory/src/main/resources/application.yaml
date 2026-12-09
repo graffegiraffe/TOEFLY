@@ -1,0 +1,93 @@
+spring:
+  application:
+    name: content-factory
+  datasource:
+    url: jdbc:postgresql://localhost:${TOEFLY_POSTGRES_PORT:5432}/factory_db
+    username: factory_app
+    password: factory_app
+  flyway:
+    locations: classpath:db/migration,classpath:db/common
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: content-factory
+      auto-offset-reset: earliest
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: io.apicurio.registry.serde.avro.AvroKafkaDeserializer
+      properties:
+        apicurio.registry.url: ${toefly.events.registry-url}
+        apicurio.registry.use-specific-avro-reader: true
+        apicurio.registry.fault-tolerant-refresh: true
+    listener:
+      ack-mode: record
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/toefly
+      client:
+        registration:
+          svc-content-factory:
+            provider: keycloak
+            client-id: svc-content-factory
+            client-secret: ${SVC_CONTENT_FACTORY_SECRET:svc-content-factory-local}
+            authorization-grant-type: client_credentials
+            scope: internal
+        provider:
+          keycloak:
+            token-uri: http://localhost:8180/realms/toefly/protocol/openid-connect/token
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8083
+
+toefly:
+  events:
+    registry-url: http://localhost:8380/apis/registry/v3
+    auto-register: false
+  factory:
+    ai-gateway-url: http://localhost:8095
+    content-url: http://localhost:8082
+    # The second blind solver (docs/06 §5.8): a third model, since gpt-oss-120b generates and qwen solves first; it
+    # is skipped when it is the generator or the first solver.
+    second-solver-model: "GROQ:openai/gpt-oss-20b"
+    examples: 2
+    avoid-topics: 50
+    retry-delay: PT5M
+
+management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/logs
+  otlp:
+    metrics:
+      export:
+        url: http://localhost:4318/v1/metrics
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+toefly:
+  events:
+    auto-register: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: k8s
+logging:
+  structured:
+    format:
+      console: ecs
