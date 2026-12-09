@@ -10,6 +10,8 @@ import { micCheck, supportsSpeakingRecording } from '@/lib/wav-recorder';
 
 interface PrepGateProps {
   onReady: () => void;
+  /** Offered when the microphone is refused or missing, e.g. «Skip speaking» in the diagnostic (AC-03.01.4). */
+  skip?: { label: string; onSkip: () => void };
 }
 
 type MicState = 'idle' | 'checking' | 'ok' | 'denied' | 'failed';
@@ -18,7 +20,7 @@ type MicState = 'idle' | 'checking' | 'ok' | 'denied' | 'failed';
  * Consent VOICE_RECORDINGS + mic check + AudioWorklet support before any Speaking recording
  * (docs/12 phase 6, docs/07 §3.8, AC-10.03.5).
  */
-export function PrepGate({ onReady }: PrepGateProps) {
+export function PrepGate({ onReady, skip }: PrepGateProps) {
   const { t } = useTranslation();
   const consents = useQuery(consentsQuery);
   const record = useRecordConsent();
@@ -47,6 +49,11 @@ export function PrepGate({ onReady }: PrepGateProps) {
       <Card className="flex max-w-xl flex-col gap-3 p-6" data-testid="speaking-unsupported">
         <h2 className="text-title-2 font-semibold text-ink">{t('speaking.gate.unsupportedTitle')}</h2>
         <p className="text-body text-ink-muted">{t('speaking.gate.unsupportedBody')}</p>
+        {skip && (
+          <Button variant="secondary" onClick={skip.onSkip}>
+            {skip.label}
+          </Button>
+        )}
       </Card>
     );
   }
@@ -102,6 +109,11 @@ export function PrepGate({ onReady }: PrepGateProps) {
       <Button onClick={onReady} disabled={!granted || mic !== 'ok'}>
         {t('speaking.gate.continue')}
       </Button>
+      {skip && (mic === 'denied' || mic === 'failed') && (
+        <Button variant="ghost" onClick={skip.onSkip}>
+          {skip.label}
+        </Button>
+      )}
     </Card>
   );
 }

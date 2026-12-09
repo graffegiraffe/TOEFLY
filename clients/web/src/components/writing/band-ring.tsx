@@ -15,7 +15,7 @@ import {
 } from '@/lib/band-estimate';
 import { cn } from '@/lib/cn';
 
-function Ring({
+export function Ring({
   size,
   stroke,
   fraction,

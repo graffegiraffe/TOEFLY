@@ -29,7 +29,8 @@ interface WritingEditorProps {
   draft: SubmissionVersion;
   itemSet: ItemSet | undefined;
   onSubmitted: (submission: Submission) => void;
-  onExit: () => void;
+  /** Leaves the editor; the exam runner gives none, so there is no way back (AC-06.02.3). */
+  onExit?: () => void;
 }
 
 /**
@@ -145,7 +146,7 @@ export function WritingEditor({ submission, version, draft, itemSet, onSubmitted
     } catch {
       // the next visit loads the last saved text
     }
-    onExit();
+    onExit?.();
   };
 
   const clock = timerText(limit, elapsed);
@@ -180,14 +181,16 @@ export function WritingEditor({ submission, version, draft, itemSet, onSubmitted
   return (
     <div className="flex flex-col overflow-hidden rounded-xl border border-border bg-surface shadow-e1">
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3">
-        <button
-          type="button"
-          onClick={() => void exit()}
-          className="inline-flex items-center gap-1 text-caption font-semibold text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
-        >
-          <ArrowLeft className="size-4" aria-hidden="true" />
-          {t('writing.editor.back')}
-        </button>
+        {onExit && (
+          <button
+            type="button"
+            onClick={() => void exit()}
+            className="inline-flex items-center gap-1 text-caption font-semibold text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus-ring"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            {t('writing.editor.back')}
+          </button>
+        )}
         <h1 className="min-w-0 flex-1 truncate text-center text-body font-semibold text-ink">
           {t(`practice.taskType.${submission.taskType}`)}
           {revision && ` · ${t(`writing.version.${draft.versionNo}`)}`}
