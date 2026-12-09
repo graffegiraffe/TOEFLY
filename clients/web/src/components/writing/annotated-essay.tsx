@@ -90,7 +90,7 @@ export function AnnotatedEssay({ text, comments }: { text: string; comments: rea
                         type="button"
                         onClick={() => open(id)}
                         aria-label={t('writing.review.openComment', { n: comment.number })}
-                        className="mx-0.5 inline-grid size-5 -translate-y-1.5 place-items-center rounded-full bg-surface-sunken align-baseline text-micro font-semibold leading-none text-ink hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
+                        className="mx-0.5 inline-grid size-5 -translate-y-1.5 select-none place-items-center rounded-full bg-surface-sunken align-baseline text-micro font-semibold leading-none text-ink hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-focus-ring"
                       >
                         {comment.number}
                       </button>

@@ -13,7 +13,9 @@ import {
   writingItemSetQuery,
 } from '@/api/assessment';
 import { AttemptMode, SubmissionStatus, type Submission, type SubmissionVersion } from '@/api/generated/assessment';
+import { CommentTargetType } from '@/api/generated/classroom';
 import type { ItemSet } from '@/api/generated/content';
+import { CommentsPanel } from '@/components/classroom/comments-panel';
 import { useTutor, useTutorScreen } from '@/components/tutor/use-tutor';
 import { Button, buttonClass } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -192,6 +194,9 @@ function SubmissionReview({ submission, versions, reviewable, selected, itemSet 
       {previous && EVALUATED.has(selected.status) && <PreviousVersion version={previous} current={selected} />}
 
       <ModelAnswer itemSet={itemSet} />
+
+      {/* Threads with the tutor; hidden for a learner without a tutor (AC-25.01.5). */}
+      <CommentsPanel targetType={CommentTargetType.SubmissionVersion} targetId={submission.id} />
 
       <div className="flex flex-wrap items-start gap-3">
         <Actions submission={submission} selected={selected} />
