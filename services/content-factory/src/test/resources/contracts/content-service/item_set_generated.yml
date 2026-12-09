@@ -1,0 +1,54 @@
+name: item_set_generated
+description: content-service stores a generated, validated set with the recommended status and its generation block (docs/08 §8.8, §8.9; docs/12 stage 9)
+input:
+  triggeredBy: itemSetGenerated()
+outputMessage:
+  sentTo: toefly.content-factory.item-set-generated.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/content-factory
+    content-type: application/avro
+    ce_type: toefly.content-factory.item-set-generated.v1
+  body:
+    taskType: READ_DAILY_LIFE
+    section: READING
+    examFormat: TOEFL_2026
+    cefr: B2
+    origin: ADMIN
+    slot: 1
+    recommendedStatus: IN_REVIEW
+    topic: Change to the campus gym schedule
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+      - path: $.requestId
+        type: by_regex
+        predefined: uuid
+      - path: $.jobId
+        type: by_regex
+        predefined: uuid
+      - path: $.itemSetId
+        type: by_regex
+        predefined: uuid
+      - path: $.payload
+        type: by_regex
+        predefined: non_empty
+      - path: $.generation
+        type: by_regex
+        predefined: non_empty
+      - path: $.promptVersion
+        type: by_regex
+        regex: "^factory\\.generate\\.READ_DAILY_LIFE@\\d+$"
+      - path: $.modelId
+        type: by_regex
+        predefined: non_empty
+      - path: $.difficultyB
+        type: by_type
+      - path: $.items
+        type: by_type
+        minOccurrence: 2
+      - path: $.skills
+        type: by_type
+        minOccurrence: 1
