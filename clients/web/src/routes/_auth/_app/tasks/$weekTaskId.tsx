@@ -94,6 +94,13 @@ function WeekTaskPage() {
   if (!task || !week.data) {
     return <EmptyState title={t('weeks.taskNotFound')} />;
   }
+  if (task.kind === 'MOCK_EXAM') {
+    return task.status === 'DONE' ? (
+      <Navigate to="/exams" replace />
+    ) : (
+      <Navigate to="/exams/start" search={{ weekTaskId }} replace />
+    );
+  }
   if (task.kind !== 'ITEM_SET') {
     return <EmptyState title={t('weeks.notPlayable')} />;
   }

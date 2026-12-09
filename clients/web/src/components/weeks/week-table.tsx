@@ -105,6 +105,17 @@ function TaskTag({ week, task, readOnly }: { week: Week; task: WeekTask; readOnl
       </span>
     );
   }
+  if (task.kind === 'MOCK_EXAM') {
+    return task.status === 'DONE' ? (
+      <Link to="/exams" className={className} title={title}>
+        {inner}
+      </Link>
+    ) : (
+      <Link to="/exams/start" search={{ weekTaskId: task.taskId }} className={className} title={title}>
+        {inner}
+      </Link>
+    );
+  }
   if (task.kind === 'ITEM_SET') {
     return (
       <Link

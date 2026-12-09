@@ -83,6 +83,36 @@ export function createSubmission(
   });
 }
 
+/**
+ * A Writing or Speaking task of an exam module (docs/05 §6.9): mode EXAM with the session id; the key is kept by the
+ * runner, so a reload after a lost response does not create a second submission.
+ */
+export function createExamSubmission(
+  itemSetId: string,
+  examSessionId: string,
+  idempotencyKey: string,
+): Promise<Submission> {
+  return api.submissions.createSubmission({
+    idempotencyKey,
+    createSubmissionRequest: { itemSetId, examSessionId, mode: AttemptMode.Exam },
+  });
+}
+
+/**
+ * Hands in an exam draft as it was last saved, when the module time is about to run out (AC-06.02.2). A version that
+ * is no longer a draft is left alone. Returns whether the submission is handed in.
+ */
+export async function submitExamDraft(submissionId: string): Promise<boolean> {
+  try {
+    const { submission } = await fetchSubmission(submissionId);
+    if (currentVersionOf(submission)?.status !== SubmissionStatus.Draft) return true;
+    await api.submissions.submitSubmission({ submissionId, idempotencyKey: newKey() });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Binds a speech-service recording to a Speaking item (docs/05 §6.5, phase 6 decision 7). */
 export async function attachRecording(
   submissionId: string,

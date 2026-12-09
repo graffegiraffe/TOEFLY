@@ -79,10 +79,16 @@ export function minutes(tasks: readonly WeekTask[]): number {
   return tasks.reduce((sum, task) => sum + task.estimatedMinutes, 0);
 }
 
-/** Where a task opens: the player for item sets, the section page for units and materials, the link for resources. */
-export function taskLink(task: WeekTask): { kind: 'player' | 'external' | 'section'; href?: string } {
+/**
+ * Where a task opens: the player for item sets, the mock exam intro for MOCK_EXAM, the section page for units and
+ * materials, the link for resources.
+ */
+export function taskLink(task: WeekTask): { kind: 'player' | 'external' | 'section' | 'exam'; href?: string } {
   if (task.kind === 'ITEM_SET') {
     return { kind: 'player' };
+  }
+  if (task.kind === 'MOCK_EXAM') {
+    return { kind: 'exam' };
   }
   if (task.kind === 'EXTERNAL_RESOURCE' && task.resourceUrl) {
     return { kind: 'external', href: task.resourceUrl };

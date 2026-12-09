@@ -66,6 +66,11 @@ import {
   WeeklyReviewsApi as TutorWeeklyReviewsApi,
 } from './generated/tutoragent';
 import { Configuration as SpeechConfiguration, RecordingsApi as SpeechRecordingsApi } from './generated/speech';
+import {
+  Configuration as MockExamConfiguration,
+  ExamResultsApi as MockExamResultsApi,
+  ExamSessionsApi as MockExamSessionsApi,
+} from './generated/mockexam';
 import { reportRefusal } from '@/lib/paywall';
 import { API_URL } from './config';
 import { currentCsrfToken } from './session';
@@ -170,7 +175,16 @@ const speechConfiguration = new SpeechConfiguration({
   middleware: [csrfMiddleware, paywallMiddleware],
 });
 
+// mockexam-service.yaml keeps its paths relative to /api/v1 as well (docs/05 §6.9).
+const mockExamConfiguration = new MockExamConfiguration({
+  basePath: `${API_URL}/api/v1`,
+  credentials: 'include',
+  middleware: [csrfMiddleware, paywallMiddleware],
+});
+
 export const api = {
+  examSessions: new MockExamSessionsApi(mockExamConfiguration),
+  examResults: new MockExamResultsApi(mockExamConfiguration),
   dictionary: new VocabularyDictionaryApi(vocabularyConfiguration),
   reviews: new VocabularyReviewsApi(vocabularyConfiguration),
   wordSets: new VocabularyWordSetsApi(vocabularyConfiguration),

@@ -48,7 +48,8 @@ export function OnboardingWizard({ step }: { step: OnboardingStepSlug }) {
   const submit = async (request: OnboardingRequest) => {
     const saved = await save.mutateAsync(request);
     if (saved.status === 'COMPLETED') {
-      await navigate({ to: '/' });
+      // The last step leads into the diagnostic (docs/07-ux-ui.md §5.3–5.4, docs/12 stage 7 decision 5).
+      await navigate({ to: '/diagnostic' });
       return;
     }
     await goTo(nextStep(step));

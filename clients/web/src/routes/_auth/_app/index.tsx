@@ -5,13 +5,14 @@ import { ClipboardCheck, Clock, Target } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { streakQuery, studentDashboardQuery } from '@/api/analytics';
 import { bandEstimateQuery } from '@/api/assessment';
+import { ExamKind } from '@/api/generated/mockexam';
+import { examResultsQuery } from '@/api/mockexam';
 import { planQuery, todayQuery } from '@/api/planning';
 import { studyGoalQuery } from '@/api/queries';
 import { Freshness } from '@/components/progress/freshness';
 import { StreakCard } from '@/components/progress/streak-card';
 import { TaskRow } from '@/components/weeks/task-row';
 import { buttonClass } from '@/components/ui/button';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { BandRingCard } from '@/components/writing/band-ring';
 import { formatDuration } from '@/lib/analytics';
@@ -23,7 +24,8 @@ export const Route = createFileRoute('/_auth/_app/')({
 
 /**
  * Home (US-05.02): with a plan, the first tasks of Today and the progress of the week lead; before the plan exists the
- * diagnostic block stays (AC-02.04.4; the plan comes from the onboarding until phase 7, docs/12 phase 4 decision 1).
+ * diagnostic block stays until a diagnostic result exists (AC-02.04.4; the plan still comes from the onboarding, docs/12
+ * phase 4 decision 1 and stage 7 decision 5).
  */
 function Home() {
   const { t } = useTranslation();
@@ -37,6 +39,9 @@ function Home() {
   const streak = useQuery({ ...streakQuery, enabled: isStudent });
   const dashboard = useQuery({ ...studentDashboardQuery, enabled: isStudent });
   const hasPlan = Boolean(plan.data);
+  // The diagnostic stays offered until the student has a diagnostic result (docs/12 stage 7, decision 5).
+  const diagnostics = useQuery({ ...examResultsQuery(ExamKind.Diagnostic), enabled: isStudent });
+  const needsDiagnostic = !plan.isPending && (!hasPlan || diagnostics.data?.items.length === 0);
   const name = profile.displayName?.split(' ')[0];
   return (
     <div className="flex flex-col gap-6">
@@ -61,7 +66,7 @@ function Home() {
           </div>
         </Card>
       )}
-      {isStudent && !hasPlan && !plan.isPending && (
+      {isStudent && needsDiagnostic && (
         <Card className="flex flex-col gap-4 md:flex-row md:items-center">
           <span className="grid size-12 flex-none place-items-center rounded-xl bg-accent-soft text-accent-on-soft">
             <ClipboardCheck className="size-6" aria-hidden="true" />
@@ -70,7 +75,9 @@ function Home() {
             <h2 className="text-title-3 font-semibold text-ink">{t('home.diagnosticTitle')}</h2>
             <p className="text-body text-ink-muted">{t('home.diagnosticText')}</p>
           </div>
-          <Button disabled>{t('home.diagnosticButton')}</Button>
+          <Link to="/diagnostic" className={buttonClass()} data-testid="home-diagnostic">
+            {t('home.diagnosticButton')}
+          </Link>
         </Card>
       )}
       {isStudent && (
