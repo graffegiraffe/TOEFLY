@@ -1,11 +1,12 @@
 name: ci-web
 
+# The TypeScript clients are generated from the service contracts at build time, so a contract change rebuilds the app.
 on:
   pull_request:
-    paths: ["clients/web/**", ".github/workflows/ci-web.yml"]
+    paths: ["clients/web/**", "services/*/src/main/openapi/**", ".github/workflows/ci-web.yml"]
   push:
     branches: [develop, main]
-    paths: ["clients/web/**", ".github/workflows/ci-web.yml"]
+    paths: ["clients/web/**", "services/*/src/main/openapi/**", ".github/workflows/ci-web.yml"]
 
 permissions: {}
 
