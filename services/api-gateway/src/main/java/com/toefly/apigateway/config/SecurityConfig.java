@@ -24,6 +24,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientProviderBuilder;
+import org.springframework.security.oauth2.client.RefreshOidcUserReactiveOAuth2AuthorizationSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.InMemoryReactiveClientRegistrationRepository;
 import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
@@ -122,15 +123,22 @@ public class SecurityConfig {
         return new WebSessionServerOAuth2AuthorizedClientRepository();
     }
 
-    /** Refreshes the access token of a web session a minute before it expires, for TokenRelay. */
+    /**
+     * Refreshes the access token of a web session a minute before it expires, for TokenRelay. A refresh that returns
+     * an ID token rebuilds the session user; it goes through {@link KeycloakOidcUserService} too, otherwise the user
+     * loses the realm roles (an empty {@code roles} in {@code /auth/session}).
+     */
     @Bean
     ReactiveOAuth2AuthorizedClientManager authorizedClientManager(
             ReactiveClientRegistrationRepository registrations,
-            ServerOAuth2AuthorizedClientRepository authorizedClients) {
+            ServerOAuth2AuthorizedClientRepository authorizedClients,
+            KeycloakOidcUserService oidcUserService) {
+        var refreshedUser = new RefreshOidcUserReactiveOAuth2AuthorizationSuccessHandler();
+        refreshedUser.setUserService(oidcUserService);
         var manager = new DefaultReactiveOAuth2AuthorizedClientManager(registrations, authorizedClients);
         manager.setAuthorizedClientProvider(ReactiveOAuth2AuthorizedClientProviderBuilder.builder()
                 .authorizationCode()
-                .refreshToken()
+                .refreshToken(refresh -> refresh.authorizationSuccessHandler(refreshedUser))
                 .build());
         return manager;
     }
