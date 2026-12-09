@@ -1,0 +1,38 @@
+name: exam_completed
+description: planning-service closes the MOCK_EXAM week task of weekTaskId once the exam is scored (docs/12 stage 7, decision 6)
+input:
+  triggeredBy: examCompleted()
+outputMessage:
+  sentTo: toefly.mockexam.exam-completed.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/mockexam-service
+    content-type: application/avro
+    ce_type: toefly.mockexam.exam-completed.v1
+  body:
+    kind: MOCK_EXAM
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+      - path: $.userId
+        type: by_regex
+        predefined: uuid
+      - path: $.sessionId
+        type: by_regex
+        predefined: uuid
+      - path: $.weekTaskId
+        type: by_regex
+        predefined: uuid
+      - path: $.overall
+        type: by_type
+      - path: $.sections
+        type: by_type
+        minOccurrence: 4
+      - path: $.startedAt
+        type: by_regex
+        predefined: non_empty
+      - path: $.completedAt
+        type: by_regex
+        predefined: non_empty
