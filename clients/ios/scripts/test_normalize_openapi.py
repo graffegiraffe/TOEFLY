@@ -74,6 +74,26 @@ class NormalizeTest(unittest.TestCase):
         )
         self.assertIn("          items: { type: [string, 'null'] }\n", body(text))
 
+    def test_inline_nullable_ref_keeps_its_siblings(self):
+        text = SCHEMAS.format(
+            properties="""        evaluation: { oneOf: [{ $ref: '#/components/schemas/Evaluation' }, { type: 'null' }], description: AI. }
+        agreement: { oneOf: [{ $ref: '#/components/schemas/Agreement' }, { type: 'null' }] }"""
+        )
+        normalized = body(text)
+        self.assertIn("        evaluation: { $ref: '#/components/schemas/Evaluation', description: AI. }\n", normalized)
+        self.assertIn("        agreement: { $ref: '#/components/schemas/Agreement' }", normalized)
+
+    def test_flow_one_of_line_becomes_a_ref(self):
+        text = SCHEMAS.format(
+            properties="""        context:
+          description: The screen.
+          oneOf: [{ $ref: '#/components/schemas/ChatContext' }, { type: 'null' }]"""
+        )
+        self.assertIn(
+            "        context:\n          description: The screen.\n          $ref: '#/components/schemas/ChatContext'",
+            body(text),
+        )
+
     def test_unknown_shape_fails(self):
         text = SCHEMAS.format(
             properties="""        answer:
