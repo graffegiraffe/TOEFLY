@@ -21,21 +21,37 @@ public final class HomeViewModel {
     public private(set) var week: WeekProgress?
     public private(set) var today: TodaySummary?
     public private(set) var lastUpdated: Date?
+    /// The latest weekly review of Toefly Tutor (AC-05.02.2).
+    public private(set) var latestReview: WeeklyReview?
+    private var reviewSeen = false
 
     private let profiles: any ProfileRepository
     private let planning: any PlanningRepository
+    private let tutor: (any TutorRepository)?
     private let now: @Sendable () -> Date
 
     public init(
         profile: UserProfile?,
         profiles: any ProfileRepository,
         planning: any PlanningRepository,
+        tutor: (any TutorRepository)? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.profile = profile
         self.profiles = profiles
         self.planning = planning
+        self.tutor = tutor
         self.now = now
+    }
+
+    /// "Your Week 2 review is ready" until it is opened (AC-05.02.2).
+    public var reviewCardTitle: String? {
+        guard !reviewSeen, let review = latestReview else { return nil }
+        return "Your Week \(review.weekNo) review is ready"
+    }
+
+    public func markReviewSeen() {
+        reviewSeen = true
     }
 
     public var greeting: String {
@@ -110,6 +126,7 @@ public final class HomeViewModel {
                 async let today = planning.today()
                 async let week = planning.currentWeek()
                 (self.today, self.week) = try await (today, week)
+                latestReview = try? await tutor?.weeklyReview(weekId: nil)
             } else {
                 today = nil
                 week = nil

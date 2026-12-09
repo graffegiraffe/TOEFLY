@@ -1,0 +1,82 @@
+{
+ "id": "5b1e2c3d-4f50-4a61-8b72-9c83d4e5f604",
+ "taskType": "TAKE_AN_INTERVIEW",
+ "section": "SPEAKING",
+ "etsNormSeconds": 240,
+ "topic": "Remote work",
+ "payload": {
+  "stimulus": {
+   "scenario": "You will take part in an interview about remote work. Answer each question.",
+   "scenarioAudio": {
+    "url": "bundle:response-2.m4a",
+    "durationSeconds": 3
+   },
+   "interviewer": {
+    "name": "Dr. Lee",
+    "voice": "en-US-JennyNeural"
+   }
+  },
+  "items": [
+   {
+    "itemId": "7c1d2e3f-4a5b-4c6d-8e7f-80910a1b2d01",
+    "ordinal": 1,
+    "text": "Tell me about a time you worked from home or studied online. How did it go?",
+    "questionType": "PERSONAL_EXPERIENCE",
+    "audio": {
+     "url": "bundle:response-1.m4a",
+     "durationSeconds": 4
+    },
+    "responseSeconds": 45,
+    "modelAnswer": {
+     "text": "When I studied online last spring, I saved a lot of time, but I had to plan my day carefully.",
+     "source": "Toefly Tutor sample answer"
+    }
+   },
+   {
+    "itemId": "7c1d2e3f-4a5b-4c6d-8e7f-80910a1b2d02",
+    "ordinal": 2,
+    "text": "Do you prefer to work alone at home or with other people in an office? Why?",
+    "questionType": "PREFERENCE",
+    "audio": {
+     "url": "bundle:response-2.m4a",
+     "durationSeconds": 4
+    },
+    "responseSeconds": 45,
+    "modelAnswer": {
+     "text": "When I studied online last spring, I saved a lot of time, but I had to plan my day carefully.",
+     "source": "Toefly Tutor sample answer"
+    }
+   },
+   {
+    "itemId": "7c1d2e3f-4a5b-4c6d-8e7f-80910a1b2d03",
+    "ordinal": 3,
+    "text": "Do you think more companies will let people work from home in the future? Why or why not?",
+    "questionType": "FUTURE_OPINION",
+    "audio": {
+     "url": "bundle:response-3.m4a",
+     "durationSeconds": 4
+    },
+    "responseSeconds": 45,
+    "modelAnswer": {
+     "text": "When I studied online last spring, I saved a lot of time, but I had to plan my day carefully.",
+     "source": "Toefly Tutor sample answer"
+    }
+   },
+   {
+    "itemId": "7c1d2e3f-4a5b-4c6d-8e7f-80910a1b2d04",
+    "ordinal": 4,
+    "text": "Some people say that remote work makes people lonely. Do you agree?",
+    "questionType": "ABSTRACT_OPINION",
+    "audio": {
+     "url": "bundle:response-1.m4a",
+     "durationSeconds": 4
+    },
+    "responseSeconds": 45,
+    "modelAnswer": {
+     "text": "When I studied online last spring, I saved a lot of time, but I had to plan my day carefully.",
+     "source": "Toefly Tutor sample answer"
+    }
+   }
+  ]
+ }
+}

@@ -43,6 +43,8 @@ public enum AppRoute: Hashable, Sendable {
     case section(weekId: UUID, section: WeekSection)
     case task(WeekTask)
     case review(attemptId: UUID)
+    /// The week report of Toefly Tutor (docs/07-ux-ui.md §5.11).
+    case weeklyReview(weekId: UUID, weekNo: Int)
 }
 
 public enum AppPhase: Equatable, Sendable {
@@ -62,8 +64,11 @@ public final class AppModel {
     public private(set) var home: HomeViewModel?
     public private(set) var today: TodayViewModel?
     public private(set) var weeks: WeeksViewModel?
+    public var homePath: [AppRoute] = []
     public var todayPath: [AppRoute] = []
     public var weeksPath: [AppRoute] = []
+    /// The context chip the tutor chat opens with: the screen on top of the stack (AC-17.01.2).
+    public var screenContext: ChatContext?
     public let signIn: SignInViewModel
     public let configuration: AppConfiguration
 
@@ -86,6 +91,8 @@ public final class AppModel {
     private var reviews: [UUID: AttemptReview] = [:]
     private let notifications: any NotificationPermissionRequesting
     private let now: @Sendable () -> Date
+    /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c); without them those tasks open later.
+    public let learning: LearningServices?
 
     public init(
         configuration: AppConfiguration,
@@ -95,6 +102,7 @@ public final class AppModel {
         practice: any PracticeRepository,
         pendingAnswers: any PendingAnswerStore = InMemoryPendingAnswerStore(),
         notifications: any NotificationPermissionRequesting = NoNotificationPermission(),
+        learning: LearningServices? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.configuration = configuration
@@ -104,6 +112,7 @@ public final class AppModel {
         self.practice = practice
         self.pendingAnswers = pendingAnswers
         self.notifications = notifications
+        self.learning = learning
         self.now = now
         signIn = SignInViewModel(session: session, appleSignInEnabled: configuration.appleSignInEnabled)
         signIn.onSignedIn = { [weak self] in await self?.routeSignedInUser() }
@@ -150,7 +159,13 @@ public final class AppModel {
     }
 
     private func showMain() {
-        home = HomeViewModel(profile: profile, profiles: profiles, planning: planning, now: now)
+        home = HomeViewModel(
+            profile: profile,
+            profiles: profiles,
+            planning: planning,
+            tutor: learning?.tutor,
+            now: now,
+        )
         today = TodayViewModel(planning: planning, now: now)
         weeks = WeeksViewModel(planning: planning)
         if let tabToRestore {
@@ -193,8 +208,10 @@ public final class AppModel {
         home = nil
         today = nil
         weeks = nil
+        homePath = []
         todayPath = []
         weeksPath = []
+        screenContext = nil
         weekModels = [:]
         reviews = [:]
     }
@@ -257,5 +274,40 @@ public final class AppModel {
     public func start(_ task: WeekTask) {
         selectedTab = .today
         todayPath = [route(for: task)]
+    }
+
+    // MARK: Writing, Speaking, the tutor chat and weekly reviews (phase 12c)
+
+    /// The editor, the Speaking player or the review of a Writing or Speaking task.
+    public func openTaskModel(for task: WeekTask) -> OpenTaskViewModel? {
+        guard let learning, TaskDestination.of(task) == .openTask else { return nil }
+        let model = OpenTaskViewModel(task: task, services: learning, profiles: profiles)
+        model.onHandedIn = { [weak self] in
+            guard let self else { return }
+            Task {
+                await self.today?.load()
+                if let weekId = task.weekId {
+                    await self.weekModels[weekId]?.load()
+                }
+            }
+        }
+        return model
+    }
+
+    /// The chat of Toefly Tutor with the context of the screen on top (AC-17.01.2).
+    public func tutorChatModel() -> TutorChatViewModel? {
+        learning.map { TutorChatViewModel(repository: $0.tutor, context: screenContext) }
+    }
+
+    public func weeklyReviewModel(weekId: UUID, weekNo: Int) -> WeeklyReviewViewModel? {
+        guard let learning else { return nil }
+        let ready = home?.latestReview.flatMap { $0.weekId == weekId ? $0 : nil }
+        return WeeklyReviewViewModel(weekId: weekId, weekNo: weekNo, review: ready, repository: learning.tutor)
+    }
+
+    /// "Your Week N review is ready" on Home opens the review (AC-05.02.2).
+    public func openWeeklyReview(_ review: WeeklyReview) {
+        home?.markReviewSeen()
+        homePath = [.weeklyReview(weekId: review.weekId, weekNo: review.weekNo)]
     }
 }

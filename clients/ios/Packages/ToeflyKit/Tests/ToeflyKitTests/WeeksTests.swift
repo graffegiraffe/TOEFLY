@@ -191,12 +191,12 @@ struct WeeksTests {
             await player.submit()
             #expect(player.review != nil)
         }
-        // Speaking and Writing tasks close with phase 12c; here the day is "done" for what the fixture can play.
+        // The interview and the email of the day are still open; Start goes to the interview (phase 12c).
         let model = TodayViewModel(planning: harness.fixture.planning)
         await model.load()
         #expect(!model.isDayDone)
         #expect(model.tasks.prefix(2).allSatisfy { $0.status == .done })
-        #expect(model.startTask == nil, "the open tasks of the day do not open on iOS yet")
+        #expect(model.startTask?.title == "Take an interview: Remote work")
         let done = TodaySummary(
             weekNo: 3, dayIndex: 4,
             overdue: [],
@@ -212,7 +212,7 @@ struct WeeksTests {
         #expect(summary.waitingText == "Your tutor is preparing Week 4")
     }
 
-    @Test("AC-05.01.4 a task opens the player, its review when done, or waits for a later update")
+    @Test("AC-05.01.4 a task opens the player, its review, the Writing or Speaking screen, or waits for later")
     func ac05014Destinations() async throws {
         let fixture = fixtureRepositories(.withPlan)
         let week = try await fixture.planning.week(id: weekThree)
@@ -221,10 +221,9 @@ struct WeeksTests {
         #expect(try TaskDestination
             .of(task("Daily life: Campus Gym Email")) ==
             .review(attemptId: #require(task("Daily life: Campus Gym Email").lastAttemptId)))
-        #expect(TaskDestination
-            .of(task("Take an interview: Remote work")) == .later("Speaking tasks open in the next update of TOEFLY."))
-        #expect(TaskDestination
-            .of(task("Email: Missing a Meeting")) == .later("Writing tasks open in the next update of TOEFLY."))
+        #expect(TaskDestination.of(task("Take an interview: Remote work")) == .openTask)
+        #expect(TaskDestination.of(task("Email: Missing a Meeting")) == .openTask)
+        #expect(TaskDestination.of(task("Listen and repeat: Campus gym")) == .openTask)
         #expect(TaskDestination
             .of(task("Round-Up Unit 4: Past simple")) ==
             .later("Grammar and vocabulary units open in the next update of TOEFLY."))

@@ -79,6 +79,13 @@ struct FixtureStudy {
         return String(format: "0193a5b0-7c1e-7a10-9d2e-6f4b8c1a6%03d", nextAttempt)
     }
 
+    /// planning-service closes the task when its Writing or Speaking response is handed in.
+    mutating func complete(taskId: String) {
+        if let index = tasks.firstIndex(where: { $0.id == taskId }) {
+            tasks[index].status = "DONE"
+        }
+    }
+
     // MARK: planning-service
 
     var progressPercent: Double {
@@ -362,6 +369,7 @@ struct ItemSet: @unchecked Sendable {
     let id: String
     let taskType: String
     let section: String?
+    let topic: String
     let normSeconds: Int
     let stimulus: [String: Any]
     let items: [[String: Any]]
@@ -381,6 +389,7 @@ struct ItemSet: @unchecked Sendable {
             id: id,
             taskType: taskType,
             section: json["section"] as? String,
+            topic: json["topic"] as? String ?? taskType,
             normSeconds: json["etsNormSeconds"] as? Int ?? 60,
             stimulus: withAudio(payload["stimulus"]) as? [String: Any] ?? [:],
             items: items.map { withAudio($0) as? [String: Any] ?? $0 },
@@ -424,7 +433,7 @@ struct ItemSet: @unchecked Sendable {
     }
 
     /// `bundle:<file>` audio points to a clip in `Resources/Audio`.
-    private static func withAudio(_ value: Any?) -> Any? {
+    static func withAudio(_ value: Any?) -> Any? {
         if let array = value as? [Any] {
             return array.map { withAudio($0) ?? $0 }
         }

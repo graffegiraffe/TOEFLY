@@ -1,0 +1,43 @@
+{
+ "id": "5b1e2c3d-4f50-4a61-8b72-9c83d4e5f601",
+ "taskType": "WRITE_EMAIL",
+ "section": "WRITING",
+ "etsNormSeconds": 420,
+ "topic": "Missing a meeting",
+ "payload": {
+  "stimulus": {
+   "scenario": "You missed a study group meeting yesterday because your bus broke down. Daniel, a classmate, organized the meeting.",
+   "recipient": {
+    "name": "Daniel Reyes",
+    "relationship": "classmate"
+   },
+   "subject": "Sorry I missed the meeting",
+   "bullets": [
+    {
+     "id": "b1",
+     "text": "Apologize and explain why you missed the meeting."
+    },
+    {
+     "id": "b2",
+     "text": "Ask what the group decided."
+    },
+    {
+     "id": "b3",
+     "text": "Offer to help with the next part of the project."
+    }
+   ],
+   "timeLimitSeconds": 420
+  },
+  "items": [
+   {
+    "ordinal": 1,
+    "modelAnswers": [
+     {
+      "text": "Hi Daniel,\n\nI'm really sorry I missed the study group yesterday. My bus broke down halfway to campus, and by the time the next one came, the meeting was almost over.\n\nCould you tell me what the group decided about the presentation? I'd like to catch up before Friday.\n\nTo make up for it, I can prepare the slides for our part of the project this weekend.\n\nThanks for understanding,\nMaria",
+      "source": "Toefly Tutor sample answer"
+     }
+    ]
+   }
+  ]
+ }
+}
