@@ -80,6 +80,10 @@ import {
   StudentsApi as ClassroomStudentsApi,
   TutorProfileApi as ClassroomTutorProfileApi,
 } from './generated/classroom';
+import {
+  Configuration as ContentFactoryConfiguration,
+  GenerationApi as ContentFactoryGenerationApi,
+} from './generated/contentfactory';
 import { reportRefusal } from '@/lib/paywall';
 import { API_URL } from './config';
 import { currentCsrfToken } from './session';
@@ -191,6 +195,13 @@ const mockExamConfiguration = new MockExamConfiguration({
   middleware: [csrfMiddleware, paywallMiddleware],
 });
 
+// content-factory.yaml carries the full /api/v1/admin paths, like content-service (docs/05 §6.3).
+const contentFactoryConfiguration = new ContentFactoryConfiguration({
+  basePath: API_URL,
+  credentials: 'include',
+  middleware: [csrfMiddleware, paywallMiddleware],
+});
+
 // classroom-service.yaml keeps its paths relative to /api/v1 (docs/05 §6.11).
 const classroomConfiguration = new ClassroomConfiguration({
   basePath: `${API_URL}/api/v1`,
@@ -199,6 +210,7 @@ const classroomConfiguration = new ClassroomConfiguration({
 });
 
 export const api = {
+  generation: new ContentFactoryGenerationApi(contentFactoryConfiguration),
   examSessions: new MockExamSessionsApi(mockExamConfiguration),
   examResults: new MockExamResultsApi(mockExamConfiguration),
   tutorProfile: new ClassroomTutorProfileApi(classroomConfiguration),
