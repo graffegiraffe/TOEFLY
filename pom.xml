@@ -36,6 +36,7 @@
         <module>services/mockexam-service</module>
         <module>services/classroom-service</module>
         <module>services/content-factory</module>
+        <module>services/notification-service</module>
         <module>tools/service-archetype</module>
         <module>infra/keycloak/extensions</module>
     </modules>
