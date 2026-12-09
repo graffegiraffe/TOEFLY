@@ -491,4 +491,76 @@ class BillingScenarioTest {
                     assertThat(e.getMessage()).isEqualTo("Remove students to 10 or fewer to switch to Tutor.");
                 });
     }
+
+    // ---- classroom events ----
+
+    @Test
+    @DisplayName(
+            "AC-22.03.2, docs/04 §5.8: student-enrolled gives a seat and Pro rights once; a repeat changes nothing")
+    void enrolledStudentTakesSeat() {
+        webhooks.accept(PaymentProviderCode.STRIPE, paid(checkout(tutorCaller(), PlanTierCode.TUTOR), "pi_e"));
+        events.log.clear();
+
+        lifecycle.studentEnrolled(tutor, student, null, UUID.randomUUID());
+        lifecycle.studentEnrolled(tutor, student, null, UUID.randomUUID());
+
+        assertThat(entitlements.tutorSeats(tutor).seatsUsed()).isEqualTo(1);
+        assertThat(entitlements.entitlements(student).set().tutorId()).isEqualTo(tutor);
+        assertThat(entitlements.entitlements(student).set().has(Entitlement.MOCK_EXAM))
+                .isTrue();
+        assertThat(events.log).containsExactly("entitlements-changed");
+    }
+
+    @Test
+    @DisplayName("AC-22.07.1, AC-26.02.2: student-unenrolled frees the seat and takes the seat rights away")
+    void unenrolledStudentFreesSeat() {
+        webhooks.accept(PaymentProviderCode.STRIPE, paid(checkout(tutorCaller(), PlanTierCode.TUTOR), "pi_f"));
+        lifecycle.studentEnrolled(tutor, student, null, UUID.randomUUID());
+
+        lifecycle.studentUnenrolled(tutor, student, null, UUID.randomUUID());
+
+        assertThat(entitlements.tutorSeats(tutor).seatsUsed()).isZero();
+        assertThat(entitlements.entitlements(student).set().tutorId()).isNull();
+        assertThat(entitlements.entitlements(student).set().has(Entitlement.MOCK_EXAM))
+                .isFalse();
+    }
+
+    @Test
+    @DisplayName("docs/04 §5.8: with every seat taken or no tutor plan the student gets no seat")
+    void noSeatWithoutRoom() {
+        lifecycle.studentEnrolled(tutor, student, null, UUID.randomUUID());
+        assertThat(seats.findByStudent(student)).isEmpty();
+
+        webhooks.accept(PaymentProviderCode.STRIPE, paid(checkout(tutorCaller(), PlanTierCode.TUTOR), "pi_g"));
+        UUID subscription = subscriptions.findLive(tutor).orElseThrow().id();
+        var pool = seats.load(subscription);
+        for (int i = 0; i < 10; i++) {
+            pool = pool.assign(UUID.randomUUID(), clock.instant());
+        }
+        seats.save(pool);
+
+        lifecycle.studentEnrolled(tutor, student, null, UUID.randomUUID());
+
+        assertThat(seats.findByStudent(student)).isEmpty();
+        assertThat(entitlements.tutorSeats(tutor).seatsUsed()).isEqualTo(10);
+    }
+
+    @Test
+    @DisplayName("AC-22.03.3, INV-CLS-01: joining a new tutor moves the seat from the former one")
+    void seatMovesToNewTutor() {
+        UUID other = UUID.randomUUID();
+        webhooks.accept(PaymentProviderCode.STRIPE, paid(checkout(tutorCaller(), PlanTierCode.TUTOR), "pi_h"));
+        webhooks.accept(
+                PaymentProviderCode.STRIPE,
+                paid(
+                        checkout(new Caller(other, Set.of(Caller.Role.TUTOR), "o@example.test"), PlanTierCode.TUTOR),
+                        "pi_i"));
+        lifecycle.studentEnrolled(tutor, student, null, UUID.randomUUID());
+
+        lifecycle.studentEnrolled(other, student, null, UUID.randomUUID());
+
+        assertThat(entitlements.tutorSeats(tutor).seatsUsed()).isZero();
+        assertThat(entitlements.tutorSeats(other).seatsUsed()).isEqualTo(1);
+        assertThat(entitlements.entitlements(student).set().tutorId()).isEqualTo(other);
+    }
 }

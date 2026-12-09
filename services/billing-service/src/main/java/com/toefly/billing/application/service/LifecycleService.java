@@ -12,6 +12,7 @@ import com.toefly.billing.application.port.out.SubscriptionRepository;
 import com.toefly.billing.application.port.out.TrialRegistryRepository;
 import com.toefly.billing.domain.entitlement.EntitlementSet;
 import com.toefly.billing.domain.plan.PlanTierCode;
+import com.toefly.billing.domain.seat.NoFreeSeatException;
 import com.toefly.billing.domain.subscription.EndReason;
 import com.toefly.billing.domain.subscription.Subscription;
 import java.nio.charset.StandardCharsets;
@@ -20,6 +21,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import javax.crypto.Mac;
@@ -124,6 +126,46 @@ public class LifecycleService implements LifecycleUseCase {
         subscriptions.deleteByUser(userId);
         entitlementStore.deleteUser(userId);
         events.entitlementsErased(userId);
+    }
+
+    @Override
+    @Transactional
+    public void studentEnrolled(UUID tutorId, UUID studentId, @Nullable UUID correlationId, UUID eventId) {
+        Cause cause = new Cause(correlationId, eventId);
+        Instant now = clock.instant();
+        Optional<Subscription> plan = subscriptions
+                .lockLive(tutorId)
+                .filter(subscription -> subscription.tier().tutor() && subscription.grantsAccess(now));
+        if (plan.isEmpty()) {
+            log.warn("Tutor {} has no live tutor plan; {} gets no seat", tutorId, studentId);
+            return;
+        }
+        UUID subscriptionId = plan.get().id();
+        Optional<SeatRepository.Holding> holding = seats.findByStudent(studentId);
+        if (holding.isPresent() && holding.get().subscriptionId().equals(subscriptionId)) {
+            return; // a repeated event or the saga gave the seat already
+        }
+        // One tutor at a time (INV-CLS-01): a seat left at a former tutor is freed first.
+        holding.ifPresent(old -> seats.save(seats.load(old.subscriptionId()).release(studentId)));
+        try {
+            seats.save(seats.load(subscriptionId).assign(studentId, now));
+        } catch (NoFreeSeatException full) {
+            log.warn("Every seat of tutor {} is taken; {} stays without a seat (docs/04 §5.8)", tutorId, studentId);
+        }
+        entitlements.recalculate(studentId, cause);
+    }
+
+    @Override
+    @Transactional
+    public void studentUnenrolled(UUID tutorId, UUID studentId, @Nullable UUID correlationId, UUID eventId) {
+        Optional<SeatRepository.Holding> holding =
+                seats.findByStudent(studentId).filter(found -> found.tutorId().equals(tutorId));
+        if (holding.isEmpty()) {
+            return;
+        }
+        subscriptions.lockById(holding.get().subscriptionId());
+        seats.save(seats.load(holding.get().subscriptionId()).release(studentId));
+        entitlements.recalculate(studentId, new Cause(correlationId, eventId));
     }
 
     @Override
