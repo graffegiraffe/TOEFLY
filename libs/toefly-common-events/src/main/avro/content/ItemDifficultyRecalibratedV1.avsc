@@ -1,0 +1,125 @@
+{
+  "type": "record",
+  "name": "ItemDifficultyRecalibratedV1",
+  "namespace": "com.toefly.events.content",
+  "doc": "Learner answers moved the difficulty of items of a set (toefly.content.item-difficulty-recalibrated.v1, docs/08 section 9.4).",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."
+    },
+    {
+      "name": "userId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "Always null: the event is not about a learner."
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "End-to-end chain identifier; equals ce_correlationid."
+    },
+    {
+      "name": "causationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "ce_id of the event that caused this one; equals ce_causationid."
+    },
+    {
+      "name": "itemSetId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "ItemSet; equals the partition key."
+    },
+    {
+      "name": "version",
+      "type": "int",
+      "doc": "ItemSet version the answers belong to."
+    },
+    {
+      "name": "taskType",
+      "type": "string",
+      "doc": "TaskType name."
+    },
+    {
+      "name": "difficultyB",
+      "type": "double",
+      "doc": "New mean difficulty of the set, logits."
+    },
+    {
+      "name": "items",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "RecalibratedItem",
+          "doc": "One recalibrated item.",
+          "fields": [
+            {
+              "name": "itemId",
+              "type": {
+                "type": "string",
+                "logicalType": "uuid"
+              },
+              "doc": "Item identifier."
+            },
+            {
+              "name": "ordinal",
+              "type": "int",
+              "doc": "Position in the set, from 1."
+            },
+            {
+              "name": "bOld",
+              "type": "double",
+              "doc": "Difficulty before the run."
+            },
+            {
+              "name": "bNew",
+              "type": "double",
+              "doc": "Difficulty after the run."
+            },
+            {
+              "name": "sampleSize",
+              "type": "int",
+              "doc": "Answers the estimate is based on."
+            }
+          ]
+        }
+      },
+      "doc": "Items whose difficulty changed."
+    }
+  ]
+}

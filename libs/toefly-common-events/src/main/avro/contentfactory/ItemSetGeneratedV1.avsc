@@ -1,0 +1,225 @@
+{
+  "type": "record",
+  "name": "ItemSetGeneratedV1",
+  "namespace": "com.toefly.events.contentfactory",
+  "doc": "A generated and validated ItemSet (toefly.content-factory.item-set-generated.v1); content-service stores it with recommendedStatus.",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."
+    },
+    {
+      "name": "userId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "Always null: the event is not about a learner."
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "End-to-end chain identifier; equals ce_correlationid."
+    },
+    {
+      "name": "causationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "ce_id of the event that caused this one; equals ce_causationid."
+    },
+    {
+      "name": "requestId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Request the set answers; equals the partition key."
+    },
+    {
+      "name": "jobId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "GenerationJob of content-factory."
+    },
+    {
+      "name": "slot",
+      "type": "int",
+      "doc": "Slot of the job, from 1."
+    },
+    {
+      "name": "origin",
+      "type": {
+        "type": "enum",
+        "name": "GenerationOrigin",
+        "namespace": "com.toefly.events.contentfactory",
+        "doc": "Who asked for the sets (docs/00-README.md section 5.4).",
+        "symbols": [
+          "UNKNOWN",
+          "PLANNING",
+          "COVERAGE",
+          "ADMIN",
+          "CLASSROOM"
+        ],
+        "default": "UNKNOWN"
+      },
+      "doc": "Source of the request."
+    },
+    {
+      "name": "itemSetId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Identifier of the new ItemSet, derived from requestId and slot."
+    },
+    {
+      "name": "taskType",
+      "type": "string",
+      "doc": "TaskType name."
+    },
+    {
+      "name": "section",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Section name."
+    },
+    {
+      "name": "examFormat",
+      "type": "string",
+      "doc": "TOEFL_2026."
+    },
+    {
+      "name": "cefr",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Target CEFR level of the set."
+    },
+    {
+      "name": "topic",
+      "type": "string",
+      "doc": "Topic of the set."
+    },
+    {
+      "name": "domain",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Topic domain such as LIFE_SCIENCE."
+    },
+    {
+      "name": "skills",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "default": [],
+      "doc": "Skill tags such as reading.inference."
+    },
+    {
+      "name": "payload",
+      "type": "string",
+      "doc": "JSON payload of the set by the schema of its task type (docs/03 section 4)."
+    },
+    {
+      "name": "items",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "GeneratedItem",
+          "doc": "One item of the generated set.",
+          "fields": [
+            {
+              "name": "ordinal",
+              "type": "int",
+              "doc": "Position in the set, from 1."
+            },
+            {
+              "name": "subskill",
+              "type": [
+                "null",
+                "string"
+              ],
+              "default": null,
+              "doc": "Subskill of the item."
+            },
+            {
+              "name": "b",
+              "type": [
+                "null",
+                "double"
+              ],
+              "default": null,
+              "doc": "Starting difficulty from text metrics; null for open tasks."
+            }
+          ]
+        }
+      },
+      "doc": "Items with their starting difficulty."
+    },
+    {
+      "name": "difficultyB",
+      "type": "double",
+      "doc": "Mean starting difficulty, logits."
+    },
+    {
+      "name": "recommendedStatus",
+      "type": "string",
+      "doc": "APPROVED or IN_REVIEW (docs/08 section 8.8)."
+    },
+    {
+      "name": "promptVersion",
+      "type": "string",
+      "doc": "Prompt key and version, promptKey@n."
+    },
+    {
+      "name": "modelId",
+      "type": "string",
+      "doc": "Model that wrote the set."
+    },
+    {
+      "name": "generation",
+      "type": "string",
+      "doc": "JSON of the generation block (docs/08 section 8.9)."
+    }
+  ]
+}
