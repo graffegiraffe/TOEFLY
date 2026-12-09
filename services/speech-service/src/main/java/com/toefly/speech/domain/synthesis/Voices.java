@@ -3,7 +3,9 @@ package com.toefly.speech.domain.synthesis;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -28,7 +30,46 @@ public final class Voices {
             "en-au", "en-AU-NatashaNeural",
             "en-ca", "en-CA-ClaraNeural");
 
+    /** Female and male voices of each accent for generated Listening (docs/12 stage 9, decision 11). */
+    private static final Map<String, List<String>> SPEAKERS = Map.of(
+            "US", List.of("en-US-JennyNeural", "en-US-GuyNeural"),
+            "UK", List.of("en-GB-SoniaNeural", "en-GB-RyanNeural"),
+            "AU", List.of("en-AU-NatashaNeural", "en-AU-WilliamNeural"),
+            "CA", List.of("en-CA-ClaraNeural", "en-CA-LiamNeural"));
+
+    private static final Set<String> MEN =
+            Set.of("en-US-GuyNeural", "en-GB-RyanNeural", "en-AU-WilliamNeural", "en-CA-LiamNeural");
+
+    private static final Pattern AZURE_VOICE = Pattern.compile("en-(US|GB|AU|CA)-[A-Z][a-z]+Neural");
+
     private Voices() {}
+
+    /** The voice of a speaker by accent and gender; US when the accent is unknown. */
+    public static String forSpeaker(@Nullable String accent, boolean woman) {
+        String key = accent == null ? "US" : accent.toUpperCase(Locale.ROOT).replace("GB", "UK");
+        List<String> pair = SPEAKERS.getOrDefault(key, SPEAKERS.get("US"));
+        return woman ? pair.getFirst() : pair.get(1);
+    }
+
+    /** Another voice of the same gender, for a second speaker who would otherwise sound the same. */
+    public static String another(String voice) {
+        boolean woman = !MEN.contains(voice);
+        return SPEAKERS.keySet().stream()
+                .sorted()
+                .map(accent -> forSpeaker(accent, woman))
+                .filter(candidate -> !candidate.equals(voice))
+                .findFirst()
+                .orElse(voice);
+    }
+
+    public static boolean woman(String voice) {
+        return !MEN.contains(voice);
+    }
+
+    /** The {@code voiceId} of a TTS ref when it names an English Azure neural voice, else {@code null}. */
+    public static @Nullable String named(@Nullable Object voiceId) {
+        return voiceId instanceof String voice && AZURE_VOICE.matcher(voice).matches() ? voice : null;
+    }
 
     public static String interviewer(UUID itemSetId) {
         return POOL.get(slot(itemSetId));
