@@ -32,6 +32,10 @@ public final class Week {
     public static final int MAX_AGENT_TASKS = 3;
     /** The load a day may reach with an extra task: the tolerance of a day (AC-04.03.1). */
     public static final double EXTRA_DAY_LOAD = 1.25;
+    /** The tutor approves a draft within 48 hours, or it goes out as it is (AC-04.08.3). */
+    public static final Duration APPROVAL_WINDOW = Duration.ofHours(48);
+    /** The draft of the next week is built at the local midnight after day 5 (AC-04.08.1). */
+    public static final int DRAFT_AFTER_DAY = 5;
 
     private final UUID id;
     private final UUID planId;
@@ -55,6 +59,7 @@ public final class Week {
     private List<UUID> rebalanceSkipped;
     private @Nullable LocalDate lastRolloverDate;
     private int version;
+    private Approval approval;
 
     public Week(
             UUID id,
@@ -126,6 +131,57 @@ public final class Week {
             int version,
             List<WeekTask> tasks,
             DraftInfo draft) {
+        this(
+                id,
+                planId,
+                userId,
+                weekNo,
+                status,
+                day1,
+                minutesPerDay,
+                mockExam,
+                weakTypes,
+                rationale,
+                generatedAt,
+                publishedAt,
+                completedAt,
+                closedOn,
+                closedBy,
+                rebalancedAt,
+                rebalanceCount,
+                rebalanceSkipped,
+                lastRolloverDate,
+                version,
+                tasks,
+                draft,
+                Approval.NONE);
+    }
+
+    /** A stored week with its approval by the tutor. */
+    public Week(
+            UUID id,
+            UUID planId,
+            UUID userId,
+            int weekNo,
+            WeekStatus status,
+            LocalDate day1,
+            int minutesPerDay,
+            boolean mockExam,
+            List<TaskType> weakTypes,
+            @Nullable String rationale,
+            Instant generatedAt,
+            @Nullable Instant publishedAt,
+            @Nullable Instant completedAt,
+            @Nullable LocalDate closedOn,
+            @Nullable WeekCloseReason closedBy,
+            @Nullable Instant rebalancedAt,
+            int rebalanceCount,
+            List<UUID> rebalanceSkipped,
+            @Nullable LocalDate lastRolloverDate,
+            int version,
+            List<WeekTask> tasks,
+            DraftInfo draft,
+            Approval approval) {
         if (weekNo < 1) {
             throw new IllegalArgumentException("weekNo must be positive");
         }
@@ -154,6 +210,7 @@ public final class Week {
         this.version = version;
         this.tasks = new ArrayList<>(tasks);
         this.draft = Objects.requireNonNull(draft);
+        this.approval = Objects.requireNonNull(approval);
     }
 
     /**
@@ -236,7 +293,8 @@ public final class Week {
      * review has drafted it yet. A week is drafted by the AI at most once.
      */
     public boolean redraftable() {
-        return status == WeekStatus.PUBLISHED
+        boolean waiting = status == WeekStatus.AWAITING_TUTOR_APPROVAL && !approval.tutorEdited();
+        return (status == WeekStatus.PUBLISHED || waiting)
                 && draft.source() == DraftSource.RULES
                 && tasks.stream().allMatch(task -> task.status() == WeekTaskStatus.PENDING && task.attemptId() == null);
     }
@@ -263,7 +321,156 @@ public final class Week {
         rationale = why;
         draft = info;
         generatedAt = now;
+        if (status != WeekStatus.AWAITING_TUTOR_APPROVAL) {
+            publishedAt = now; // a draft for the tutor keeps its deadline (AC-04.08.3)
+        }
+    }
+
+    // ---- the approval of the tutor (docs/03 §10.7, AC-04.08.1–04.08.3) ----
+
+    /**
+     * Holds a week composed by the rules for the tutor of the learner: it waits for approval for 48 hours and the
+     * learner does not see it (AC-04.08.1, AC-04.02.4).
+     */
+    public void awaitTutor(Instant now) {
+        if (status != WeekStatus.PUBLISHED || !tasks.stream().allMatch(WeekTask::untouched)) {
+            throw new IllegalStateException("Only a freshly composed week waits for the tutor");
+        }
+        status = WeekStatus.AWAITING_TUTOR_APPROVAL;
+        publishedAt = null;
+        approval = new Approval(now.plus(APPROVAL_WINDOW), false, false, null);
+    }
+
+    public boolean awaitingTutor() {
+        return status == WeekStatus.AWAITING_TUTOR_APPROVAL;
+    }
+
+    /** The tutor approves the draft; the week starts on {@code start} (AC-04.08.2). */
+    public void approve(LocalDate start, @Nullable String note, Instant now) {
+        requireAwaiting();
+        publishDraft(start, now);
+        approval = new Approval(approval.deadline(), false, approval.tutorEdited(), note);
+    }
+
+    /**
+     * The draft goes out without the tutor: its 48 hours are over or the learner left the tutor (AC-04.08.3,
+     * AC-22.07.2).
+     */
+    public void autoPublish(LocalDate start, Instant now) {
+        requireAwaiting();
+        publishDraft(start, now);
+        approval = new Approval(approval.deadline(), true, approval.tutorEdited(), approval.note());
+    }
+
+    /** The draft is due when its deadline has come. */
+    public boolean approvalDue(Instant now) {
+        return awaitingTutor() && approval.deadline() != null && !now.isBefore(approval.deadline());
+    }
+
+    private void publishDraft(LocalDate start, Instant now) {
+        if (tasks.isEmpty()) {
+            throw new WeekRuleException("week-not-editable", "A published week has at least one task (INV-WK-03)");
+        }
+        status = WeekStatus.PUBLISHED;
+        day1 = start;
         publishedAt = now;
+    }
+
+    /**
+     * A week that is not open yet starts on another day: the week before closed later or earlier than planned
+     * (AC-04.08.1). Tasks keep their day numbers.
+     */
+    public void startOn(LocalDate start) {
+        if (status != WeekStatus.AWAITING_TUTOR_APPROVAL && !(status.open() && lastRolloverDate == null)) {
+            throw new IllegalStateException("Week " + weekNo + " has started already");
+        }
+        day1 = start;
+    }
+
+    /**
+     * A task the tutor adds to a draft or to an open week (AC-04.08.2): not the same set twice, on day 1–10.
+     */
+    public WeekTask addTutorTask(WeekTask task, int dayNo) {
+        requireTutorEditable();
+        if (task.origin() != TaskOrigin.TUTOR) {
+            throw new IllegalArgumentException("A task of the tutor has the origin TUTOR");
+        }
+        requireDay(dayNo);
+        if (task.refId() != null
+                && tasks.stream().anyMatch(other -> task.refId().equals(other.refId()))) {
+            throw new WeekRuleException("item-set-already-in-week", "The set is already in week " + weekNo);
+        }
+        task.moveTo(dayNo);
+        tasks.add(task);
+        DayDistributor.order(tasks);
+        tutorEdited();
+        return task;
+    }
+
+    /**
+     * The tutor removes a task: from a draft it disappears, from a published week it is skipped with the reason TUTOR
+     * and leaves the progress; a task the learner started or did stays (AC-04.08.2, AC-04.02.3).
+     */
+    public void removeByTutor(UUID taskId) {
+        WeekTask task = task(taskId);
+        requireTutorEditable();
+        if (!task.untouched()) {
+            throw new WeekRuleException("week-task-started", "The student has already started this task");
+        }
+        if (awaitingTutor()) {
+            if (tasks.size() == 1) {
+                throw new WeekRuleException("week-not-editable", "A draft keeps at least one task (INV-WK-03)");
+            }
+            tasks.remove(task);
+            DayDistributor.order(tasks);
+        } else {
+            task.skip(WeekTaskSkipReason.TUTOR);
+        }
+        tutorEdited();
+    }
+
+    /** The tutor moves a task, writes a note on it or changes the link of an external resource. */
+    public WeekTask tutorPatch(UUID taskId, @Nullable Integer dayNo, @Nullable String note, @Nullable String url) {
+        WeekTask task = task(taskId);
+        requireTutorEditable();
+        if (url != null && task.kind() != WeekTaskKind.EXTERNAL_RESOURCE) {
+            throw new WeekRuleException("validation-failed", "Only an external resource has a resourceUrl");
+        }
+        if (dayNo != null) {
+            requireDay(dayNo);
+            task.moveTo(dayNo);
+            DayDistributor.order(tasks);
+        }
+        if (note != null) {
+            task.annotate(note.isBlank() ? null : note);
+        }
+        if (url != null) {
+            task.relink(url);
+        }
+        tutorEdited();
+        return task;
+    }
+
+    private void tutorEdited() {
+        approval = new Approval(approval.deadline(), approval.autoPublished(), true, approval.note());
+    }
+
+    private void requireTutorEditable() {
+        if (!awaitingTutor() && !status.open()) {
+            throw new WeekRuleException("week-not-editable", "Week " + weekNo + " is " + status);
+        }
+    }
+
+    private void requireAwaiting() {
+        if (!awaitingTutor()) {
+            throw new WeekRuleException("week-not-editable", "Week " + weekNo + " is " + status);
+        }
+    }
+
+    private static void requireDay(int dayNo) {
+        if (dayNo < 1 || dayNo > MAX_DAYS) {
+            throw new WeekRuleException("validation-failed", "dayIndex must be 1 to 10");
+        }
     }
 
     // ---- days and progress ----
@@ -745,6 +952,10 @@ public final class Week {
 
     public int version() {
         return version;
+    }
+
+    public Approval approval() {
+        return approval;
     }
 
     /** Called by the repository after a write, so the next write of the same instance checks the new version. */

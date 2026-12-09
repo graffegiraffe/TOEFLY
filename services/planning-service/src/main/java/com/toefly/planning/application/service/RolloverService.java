@@ -94,6 +94,7 @@ public class RolloverService implements RolloverUseCase {
                     closed = true;
                     break;
                 }
+                lifecycle.dayStarted(plan, week, date, midnight);
                 week.rebalance(date, midnight, false)
                         .filter(rebalance -> !rebalance.skipped().isEmpty())
                         .ifPresent(rebalance -> events.weekRebalanced(week, rebalance, midnight, Cause.none()));

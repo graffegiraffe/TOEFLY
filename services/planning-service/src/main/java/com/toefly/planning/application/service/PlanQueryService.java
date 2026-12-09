@@ -51,8 +51,12 @@ public class PlanQueryService implements PlanQueryUseCase {
             return List.of();
         }
         StudyPlan plan = found.get();
-        Map<Integer, Week> composed =
-                weeks.findByPlan(plan.id()).stream().collect(Collectors.toMap(Week::weekNo, Function.identity()));
+        return slots(plan, weeks.findByPlan(plan.id()), false);
+    }
+
+    /** The gallery of a plan; {@code drafts} shows the weeks that wait for the tutor too (AC-04.02.4). */
+    static List<WeekSlot> slots(StudyPlan plan, List<Week> planWeeks, boolean drafts) {
+        Map<Integer, Week> composed = planWeeks.stream().collect(Collectors.toMap(Week::weekNo, Function.identity()));
         List<WeekSlot> slots = new ArrayList<>();
         LocalDate start = plan.startDate();
         for (int weekNo = 1; weekNo <= plan.weeksTotal(); weekNo++) {
@@ -61,7 +65,7 @@ public class PlanQueryService implements PlanQueryUseCase {
                 start = week.day1();
             }
             LocalDate end = week != null && week.closedOn() != null ? week.closedOn() : start.plusDays(6);
-            boolean visible = week != null && week.status().visibleToStudent();
+            boolean visible = week != null && (week.status().visibleToStudent() || (drafts && week.awaitingTutor()));
             slots.add(new WeekSlot(weekNo, start, end, plan.mockExamWeek(weekNo), visible ? week : null));
             start = end.plusDays(1);
         }
@@ -101,13 +105,14 @@ public class PlanQueryService implements PlanQueryUseCase {
         Optional<StudyPlan> found = plans.findByUser(userId);
         if (found.isEmpty()) {
             LocalDate day = date != null ? date : LocalDate.now(clock);
-            return new Today(day, null, List.of(), List.of(), List.of(), 0);
+            return new Today(day, null, List.of(), List.of(), List.of(), 0, false);
         }
         StudyPlan plan = found.get();
         LocalDate day = date != null ? date : LearnerCalendar.today(clock.instant(), plan.timezone());
         Optional<Week> current = current(plan, day);
         if (current.isEmpty()) {
-            return new Today(day, null, List.of(), List.of(), List.of(), plan.minutesPerDay());
+            boolean waiting = weeks.findByPlan(plan.id()).stream().anyMatch(Week::awaitingTutor);
+            return new Today(day, null, List.of(), List.of(), List.of(), plan.minutesPerDay(), waiting);
         }
         Week week = current.get();
         List<WeekTask> overdue = week.overdue(day);
@@ -119,7 +124,7 @@ public class PlanQueryService implements PlanQueryUseCase {
                     .limit(GET_AHEAD)
                     .toList();
         }
-        return new Today(day, week, overdue, planned, ahead, week.minutesPerDay());
+        return new Today(day, week, overdue, planned, ahead, week.minutesPerDay(), false);
     }
 
     @Override

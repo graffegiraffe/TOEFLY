@@ -23,7 +23,8 @@ import org.springframework.stereotype.Service;
  * never waits for the review. When {@code weekly-review-generated} arrives and that next week is still untouched
  * (published, no task started, drafted by the rules), WeekGenerator drafts it again from the focus of the review and
  * the learner model; the week keeps its id and dates and is published again. A week that has started, or that a
- * review drafted already, stays as it is.
+ * review drafted already, stays as it is. A draft that waits for the tutor is drafted again while the tutor has not
+ * changed it; its deadline stays.
  */
 @Service
 public class NextWeekDraftService implements DraftNextWeekUseCase {
@@ -78,7 +79,11 @@ public class NextWeekDraftService implements DraftNextWeekUseCase {
             }
             fresh.redraft(generated.tasks(), generated.laidOut(), generated.rationale(), generated.info(), now);
             weeks.update(fresh);
-            events.weekPublished(fresh, cause);
+            if (fresh.awaitingTutor()) {
+                events.weekAwaitingApproval(fresh, cause); // the deadline of the tutor stays (AC-04.08.3)
+            } else {
+                events.weekPublished(fresh, cause);
+            }
         });
     }
 

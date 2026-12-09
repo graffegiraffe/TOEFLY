@@ -134,6 +134,8 @@ class PlanningComponentIT {
     /** Topics the listeners consume; Topics creates them with their retry and dead-letter topics. */
     static final List<String> CONSUMED = List.of(
             "toefly.assessment.submission-evaluated.v1",
+            "toefly.classroom.student-enrolled.v1",
+            "toefly.classroom.student-unenrolled.v1",
             "toefly.content.item-set-hidden.v1",
             "toefly.content.item-set-published.v1",
             "toefly.mockexam.exam-completed.v1",

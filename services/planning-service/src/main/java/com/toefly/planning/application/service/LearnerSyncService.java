@@ -6,6 +6,7 @@ import com.toefly.planning.application.port.out.ItemSetCatalogPort.CatalogEntry;
 import com.toefly.planning.application.port.out.LearnerModelPort;
 import com.toefly.planning.application.port.out.LearnerSignalPort;
 import com.toefly.planning.application.port.out.StudyPlanRepository;
+import com.toefly.planning.application.port.out.TutorLinkPort;
 import com.toefly.planning.application.port.out.WeekRepository;
 import com.toefly.planning.domain.learner.LearnerModelView;
 import com.toefly.planning.domain.week.TaskType;
@@ -25,18 +26,21 @@ public class LearnerSyncService implements SyncLearnerUseCase {
     private final StudyPlanRepository plans;
     private final WeekRepository weeks;
     private final LearnerModelPort models;
+    private final TutorLinkPort links;
 
     public LearnerSyncService(
             LearnerSignalPort signals,
             ItemSetCatalogPort catalog,
             StudyPlanRepository plans,
             WeekRepository weeks,
-            LearnerModelPort models) {
+            LearnerModelPort models,
+            TutorLinkPort links) {
         this.signals = signals;
         this.catalog = catalog;
         this.plans = plans;
         this.weeks = weeks;
         this.models = models;
+        this.links = links;
     }
 
     @Override
@@ -77,5 +81,6 @@ public class LearnerSyncService implements SyncLearnerUseCase {
         plans.deleteByUser(userId);
         signals.deleteByUser(userId);
         models.deleteByUser(userId);
+        links.deleteByStudent(userId);
     }
 }
