@@ -74,8 +74,10 @@ jobs:
           distribution: temurin
           java-version: "21"
       # A Maven cache per job (docs/09-infrastructure.md §8.1): with one shared key the first finished job saved only its
-      # own dependencies, and without a fallback key a pom change emptied the repository of every job.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # own dependencies, and without a fallback key a pom change emptied the repository of every job. Only develop
+      # saves it: pull requests and main read the caches of the default branch; 15 caches per ref take 4.6 of 10 GB.
+      - id: maven-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.m2/repository
@@ -87,6 +89,13 @@ jobs:
       # -am also builds the libraries; their Kafka, Debezium and Apicurio ITs (about 2 of the 3-5 minutes) run in ci-libs.
       - name: Verify ${{ matrix.service }}
         run: ./mvnw -B -ntp -pl services/${{ matrix.service }} -am verify -Dtoefly.skipLibITs
+      - if: github.ref == 'refs/heads/develop' && steps.maven-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: ${{ steps.maven-cache.outputs.cache-primary-key }}
       - if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
