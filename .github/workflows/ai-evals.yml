@@ -1,7 +1,7 @@
 name: ai-evals
 
-# Evals of the AI workers (docs/06-ai-agent.md §7.4): WritingGrader, SpeakingGrader (phase 6), and Toefly Tutor
-# (chat and weekly review). Until the private bucket of phase 13 exists, author drafts and the Speaking datasets (TST
+# Evals of the AI workers (docs/06-ai-agent.md §7.4): WritingGrader, SpeakingGrader (phase 6), Toefly Tutor
+# (chat and weekly review) and the item generation of content-factory (phase 9). Until the private bucket of phase 13 exists, author drafts and the Speaking datasets (TST
 # texts) stay local, so the offline Speaking run is skipped in CI; reports without texts are in the repo. On a pull request this workflow replays reports: prompts /
 # Speaking thresholds must match, and metrics must equal the ones recomputed from per-case results. Writing thresholds
 # are warnings while gold comes from an AI rater; Speaking thresholds block (docs/12 phase 6 decision 15).
@@ -16,6 +16,9 @@ on:
       - "services/assessment-service/src/main/resources/speaking-thresholds.yaml"
       - "services/assessment-service/src/evals/**"
       - "services/tutor-agent-service/src/evals/**"
+      - "services/content-factory/src/evals/**"
+      - "services/content-factory/src/main/java/**/application/service/GenerationPipeline.java"
+      - "services/content-factory/src/main/java/**/domain/rules/**"
       - "services/tutor-agent-service/src/main/java/**/application/service/ChatService.java"
       - "evals/manifest.json"
       - "evals/data/speaking-*.jsonl"
@@ -69,10 +72,16 @@ jobs:
         run: >-
           ./mvnw -B -ntp -Pevals -pl services/tutor-agent-service -am test
           -Dtest=TutorEvalReplayTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Replay the eval report of the item generation
+        if: always()
+        run: >-
+          ./mvnw -B -ntp -Pevals -pl services/content-factory -am test
+          -Dtest=ItemGenerationReplayTest -Dsurefire.failIfNoSpecifiedTests=false
       - name: Summary
         if: always()
         run: |
-          for summary in services/assessment-service/target/evals-summary.md services/tutor-agent-service/target/evals-summary.md; do
+          for summary in services/assessment-service/target/evals-summary.md services/tutor-agent-service/target/evals-summary.md \
+            services/content-factory/target/evals-summary.md; do
             if [ -f "$summary" ]; then cat "$summary" >> "$GITHUB_STEP_SUMMARY"; fi
           done
       - name: Comment on the pull request
@@ -83,7 +92,7 @@ jobs:
         run: |
           summary=target-evals-summary.md
           cat services/assessment-service/target/evals-summary.md services/tutor-agent-service/target/evals-summary.md \
-            > "$summary" 2>/dev/null || true
+            services/content-factory/target/evals-summary.md > "$summary" 2>/dev/null || true
           [ -s "$summary" ] || exit 0
           gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$summary" --edit-last \
             || gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$summary"
