@@ -85,6 +85,7 @@ class GatewayComponentIT {
         registry.add("spring.data.redis.port", () -> VALKEY.getMappedPort(6379));
         registry.add("toefly.gateway.services.profile-service", () -> "http://localhost:" + PROFILE.port());
         registry.add("toefly.gateway.services.tutor-agent-service", () -> "http://localhost:" + TUTOR_AGENT.port());
+        registry.add("toefly.gateway.services.notification-service", () -> "http://localhost:" + PROFILE.port());
         // The cluster value (docs/10 §4.2); local runs use Lax.
         registry.add("toefly.gateway.session.same-site", () -> "Strict");
         registry.add("toefly.gateway.rate-limits.STUDENT_PRO.GENERAL.replenish-rate", () -> "0.5");
@@ -165,6 +166,21 @@ class GatewayComponentIT {
                 .isEqualTo(401)
                 .jsonPath("$.requestId")
                 .exists();
+    }
+
+    @Test
+    @DisplayName("AC-19.07.4 the unsubscribe link of an email reaches notification-service without a session")
+    void unsubscribeIsPublic() {
+        DOWNSTREAM.set(null);
+        client.post()
+                .uri("/api/v1/notification-unsubscriptions/abc.def")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .bodyValue("List-Unsubscribe=One-Click")
+                .exchange()
+                .expectStatus()
+                .isOk();
+        assertThat(DOWNSTREAM.get()).isNotNull();
+        client.get().uri("/api/v1/notifications").exchange().expectStatus().isUnauthorized();
     }
 
     @Test

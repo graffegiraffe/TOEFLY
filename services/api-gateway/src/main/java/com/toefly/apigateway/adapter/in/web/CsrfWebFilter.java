@@ -23,6 +23,7 @@ import reactor.core.publisher.Mono;
 public class CsrfWebFilter implements WebFilter {
 
     static final String HEADER = "X-CSRF-Token";
+    static final String UNSUBSCRIBE = "/api/v1/notification-unsubscriptions/";
     private static final Set<HttpMethod> SAFE = Set.of(HttpMethod.GET, HttpMethod.HEAD, HttpMethod.OPTIONS);
 
     private final String webOrigin;
@@ -35,8 +36,11 @@ public class CsrfWebFilter implements WebFilter {
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        String path = exchange.getRequest().getPath().value();
+        // The one-click unsubscribe carries its own signed token and works without the app (RFC 8058).
         if (SAFE.contains(exchange.getRequest().getMethod())
-                || exchange.getRequest().getPath().value().startsWith("/internal/")) {
+                || path.startsWith("/internal/")
+                || path.startsWith(UNSUBSCRIBE)) {
             return chain.filter(exchange);
         }
         return exchange.getPrincipal()
