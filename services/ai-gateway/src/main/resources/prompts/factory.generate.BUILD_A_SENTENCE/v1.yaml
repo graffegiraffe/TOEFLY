@@ -35,6 +35,6 @@ user: |
   Topics to avoid: $avoidTopics$
   Variation seed: $seed$
   Problems of the previous attempt: $feedback$
-params: { temperature: 0.8, maxOutputTokens: 4500, reasoningEffort: medium }
+params: { temperature: 0.8, maxOutputTokens: 4000, reasoningEffort: low }
 maxInputTokens: 7000
 evalSuite: item-generation

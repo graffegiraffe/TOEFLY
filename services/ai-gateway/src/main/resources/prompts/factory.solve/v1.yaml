@@ -23,6 +23,6 @@ user: |
 
   Questions:
   $questions$
-params: { temperature: 0.0, maxOutputTokens: 2500, reasoningEffort: high }
+params: { temperature: 0.0, maxOutputTokens: 3500, reasoningEffort: medium }
 maxInputTokens: 5000
 evalSuite: solver
