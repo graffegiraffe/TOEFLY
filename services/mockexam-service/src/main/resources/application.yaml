@@ -26,6 +26,17 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8180/realms/toefly
+      client:
+        registration:
+          svc-mockexam-service:
+            provider: keycloak
+            client-id: svc-mockexam-service
+            client-secret: ${SVC_MOCKEXAM_SERVICE_SECRET:svc-mockexam-service-local}
+            authorization-grant-type: client_credentials
+            scope: internal
+        provider:
+          keycloak:
+            token-uri: http://localhost:8180/realms/toefly/protocol/openid-connect/token
   mvc:
     problemdetails:
       enabled: true
@@ -37,6 +48,11 @@ toefly:
   events:
     registry-url: http://localhost:8380/apis/registry/v3
     auto-register: false
+  mockexam:
+    practice-url: http://localhost:8084
+    # Multiplier of module timers (docs/12 stage 7, decision 3); 1.0 is the ETS timing.
+    timer-scale: 1.0
+    demo-forms: false
 
 management:
   opentelemetry:
@@ -61,6 +77,17 @@ spring:
 toefly:
   events:
     auto-register: true
+
+---
+# Demo profile (docs/12 §9.1): faster module timers and the short diagnostic of 3 questions per section.
+spring:
+  config:
+    activate:
+      on-profile: demo
+toefly:
+  mockexam:
+    timer-scale: 0.25
+    demo-forms: true
 
 ---
 spring:
