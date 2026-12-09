@@ -70,6 +70,6 @@ cat <<NEXT
 services/$name is ready (port $port, database $db).
   Build and test:  ./mvnw -pl services/$name -am verify
   Run:             ./mvnw -pl services/$name spring-boot:run -Dspring-boot.run.profiles=local
-  Register its outbox connector after the first start (Flyway creates the publication):
-                   docker compose -f infra/compose/compose.yaml run --rm connect-init
+  Outbox connector: connect-init registers it within 15 s and starts it once Flyway created the publication;
+                   docker compose -f infra/compose/compose.yaml logs connect-init
 NEXT

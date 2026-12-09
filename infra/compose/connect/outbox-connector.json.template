@@ -14,7 +14,7 @@
   "table.include.list": "public.outbox_event",
   "tombstones.on.delete": "false",
   "heartbeat.interval.ms": "60000",
-  "snapshot.mode": "no_data",
+  "snapshot.mode": "when_needed",
   "transforms": "dropHeartbeat,outbox,ceContentType",
   "transforms.dropHeartbeat.type": "org.apache.kafka.connect.transforms.Filter",
   "transforms.dropHeartbeat.predicate": "isHeartbeat",
