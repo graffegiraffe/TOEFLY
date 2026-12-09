@@ -2,10 +2,10 @@ name: ci-services
 
 on:
   pull_request:
-    paths: ["services/**", "libs/**", "tools/service-archetype/**", "pom.xml", ".mvn/**"]
+    paths: ["services/**", "libs/**", "pom.xml", ".mvn/**", ".github/workflows/ci-services.yml"]
   push:
     branches: [develop, main]
-    paths: ["services/**", "libs/**", "tools/service-archetype/**", "pom.xml", ".mvn/**"]
+    paths: ["services/**", "libs/**", "pom.xml", ".mvn/**", ".github/workflows/ci-services.yml"]
 
 permissions: {}
 
@@ -36,6 +36,7 @@ jobs:
               - 'libs/**'
               - 'pom.xml'
               - '.mvn/**'
+              - '.github/workflows/ci-services.yml'
             # Consumers read the contracts of their producers (ADR-0031), so a changed contract rebuilds every service.
             contracts:
               - 'services/*/src/test/resources/contracts/**'

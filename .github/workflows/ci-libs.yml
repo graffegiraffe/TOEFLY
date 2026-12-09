@@ -2,10 +2,12 @@ name: ci-libs
 
 on:
   pull_request:
-    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "infra/compose/connect/**", "pom.xml", ".mvn/**"]
+    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "infra/compose/connect/**", "pom.xml", ".mvn/**",
+            ".github/workflows/ci-libs.yml"]
   push:
     branches: [develop, main]
-    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "infra/compose/connect/**", "pom.xml", ".mvn/**"]
+    paths: ["libs/**", "tools/**", "infra/keycloak/extensions/**", "infra/compose/connect/**", "pom.xml", ".mvn/**",
+            ".github/workflows/ci-libs.yml"]
 
 permissions: {}
 

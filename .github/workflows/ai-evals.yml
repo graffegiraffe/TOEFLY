@@ -19,6 +19,7 @@ on:
       - "services/tutor-agent-service/src/main/java/**/application/service/ChatService.java"
       - "evals/manifest.json"
       - "evals/data/speaking-*.jsonl"
+      - ".github/workflows/ai-evals.yml"
   workflow_dispatch:
 
 permissions: {}
