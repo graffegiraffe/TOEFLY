@@ -85,7 +85,8 @@ jobs:
           restore-keys: |
             maven-archetype-
             maven-
+      # The ITs of the libraries run in the libs job.
       - name: Generate a service from the archetype and verify it
         run: |
           tools/new-service.sh archetype-check 8098
-          ./mvnw -B -ntp -pl services/archetype-check -am verify
+          ./mvnw -B -ntp -pl services/archetype-check -am verify -Dtoefly.skipLibITs
