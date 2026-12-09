@@ -3,7 +3,13 @@ import { createFileRoute, Link, notFound, useNavigate } from '@tanstack/react-ro
 import { ArrowLeft } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { pendingApprovalsQuery, studentQuery, studentWeeksQuery, useEndEnrollment } from '@/api/classroom';
+import {
+  pendingApprovalsQuery,
+  studentQuery,
+  studentSubmissionsQuery,
+  studentWeeksQuery,
+  useEndEnrollment,
+} from '@/api/classroom';
 import { WeekStatus } from '@/api/generated/planning';
 import { AutoPublishCountdown } from '@/components/classroom/countdown';
 import { WorkspaceGate } from '@/components/classroom/workspace-gate';
@@ -13,6 +19,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ConfirmDialog } from '@/components/writing/confirm-dialog';
 import { cn } from '@/lib/cn';
 import { isTutor, problemFrom } from '@/lib/classroom';
+import { isSpeakingType } from '@/lib/speaking';
 
 export const Route = createFileRoute('/_auth/_app/tutor/students/$studentId/')({
   beforeLoad: ({ context }) => {
@@ -23,9 +30,9 @@ export const Route = createFileRoute('/_auth/_app/tutor/students/$studentId/')({
   component: () => <WorkspaceGate>{() => <StudentCard />}</WorkspaceGate>,
 });
 
-type Tab = 'weeks';
+type Tab = 'weeks' | 'submissions';
 
-/** Student card (docs/07 §5.22, US-22.06): weeks with the draft timer, "Remove student". */
+/** Student card (docs/07 §5.22, US-22.06): weeks with the draft timer, submissions, "Remove student". */
 function StudentCard() {
   const { t, i18n } = useTranslation();
   const { studentId } = Route.useParams();
@@ -68,7 +75,7 @@ function StudentCard() {
         </Button>
       </header>
       <div className="flex gap-1" role="tablist" aria-label={t('classroom.student.tabs')}>
-        {(['weeks'] as const).map((value) => (
+        {(['weeks', 'submissions'] as const).map((value) => (
           <button
             key={value}
             type="button"
@@ -84,7 +91,7 @@ function StudentCard() {
           </button>
         ))}
       </div>
-      {tab === 'weeks' && <Weeks studentId={studentId} />}
+      {tab === 'weeks' ? <Weeks studentId={studentId} /> : <Submissions studentId={studentId} />}
       {remove.isError && <p className="text-body text-danger">{t('errors.generic')}</p>}
       <ConfirmDialog
         open={confirming}
@@ -149,6 +156,50 @@ function Weeks({ studentId }: { studentId: string }) {
               </li>
             );
           })}
+      </ul>
+    </Card>
+  );
+}
+
+function Submissions({ studentId }: { studentId: string }) {
+  const { t, i18n } = useTranslation();
+  const submissions = useQuery(studentSubmissionsQuery(studentId));
+  const date = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' });
+  if (submissions.isPending) {
+    return <div className="h-40 animate-pulse rounded-xl bg-surface-sunken" aria-busy="true" />;
+  }
+  if (submissions.isError) {
+    return <EmptyState title={t('errors.generic')} />;
+  }
+  const writing = submissions.data.filter(
+    (submission) => !isSpeakingType(submission.taskType) && submission.status !== 'DRAFT',
+  );
+  if (writing.length === 0) {
+    return <EmptyState title={t('classroom.student.noSubmissions')} />;
+  }
+  return (
+    <Card className="p-0">
+      <ul>
+        {writing.map((submission) => (
+          <li key={submission.id} className="border-b border-border last:border-b-0">
+            <Link
+              to="/tutor/students/$studentId/submissions/$submissionId"
+              params={{ studentId, submissionId: submission.id }}
+              className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-surface-sunken"
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold text-ink">{t(`practice.taskType.${submission.taskType}`)}</span>
+                <span className="text-caption text-ink-muted">
+                  {date.format(submission.createdAt)} ·{' '}
+                  {t('classroom.student.attempt', { number: submission.currentVersionNo })}
+                </span>
+              </span>
+              {submission.latestScore != null && (
+                <span className="font-semibold tabular-nums text-ink">{submission.latestScore.toFixed(1)}</span>
+              )}
+            </Link>
+          </li>
+        ))}
       </ul>
     </Card>
   );
