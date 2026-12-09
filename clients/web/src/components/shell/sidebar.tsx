@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { GlassPanel } from '@/components/ui/card';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Logo } from '@/components/ui/logo';
 import { navFor, SETTINGS_NAV, type NavItem } from './navigation';
 
@@ -71,6 +72,7 @@ export function Sidebar({ roles, displayName, onSignOut }: SidebarProps) {
         )}
       </nav>
       <div className="min-h-3 flex-1" />
+      <NotificationBell />
       <NavLink item={SETTINGS_NAV} />
       <div className="mt-1 flex items-center gap-2.5 border-t border-[var(--glass-stroke)] px-2.5 pt-2.5 text-caption">
         <span className="grid size-7 flex-none place-items-center rounded-full bg-accent-soft text-[12px] font-semibold text-accent-on-soft">

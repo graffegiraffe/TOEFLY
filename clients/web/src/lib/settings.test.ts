@@ -14,6 +14,7 @@ describe('docs/07 §5.19 settings tabs', () => {
       'profile',
       'goal',
       'schedule',
+      'notifications',
       'learning',
       'tutor',
       'appearance',
@@ -22,6 +23,7 @@ describe('docs/07 §5.19 settings tabs', () => {
       'billing',
     ]);
     expect(settingsTabsFor(['TUTOR'])).not.toContain('goal');
+    expect(settingsTabsFor(['TUTOR'])).toContain('notifications');
     expect(settingsTabsFor(['TUTOR'])).not.toContain('schedule');
     expect(settingsTabsFor(['TUTOR'])).not.toContain('tutor');
     expect(settingsTabsFor(['STUDENT', 'TUTOR'])).not.toContain('tutor');

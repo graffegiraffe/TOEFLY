@@ -84,6 +84,13 @@ import {
   Configuration as ContentFactoryConfiguration,
   GenerationApi as ContentFactoryGenerationApi,
 } from './generated/contentfactory';
+import {
+  Configuration as NotificationConfiguration,
+  DevicesApi as NotificationDevicesApi,
+  NotificationsApi as NotificationFeedApi,
+  PreferencesApi as NotificationPreferencesApi,
+  UnsubscribeApi as NotificationUnsubscribeApi,
+} from './generated/notification';
 import { reportRefusal } from '@/lib/paywall';
 import { API_URL } from './config';
 import { currentCsrfToken } from './session';
@@ -209,7 +216,18 @@ const classroomConfiguration = new ClassroomConfiguration({
   middleware: [csrfMiddleware, paywallMiddleware],
 });
 
+// notification-service.yaml keeps its paths relative to /api/v1 (docs/05 §6.13).
+const notificationConfiguration = new NotificationConfiguration({
+  basePath: `${API_URL}/api/v1`,
+  credentials: 'include',
+  middleware: [csrfMiddleware, paywallMiddleware],
+});
+
 export const api = {
+  notifications: new NotificationFeedApi(notificationConfiguration),
+  notificationPreferences: new NotificationPreferencesApi(notificationConfiguration),
+  devices: new NotificationDevicesApi(notificationConfiguration),
+  unsubscribe: new NotificationUnsubscribeApi(notificationConfiguration),
   generation: new ContentFactoryGenerationApi(contentFactoryConfiguration),
   examSessions: new MockExamSessionsApi(mockExamConfiguration),
   examResults: new MockExamResultsApi(mockExamConfiguration),
