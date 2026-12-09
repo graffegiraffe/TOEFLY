@@ -1,5 +1,14 @@
 import { OnboardingStep } from '@/api/generated';
-import { examDateError, isExamSoon, isoDate, nextStep, previousStep, resumeStep, stepNumber } from './onboarding';
+import {
+  examDateError,
+  isExamSoon,
+  isoDate,
+  needsOnboarding,
+  nextStep,
+  previousStep,
+  resumeStep,
+  stepNumber,
+} from './onboarding';
 
 describe('onboarding steps', () => {
   it('AC-02.04.2 resumes at the first unfilled step', () => {
@@ -36,5 +45,17 @@ describe('exam date', () => {
 
   it('formats local dates', () => {
     expect(isoDate(new Date(2026, 0, 9))).toBe('2026-01-09');
+  });
+});
+
+describe('who fills the onboarding', () => {
+  it('AC-02.04.1: a learner until it is completed', () => {
+    expect(needsOnboarding(['STUDENT'], 'IN_PROGRESS')).toBe(true);
+    expect(needsOnboarding(['STUDENT'], 'COMPLETED')).toBe(false);
+  });
+
+  it('AC-22.01.1: never a tutor account, although every account is also a STUDENT', () => {
+    expect(needsOnboarding(['STUDENT', 'TUTOR'], 'NOT_STARTED')).toBe(false);
+    expect(needsOnboarding(['ADMIN'], undefined)).toBe(false);
   });
 });
