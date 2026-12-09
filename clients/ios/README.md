@@ -45,6 +45,11 @@ cd clients/ios && xcodebuild test -project Toefly.xcodeproj -scheme Toefly -dest
 
 ToeflyKit also builds and tests on Linux with Swift 6.4 ([swiftly](https://www.swift.org/install/linux/)): the
 Keychain store and CryptoKit stay Apple-only behind `#if canImport`, and Linux uses `FoundationNetworking` and a small
+SHA-256 for PKCE. The app and the UI tests need Xcode; `ci-ios.yml` also runs on pushes of `feat/12*` branches and
+keeps the UI test screenshots as the `ios-screenshots` artifact (`gh run download <run> -n ios-screenshots`).
+
+ToeflyKit also builds and tests on Linux with Swift 6.4 ([swiftly](https://www.swift.org/install/linux/)): the
+Keychain store and CryptoKit stay Apple-only behind `#if canImport`, and Linux uses `FoundationNetworking` and a small
 SHA-256 for PKCE.
 
 After changing `project.yml`, run `xcodegen generate`; after changing a color token, run
