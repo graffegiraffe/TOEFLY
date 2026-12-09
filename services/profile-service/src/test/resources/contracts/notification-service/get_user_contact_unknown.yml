@@ -1,0 +1,9 @@
+name: get_user_contact_unknown
+description: an unknown or deleted user has no address; notification-service fails the email (docs/05 §9.2)
+request:
+  method: GET
+  url: /internal/v1/users/00000000-0000-4000-8000-000000000404/contact
+  headers:
+    Authorization: Bearer service-token
+response:
+  status: 404
