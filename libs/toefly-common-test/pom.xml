@@ -89,4 +89,20 @@
             <optional>true</optional>
         </dependency>
     </dependencies>
+
+    <profiles>
+        <!-- The service jobs of ci-services build this module with -am and skip its two-minute Kafka, Debezium and
+             Apicurio ITs, which ci-libs runs (docs/09-infrastructure.md §8.2). -->
+        <profile>
+            <id>skip-lib-its</id>
+            <activation>
+                <property>
+                    <name>toefly.skipLibITs</name>
+                </property>
+            </activation>
+            <properties>
+                <skipITs>true</skipITs>
+            </properties>
+        </profile>
+    </profiles>
 </project>
