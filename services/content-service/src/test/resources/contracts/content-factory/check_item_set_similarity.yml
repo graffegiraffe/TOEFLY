@@ -1,0 +1,21 @@
+name: check_item_set_similarity
+description: content-factory measures how close a generated text is to the bank before it goes further (docs/08 §8.7, docs/12 stage 9 decision 6)
+request:
+  method: POST
+  url: /internal/v1/item-sets/similarity-check
+  headers:
+    Authorization: Bearer service-token
+    Content-Type: application/json
+  body:
+    taskType: READ_DAILY_LIFE
+    text: "Note: The campus shuttle leaves the main gate every twenty minutes and stops at the science library before it returns."
+    excludeItemSetIds: []
+response:
+  status: 200
+  body:
+    nearest: []
+    longestCommonRunWords: 19
+  matchers:
+    body:
+      - path: $.maxNgramOverlap
+        type: by_type

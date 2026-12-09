@@ -87,6 +87,11 @@ final class CatalogMapper {
     }
 
     /** The title of the stimulus of a payload, else the fallback (the topic of the set). */
+    /** A stored payload as a JSON object for the DTOs. */
+    static Map<String, Object> payload(String payload) {
+        return JSON.convertValue(JSON.readTree(payload), new TypeReference<Map<String, Object>>() {});
+    }
+
     static String stimulusTitle(String payload, String fallback) {
         JsonNode title = JSON.readTree(payload).path("stimulus").path("title");
         return title.isString() && !title.asString().isBlank() ? title.asString() : fallback;
@@ -130,7 +135,9 @@ final class CatalogMapper {
                 .etsNormSeconds(s.etsNormSeconds())
                 .status(ItemStatus.fromValue(s.status().name()))
                 .source(source(source))
-                .payload(body);
+                .payload(body)
+                .provenance(com.toefly.content.adapter.in.web.dto.Provenance.fromValue(
+                        s.provenance().name()));
     }
 
     /** Puts the content {@code item.id} on each payload item so callers can address it by UUID. */

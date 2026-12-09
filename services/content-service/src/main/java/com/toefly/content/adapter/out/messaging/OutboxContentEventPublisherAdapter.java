@@ -11,6 +11,7 @@ import com.toefly.events.content.PublishedItem;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /** Content events in the canonical topics (docs/00-README.md §6), keyed by {@code itemSetId}. */
@@ -28,6 +29,11 @@ public class OutboxContentEventPublisherAdapter implements ContentEventPublisher
 
     @Override
     public void itemSetPublished(ItemSet s, List<ItemRow> items, Instant now) {
+        itemSetPublished(s, items, null, now);
+    }
+
+    @Override
+    public void itemSetPublished(ItemSet s, List<ItemRow> items, @Nullable UUID generationRequestId, Instant now) {
         UUID eventId = UUID.randomUUID();
         ItemSetPublishedV1 payload = ItemSetPublishedV1.newBuilder()
                 .setEventId(eventId)
@@ -51,6 +57,8 @@ public class OutboxContentEventPublisherAdapter implements ContentEventPublisher
                                 .setB(i.b())
                                 .build())
                         .toList())
+                .setProvenance(s.provenance().name())
+                .setGenerationRequestId(generationRequestId)
                 .build();
         publish(eventId, ITEM_SET_PUBLISHED, s, now, payload);
     }

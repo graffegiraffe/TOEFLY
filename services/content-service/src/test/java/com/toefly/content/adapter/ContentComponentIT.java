@@ -81,12 +81,15 @@ class ContentComponentIT {
     /** The consumed topic exists before the listener subscribes; a topic created later is seen only on a metadata refresh. */
     static final String AUDIO_SYNTHESIZED = "toefly.speech.audio-synthesized.v1";
 
+    static final String GENERATED = "toefly.content-factory.item-set-generated.v1";
+    static final String PUBLISHED = "toefly.content.item-set-published.v1";
+
     @TestConfiguration(proxyBeanMethods = false)
     static class Topics {
         @Bean
         KafkaAdmin.NewTopics consumedTopics() {
-            return new KafkaAdmin.NewTopics(Stream.of(
-                            AUDIO_SYNTHESIZED, AUDIO_SYNTHESIZED + ".retry", AUDIO_SYNTHESIZED + ".dlq")
+            return new KafkaAdmin.NewTopics(Stream.of(AUDIO_SYNTHESIZED, GENERATED)
+                    .flatMap(topic -> Stream.of(topic, topic + ".retry", topic + ".dlq"))
                     .map(topic ->
                             TopicBuilder.name(topic).partitions(3).replicas(1).build())
                     .toArray(NewTopic[]::new));
@@ -519,6 +522,276 @@ class ContentComponentIT {
     }
 
     /** Six Write an Email sets of our own around b = 0.1 and the approved Round-Up unit 1 of the bundle. */
+    // ---- content-factory: few-shot examples, duplicates, generated sets (docs/12 stage 9) ----
+
+    static final String DAILY_NEAR = "7b000000-0000-4000-8000-000000000001";
+
+    static final String DAILY_FAR = "7b000000-0000-4000-8000-000000000002";
+    static final String DAILY_MID = "7b000000-0000-4000-8000-000000000003";
+    static final String COPIED_TEXT = "The campus shuttle leaves the main gate every twenty minutes and stops at the"
+            + " science library before it returns.";
+
+    @Test
+    @Order(60)
+    @DisplayName("docs/08 §8.5: few-shot examples are real approved sets nearest to the target, keys included")
+    void examplesForFewShot() throws Exception {
+        prepareDailyLifeBank();
+
+        mvc.perform(get("/internal/v1/item-sets/examples")
+                        .param("taskType", "READ_DAILY_LIFE")
+                        .param("targetB", "0.4")
+                        .param("limit", "2")
+                        .with(JwtFixtures.withRoles(UUID.randomUUID(), "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].itemSetId").value(DAILY_NEAR))
+                .andExpect(jsonPath("$.items[0].payload.items[0].answerKey").value("A"))
+                .andExpect(jsonPath("$.items[?(@.itemSetId == '" + GENERATED_DAILY + "')]")
+                        .isEmpty());
+        mvc.perform(get("/internal/v1/item-sets/examples")
+                        .param("taskType", "READ_DAILY_LIFE")
+                        .param("exclude", DAILY_NEAR)
+                        .with(JwtFixtures.withRoles(UUID.randomUUID(), "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.itemSetId == '" + DAILY_NEAR + "')]")
+                        .isEmpty());
+        mvc.perform(get("/internal/v1/item-sets/examples")
+                        .param("taskType", "READ_DAILY_LIFE")
+                        .with(JwtFixtures.student(UUID.randomUUID())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @Order(61)
+    @DisplayName("docs/08 §8.7: a copied run of words is measured; without embeddings the cosine is unknown")
+    void similarityCheck() throws Exception {
+        prepareDailyLifeBank();
+        String copy = "Students should know that " + COPIED_TEXT + " Please plan ahead.";
+
+        mvc.perform(post("/internal/v1/item-sets/similarity-check")
+                        .with(JwtFixtures.withRoles(UUID.randomUUID(), "SERVICE"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"taskType\":\"READ_DAILY_LIFE\",\"text\":\"" + copy + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxCosine").doesNotExist())
+                .andExpect(jsonPath("$.longestCommonRunWords").value(19))
+                .andExpect(jsonPath("$.maxNgramOverlap").value(org.hamcrest.Matchers.greaterThan(0.3)));
+        mvc.perform(
+                        post("/internal/v1/item-sets/similarity-check")
+                                .with(JwtFixtures.withRoles(UUID.randomUUID(), "SERVICE"))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        "{\"taskType\":\"READ_DAILY_LIFE\",\"text\":\"An entirely fresh text about ferries.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.maxNgramOverlap").value(0.0));
+    }
+
+    static final String GENERATED_DAILY = "7c000000-0000-4000-8000-000000000001";
+    static final String GENERATED_APPROVED = "7c000000-0000-4000-8000-000000000002";
+    static final UUID GENERATION_REQUEST = UUID.fromString("7d000000-0000-4000-8000-000000000001");
+
+    @Test
+    @Order(62)
+    @DisplayName("docs/08 §8.8: a generated set is stored IN_REVIEW with its generation block, once")
+    void generatedSetStored() throws Exception {
+        sendGenerated(GENERATED_DAILY, "IN_REVIEW");
+        awaitSet(GENERATED_DAILY);
+        sendGenerated(GENERATED_DAILY, "IN_REVIEW");
+        Thread.sleep(1_000);
+
+        assertThat(jdbc.sql("SELECT status || ' ' || provenance FROM item_set WHERE id = CAST(:id AS uuid)")
+                        .param("id", GENERATED_DAILY)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("IN_REVIEW GENERATED");
+        assertThat(jdbc.sql("SELECT count(*) FROM item_set_generation WHERE item_set_id = CAST(:id AS uuid)")
+                        .param("id", GENERATED_DAILY)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+        assertThat(OutboxAssertions.published(jdbc, PUBLISHED).stream()
+                        .noneMatch(e -> ("item-sets/" + GENERATED_DAILY).equals(e.subject())))
+                .isTrue();
+        mvc.perform(get("/api/v1/admin/item-sets/" + GENERATED_DAILY).with(JwtFixtures.admin(UUID.randomUUID())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.provenance").value("GENERATED"))
+                .andExpect(jsonPath("$.generation.trust").value("CANARY"))
+                .andExpect(jsonPath("$.source.title").value("Generated for TOEFLY"));
+        mvc.perform(get("/api/v1/admin/item-sets")
+                        .param("provenance", "GENERATED")
+                        .param("status", "IN_REVIEW")
+                        .with(JwtFixtures.admin(UUID.randomUUID())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.id == '" + GENERATED_DAILY + "')]")
+                        .isNotEmpty());
+    }
+
+    @Test
+    @Order(63)
+    @DisplayName("approving a generated set publishes it with its provenance and generation request")
+    void approvingAGeneratedSet() throws Exception {
+        OutboxMessageReceiver receiver = new OutboxMessageReceiver(jdbc, registryUrl);
+        Object mark = receiver.mark(PUBLISHED);
+
+        mvc.perform(patch("/api/v1/admin/item-sets/" + GENERATED_DAILY)
+                        .with(JwtFixtures.admin(UUID.randomUUID()))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"APPROVED\"}"))
+                .andExpect(status().isOk());
+
+        @SuppressWarnings("unchecked")
+        java.util.Map<String, Object> body = (java.util.Map<String, Object>)
+                receiver.receive(PUBLISHED, mark).body();
+        assertThat(body)
+                .containsEntry("itemSetId", GENERATED_DAILY)
+                .containsEntry("provenance", "GENERATED")
+                .containsEntry("generationRequestId", GENERATION_REQUEST.toString());
+        receiver.close();
+    }
+
+    @Test
+    @Order(64)
+    @DisplayName("an APPROVED recommendation is published at once")
+    void approvedRecommendation() throws Exception {
+        sendGenerated(GENERATED_APPROVED, "APPROVED");
+        awaitSet(GENERATED_APPROVED);
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(20))
+                .until(() -> OutboxAssertions.published(jdbc, PUBLISHED).stream()
+                        .anyMatch(e -> ("item-sets/" + GENERATED_APPROVED).equals(e.subject())));
+    }
+
+    @TestFactory
+    @Order(67)
+    @DisplayName("ADR-0031: examples and the similarity check fulfil the contracts of content-factory")
+    Stream<DynamicTest> contentFactoryContracts() {
+        prepareDailyLifeBank();
+        return ContractTests.rest(
+                CONTRACTS.resolve("content-factory"),
+                MockMvcExchanger.of(mvc, JwtFixtures.withRoles(UUID.randomUUID(), "SERVICE")));
+    }
+
+    /** Trigger of {@code planning-service/item_set_published_generated.yml}. */
+    void generatedSetPublished() throws Exception {
+        String id = UUID.randomUUID().toString();
+        sendGenerated(id, "APPROVED");
+        awaitSet(id);
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(20))
+                .until(() -> OutboxAssertions.published(jdbc, PUBLISHED).stream()
+                        .anyMatch(e -> ("item-sets/" + id).equals(e.subject())));
+    }
+
+    private void prepareDailyLifeBank() {
+        if (jdbc.sql("SELECT count(*) FROM item_set WHERE id = CAST(:id AS uuid)")
+                        .param("id", DAILY_NEAR)
+                        .query(Integer.class)
+                        .single()
+                > 0) {
+            return;
+        }
+        String source = jdbc.sql("SELECT id::text FROM source WHERE code = 'demo-reading'")
+                .query(String.class)
+                .single();
+        dailySet(DAILY_NEAR, source, "campus shuttle", 0.45, COPIED_TEXT);
+        dailySet(DAILY_FAR, source, "dining hall menu", 1.9, "Lunch is served from noon until two in the hall.");
+        dailySet(DAILY_MID, source, "gym hours", 0.9, "The gym is closed on Sunday for cleaning work.");
+    }
+
+    private void dailySet(String id, String source, String topic, double b, String body) {
+        String payload = """
+                {"stimulus":{"genre":"NOTICE","title":"%s","body":"%s","wordCount":20},
+                 "items":[{"ordinal":1,"subskill":"DETAIL","prompt":"What is true?",
+                   "options":[{"key":"A","text":"Yes","rationale":"It is stated."},{"key":"B","text":"No","rationale":"Not stated."}],
+                   "answerKey":"A","explanation":{"summary":"Stated."}}]}
+                """.formatted(topic, body);
+        jdbc.sql("""
+                        INSERT INTO item_set (id, version, section, task_type, exam_format, cefr, topic, skills,
+                            source_id, provenance, status, b_mean, ets_norm_seconds, estimated_minutes, item_count,
+                            payload, content_hash, search_text, created_at, updated_at)
+                        VALUES (CAST(:id AS uuid), 1, 'READING', 'READ_DAILY_LIFE', 'TOEFL_2026', 'B2', :topic,
+                            '{reading.detail}', CAST(:source AS uuid), 'EXTRACTED', 'APPROVED', :b, 60, 1, 1,
+                            CAST(:payload AS jsonb), repeat('b', 64), :text, now(), now())
+                        """)
+                .param("id", id)
+                .param("topic", topic)
+                .param("source", source)
+                .param("b", b)
+                .param("payload", payload)
+                .param("text", topic + " " + body)
+                .update();
+    }
+
+    private void sendGenerated(String itemSetId, String status) throws Exception {
+        String payload = """
+                {"stimulus":{"genre":"NOTICE","title":"Library printers","body":"The printers on the second floor are out of order until Friday.","wordCount":12},
+                 "items":[{"ordinal":1,"subskill":"DETAIL","prompt":"When will the printers work again?",
+                   "options":[{"key":"A","text":"After Friday","rationale":"The notice says until Friday."},{"key":"B","text":"Today","rationale":"Not stated."},
+                              {"key":"C","text":"Next month","rationale":"Not stated."},{"key":"D","text":"Never","rationale":"Not stated."}],
+                   "answerKey":"A","explanation":{"summary":"Out of order until Friday."}},
+                  {"ordinal":2,"subskill":"INFERENCE","prompt":"Where can students print today?",
+                   "options":[{"key":"A","text":"On another floor","rationale":"Only the second floor is affected."},{"key":"B","text":"Nowhere","rationale":"Too strong."},
+                              {"key":"C","text":"At home only","rationale":"Not stated."},{"key":"D","text":"In class","rationale":"Not stated."}],
+                   "answerKey":"A","explanation":{"summary":"Only one floor is affected."}}]}
+                """;
+        var event = com.toefly.events.contentfactory.ItemSetGeneratedV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(java.time.Instant.now())
+                .setRequestId(GENERATION_REQUEST)
+                .setJobId(UUID.randomUUID())
+                .setSlot(1)
+                .setOrigin(com.toefly.events.contentfactory.GenerationOrigin.PLANNING)
+                .setItemSetId(UUID.fromString(itemSetId))
+                .setTaskType("READ_DAILY_LIFE")
+                .setSection("READING")
+                .setExamFormat("TOEFL_2026")
+                .setCefr("B2")
+                .setTopic("Library printers out of order")
+                .setSkills(List.of("reading.detail", "reading.inference"))
+                .setPayload(payload)
+                .setItems(List.of(
+                        com.toefly.events.contentfactory.GeneratedItem.newBuilder()
+                                .setOrdinal(1)
+                                .setSubskill("DETAIL")
+                                .setB(0.35)
+                                .build(),
+                        com.toefly.events.contentfactory.GeneratedItem.newBuilder()
+                                .setOrdinal(2)
+                                .setSubskill("INFERENCE")
+                                .setB(0.65)
+                                .build()))
+                .setDifficultyB(0.5)
+                .setRecommendedStatus(status)
+                .setPromptVersion("factory.generate.READ_DAILY_LIFE@1")
+                .setModelId("openai/gpt-oss-120b")
+                .setGeneration("{\"trust\":\"CANARY\",\"reasons\":[\"trust: new prompt version (CANARY)\"]}")
+                .build();
+        send(GENERATED, GENERATION_REQUEST.toString(), event.getEventId(), event);
+    }
+
+    private void send(String topic, String key, UUID eventId, org.apache.avro.specific.SpecificRecord event)
+            throws Exception {
+        EventPayloadSerializer.SerializedPayload serialized = serializer.serialize(topic, event);
+        java.util.Properties properties = new java.util.Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, kafka.getBootstrapServers());
+        try (var producer = new KafkaProducer<>(properties, new StringSerializer(), new ByteArraySerializer())) {
+            ProducerRecord<String, byte[]> record = new ProducerRecord<>(topic, key, serialized.bytes());
+            record.headers().add(CloudEventHeaders.ID, eventId.toString().getBytes(StandardCharsets.UTF_8));
+            record.headers().add("ce_type", topic.getBytes(StandardCharsets.UTF_8));
+            producer.send(record).get();
+        }
+    }
+
+    private void awaitSet(String id) {
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(30))
+                .until(() -> jdbc.sql("SELECT count(*) FROM item_set WHERE id = CAST(:id AS uuid)")
+                                .param("id", id)
+                                .query(Integer.class)
+                                .single()
+                        == 1);
+    }
+
     private void prepareTutorSearchData() {
         jdbc.sql("UPDATE grammar_unit SET status = 'APPROVED' WHERE framework = 'ROUND_UP_5' AND unit_no = 1")
                 .update();

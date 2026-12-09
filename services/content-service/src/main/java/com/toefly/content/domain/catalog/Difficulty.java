@@ -8,6 +8,12 @@ public final class Difficulty {
 
     public static final String SEED_LABEL = "SEED_LABEL";
 
+    /** Starting difficulty of a generated set from its text metrics (docs/08 §9.1). */
+    public static final String TEXT_METRICS = "TEXT_METRICS";
+
+    /** Difficulty refined by learner answers (docs/08 §9.4). */
+    public static final String CALIBRATED = "CALIBRATED";
+
     private static final Map<String, Double> B_CEFR =
             Map.of("A1", -2.5, "A2", -1.5, "B1", -0.5, "B2", 0.5, "C1", 1.5, "C2", 2.5);
 

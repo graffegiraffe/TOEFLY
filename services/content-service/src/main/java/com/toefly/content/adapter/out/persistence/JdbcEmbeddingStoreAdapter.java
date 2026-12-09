@@ -42,4 +42,38 @@ public class JdbcEmbeddingStoreAdapter implements EmbeddingStorePort {
                 .param("v", JdbcCatalogQueryAdapter.vector(embedding))
                 .update();
     }
+
+    @Override
+    public java.util.Map<UUID, float[]> vectors(java.util.Collection<UUID> itemSetIds) {
+        java.util.Map<UUID, float[]> out = new java.util.HashMap<>();
+        if (itemSetIds.isEmpty()) {
+            return out;
+        }
+        jdbc.sql("""
+                        SELECT item_set_id, embedding::text AS v FROM item_set_embedding
+                        WHERE chunk_no = 0 AND item_set_id = ANY(:ids)
+                        """)
+                .param("ids", itemSetIds.toArray(UUID[]::new))
+                .query((rs, n) -> {
+                    out.put(rs.getObject("item_set_id", UUID.class), parse(rs.getString("v")));
+                    return null;
+                })
+                .list();
+        return out;
+    }
+
+    /** pgvector text {@code [0.1,0.2,...]} to floats. */
+    static float[] parse(String text) {
+        String body = text.strip();
+        body = body.substring(1, body.length() - 1);
+        if (body.isBlank()) {
+            return new float[0];
+        }
+        String[] parts = body.split(",");
+        float[] v = new float[parts.length];
+        for (int i = 0; i < parts.length; i++) {
+            v[i] = Float.parseFloat(parts[i].strip());
+        }
+        return v;
+    }
 }

@@ -387,6 +387,68 @@ paths:
         '400': { $ref: '#/components/responses/Problem' }
         '401': { $ref: '#/components/responses/Problem' }
         '403': { $ref: '#/components/responses/Problem' }
+  /internal/v1/item-sets/examples:
+    get:
+      tags: [Internal]
+      operationId: getItemSetExamplesInternal
+      summary: Few-shot examples of real sets for content-factory
+      description: |
+        EXTRACTED `TOEFL_2026` `APPROVED` sets of the type without a tutor owner (docs/08 §8.5). With `topic` the
+        hybrid search of the catalog (full text + pgvector, RRF) orders them, otherwise the distance of `b` to
+        `targetB`; a greedy MMR (λ = 0.7) over the embeddings keeps the topics apart. The payload carries keys and
+        explanations, so only the scope `internal` is accepted (docs/12 stage 9, decision 5).
+      x-toefly-internal: true
+      x-toefly-leaf: true
+      x-toefly-roles: [SERVICE]
+      security:
+        - serviceAuth: [internal]
+      parameters:
+        - { name: taskType, in: query, required: true, schema: { $ref: '#/components/schemas/TaskType' } }
+        - { name: targetB, in: query, required: false, schema: { type: number, minimum: -4, maximum: 4 } }
+        - { name: topic, in: query, required: false, schema: { type: string, maxLength: 120 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 5, default: 2 } }
+        - name: exclude
+          in: query
+          required: false
+          schema: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: At most `limit` sets, best first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ItemSetExamples' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
+  /internal/v1/item-sets/similarity-check:
+    post:
+      tags: [Internal]
+      operationId: checkItemSetSimilarityInternal
+      summary: How close a new text is to the bank, for content-factory
+      description: |
+        docs/08 §8.7: cosine of the text embedding to the nearest sets of the type (pgvector, k = 5; `null` when the
+        embedding model is unreachable), the share of word 6-grams found in any EXTRACTED set and the longest common
+        run of words with one of them.
+      x-toefly-internal: true
+      x-toefly-leaf: true
+      x-toefly-safe: true
+      x-toefly-roles: [SERVICE]
+      security:
+        - serviceAuth: [internal]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SimilarityCheckRequest' }
+      responses:
+        '200':
+          description: The closeness measures
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SimilarityCheckResult' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '401': { $ref: '#/components/responses/Problem' }
+        '403': { $ref: '#/components/responses/Problem' }
   /internal/v1/grammar-units/search:
     get:
       tags: [Internal]
@@ -535,6 +597,54 @@ components:
           type: object
           additionalProperties: true
         extraction: { $ref: '#/components/schemas/Extraction' }
+        provenance: { $ref: '#/components/schemas/Provenance' }
+        generation:
+          type: [object, 'null']
+          additionalProperties: true
+          description: Generation block of a GENERATED set (docs/08 §8.9); administrator views only.
+    ItemSetExamples:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ItemSetExample' }
+    ItemSetExample:
+      type: object
+      required: [itemSetId, taskType, topic, difficultyB, payload]
+      properties:
+        itemSetId: { type: string, format: uuid }
+        taskType: { $ref: '#/components/schemas/TaskType' }
+        topic: { type: string }
+        difficultyB: { type: number }
+        payload: { type: object, additionalProperties: true }
+    SimilarityCheckRequest:
+      type: object
+      required: [taskType, text]
+      properties:
+        taskType: { $ref: '#/components/schemas/TaskType' }
+        text: { type: string, minLength: 1, maxLength: 20000 }
+        excludeItemSetIds:
+          type: array
+          maxItems: 50
+          items: { type: string, format: uuid }
+      additionalProperties: false
+    SimilarityCheckResult:
+      type: object
+      required: [nearest, maxNgramOverlap, longestCommonRunWords]
+      properties:
+        maxCosine: { type: [number, 'null'] }
+        nearest:
+          type: array
+          items:
+            type: object
+            required: [itemSetId, provenance, cosine]
+            properties:
+              itemSetId: { type: string, format: uuid }
+              provenance: { $ref: '#/components/schemas/Provenance' }
+              cosine: { type: number }
+        maxNgramOverlap: { type: number, minimum: 0, maximum: 1 }
+        longestCommonRunWords: { type: integer, minimum: 0 }
     Extraction:
       type: object
       description: How a seed object was extracted (docs/08-content-pipeline.md §4.7); administrator views only

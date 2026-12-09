@@ -4,11 +4,18 @@ import com.toefly.content.adapter.in.web.api.InternalApi;
 import com.toefly.content.adapter.in.web.dto.GrammarUnitHit;
 import com.toefly.content.adapter.in.web.dto.GrammarUnitHits;
 import com.toefly.content.adapter.in.web.dto.ItemSet;
+import com.toefly.content.adapter.in.web.dto.ItemSetExample;
+import com.toefly.content.adapter.in.web.dto.ItemSetExamples;
 import com.toefly.content.adapter.in.web.dto.ItemSetHitSummary;
 import com.toefly.content.adapter.in.web.dto.ItemSetSearchHits;
 import com.toefly.content.adapter.in.web.dto.ItemSetSearchQuery;
+import com.toefly.content.adapter.in.web.dto.Provenance;
+import com.toefly.content.adapter.in.web.dto.SimilarityCheckRequest;
+import com.toefly.content.adapter.in.web.dto.SimilarityCheckResult;
+import com.toefly.content.adapter.in.web.dto.SimilarityCheckResultNearestInner;
 import com.toefly.content.adapter.in.web.dto.TaskType;
 import com.toefly.content.application.port.in.BrowseCatalogUseCase;
+import com.toefly.content.application.port.in.GenerationSupportUseCase;
 import com.toefly.content.application.port.in.TutorSearchUseCase;
 import com.toefly.content.domain.catalog.ItemSetNotFoundException;
 import com.toefly.content.domain.catalog.RelativeDifficulty;
@@ -30,10 +37,56 @@ public class InternalController implements InternalApi {
 
     private final BrowseCatalogUseCase catalog;
     private final TutorSearchUseCase search;
+    private final GenerationSupportUseCase generation;
 
-    public InternalController(BrowseCatalogUseCase catalog, TutorSearchUseCase search) {
+    public InternalController(
+            BrowseCatalogUseCase catalog, TutorSearchUseCase search, GenerationSupportUseCase generation) {
         this.catalog = catalog;
         this.search = search;
+        this.generation = generation;
+    }
+
+    @Override
+    public ResponseEntity<ItemSetExamples> getItemSetExamplesInternal(
+            TaskType taskType,
+            @Nullable BigDecimal targetB,
+            @Nullable String topic,
+            Integer limit,
+            java.util.@Nullable List<UUID> exclude) {
+        var sets = generation.examples(
+                com.toefly.content.domain.catalog.TaskType.valueOf(taskType.name()),
+                targetB == null ? null : targetB.doubleValue(),
+                topic,
+                limit == null ? 2 : limit,
+                exclude == null ? java.util.List.of() : exclude);
+        return ResponseEntity.ok(new ItemSetExamples()
+                .items(sets.stream()
+                        .map(s -> new ItemSetExample()
+                                .itemSetId(s.id())
+                                .taskType(TaskType.fromValue(s.taskType().name()))
+                                .topic(s.topic())
+                                .difficultyB(BigDecimal.valueOf(s.bMean()))
+                                .payload(CatalogMapper.payload(s.payload())))
+                        .toList()));
+    }
+
+    @Override
+    public ResponseEntity<SimilarityCheckResult> checkItemSetSimilarityInternal(SimilarityCheckRequest request) {
+        var result = generation.similarity(
+                com.toefly.content.domain.catalog.TaskType.valueOf(
+                        request.getTaskType().name()),
+                request.getText(),
+                request.getExcludeItemSetIds() == null ? java.util.List.of() : request.getExcludeItemSetIds());
+        return ResponseEntity.ok(new SimilarityCheckResult()
+                .maxCosine(result.maxCosine() == null ? null : BigDecimal.valueOf(result.maxCosine()))
+                .nearest(result.nearest().stream()
+                        .map(n -> new SimilarityCheckResultNearestInner()
+                                .itemSetId(n.itemSetId())
+                                .provenance(Provenance.fromValue(n.provenance().name()))
+                                .cosine(BigDecimal.valueOf(n.cosine())))
+                        .toList())
+                .maxNgramOverlap(BigDecimal.valueOf(result.maxNgramOverlap()))
+                .longestCommonRunWords(result.longestCommonRunWords()));
     }
 
     @Override

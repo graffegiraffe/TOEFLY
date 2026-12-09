@@ -25,6 +25,7 @@ import com.toefly.content.application.port.in.BrowseCatalogUseCase.Filter;
 import com.toefly.content.application.port.in.ImportSeedUseCase;
 import com.toefly.content.application.port.in.ModerateCatalogUseCase;
 import com.toefly.content.application.port.in.ReadExtractionUseCase;
+import com.toefly.content.application.port.in.StoreGeneratedSetUseCase;
 import com.toefly.content.domain.catalog.HideReason;
 import com.toefly.content.domain.catalog.ItemSetNotFoundException;
 import java.time.Instant;
@@ -46,16 +47,19 @@ public class AdminController implements AdminApi {
     private final ModerateCatalogUseCase moderation;
     private final ImportSeedUseCase imports;
     private final ReadExtractionUseCase extractions;
+    private final StoreGeneratedSetUseCase generated;
 
     public AdminController(
             BrowseCatalogUseCase catalog,
             ModerateCatalogUseCase moderation,
             ImportSeedUseCase imports,
-            ReadExtractionUseCase extractions) {
+            ReadExtractionUseCase extractions,
+            StoreGeneratedSetUseCase generated) {
         this.catalog = catalog;
         this.moderation = moderation;
         this.imports = imports;
         this.extractions = extractions;
+        this.generated = generated;
     }
 
     @Override
@@ -116,7 +120,11 @@ public class AdminController implements AdminApi {
         var set = catalog.any(itemSetId).orElseThrow(() -> new ItemSetNotFoundException(itemSetId));
         return ResponseEntity.ok(CatalogMapper.full(set, catalog.source(set.sourceId()), true, catalog.items(itemSetId))
                 .extraction(CatalogMapper.extraction(
-                        extractions.extractions(List.of(itemSetId)).get(itemSetId))));
+                        extractions.extractions(List.of(itemSetId)).get(itemSetId)))
+                .generation(generated
+                        .generation(itemSetId)
+                        .map(CatalogMapper::payload)
+                        .orElse(null)));
     }
 
     @Override
