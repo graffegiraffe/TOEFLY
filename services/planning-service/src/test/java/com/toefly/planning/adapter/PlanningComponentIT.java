@@ -31,6 +31,10 @@ import com.toefly.common.test.contract.ContractTests;
 import com.toefly.common.test.contract.MockMvcExchanger;
 import com.toefly.common.test.contract.OutboxMessageReceiver;
 import com.toefly.events.assessment.SubmissionEvaluatedV1;
+import com.toefly.events.classroom.EnrollmentEndedBy;
+import com.toefly.events.classroom.EnrollmentScope;
+import com.toefly.events.classroom.StudentEnrolledV1;
+import com.toefly.events.classroom.StudentUnenrolledV1;
 import com.toefly.events.common.AttemptMode;
 import com.toefly.events.common.MistakeCategory;
 import com.toefly.events.common.Section;
@@ -801,7 +805,7 @@ class PlanningComponentIT {
     }
 
     @Test
-    @DisplayName("NFR-SEC-02: no token 401, another learner gets 404, the tutor operations are 501 for now")
+    @DisplayName("NFR-SEC-02: no token 401, another learner gets 404, a tutor without students has no drafts")
     void access() throws Exception {
         UUID user = plan();
         Week week = weekOf(user);
@@ -811,8 +815,148 @@ class PlanningComponentIT {
         mvc.perform(get("/api/v1/study-plans/current").with(student(UUID.randomUUID())))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/tutor/pending-approvals").with(JwtFixtures.withRoles(UUID.randomUUID(), "TUTOR")))
-                .andExpect(status().isNotImplemented());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(get("/api/v1/tutor/pending-approvals").with(student(user))).andExpect(status().isForbidden());
         mvc.perform(get("/internal/v1/weeks/" + week.id()).with(student(user))).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("AC-04.08.1, AC-23.01.1, AC-23.02.2, INV-CLS-05: the tutor edits and approves the draft of a learner")
+    void tutorApprovesTheDraft() throws Exception {
+        UUID user = plan();
+        UUID tutor = UUID.randomUUID();
+        UUID stranger = UUID.randomUUID();
+        UUID enrollment = UUID.randomUUID();
+        StudentEnrolledV1 enrolled = StudentEnrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setEnrollmentId(enrollment)
+                .setTutorId(tutor)
+                .setStudentId(user)
+                .setScopes(List.of(EnrollmentScope.WEEKS, EnrollmentScope.SUBMISSIONS))
+                .setEnrolledAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-enrolled.v1", user.toString(), enrolled.getEventId(), enrolled);
+        Awaitility.await()
+                .atMost(KAFKA_WAIT)
+                .untilAsserted(() -> mvc.perform(
+                                get("/api/v1/students/" + user + "/study-plan").with(tutor(tutor)))
+                        .andExpect(status().isOk()));
+
+        clock.shift(Duration.ofDays(5).plusHours(1));
+        rollover.rolloverAll();
+        JsonNode drafts =
+                body(mvc.perform(get("/api/v1/tutor/pending-approvals").with(tutor(tutor)))
+                        .andExpect(status().isOk())
+                        .andReturn());
+        assertThat(drafts.path("items")).hasSize(1);
+        String draftId = drafts.path("items").get(0).path("weekId").asString();
+        assertThat(drafts.path("items").get(0).path("weekNo").asInt()).isEqualTo(2);
+        assertThat(drafts.path("items").get(0).path("studentId").asString()).isEqualTo(user.toString());
+        mvc.perform(get("/api/v1/weeks/" + draftId).with(student(user))).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/students/" + user + "/weeks").with(tutor(tutor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[1].status").value("AWAITING_TUTOR_APPROVAL"));
+        JsonNode draft = body(mvc.perform(get("/api/v1/weeks/" + draftId).with(tutor(tutor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("AWAITING_TUTOR_APPROVAL"))
+                .andExpect(jsonPath("$.approvalDeadline").isNotEmpty())
+                .andReturn());
+        int version = draft.path("version").asInt();
+
+        JsonNode added = body(mvc.perform(post("/api/v1/weeks/" + draftId + "/tasks")
+                        .with(tutor(tutor))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .header("If-Match", "\"" + version + "\"")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"kind":"EXTERNAL_RESOURCE","weekSection":"SPEAKING","dayIndex":3,
+                                 "resourceUrl":"https://www.toeflresources.com/speaking-section/",
+                                 "title":"Speaking tips","estimatedMinutes":20,"note":"Watch before Thursday"}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("ETag", "\"" + (version + 1) + "\""))
+                .andExpect(jsonPath("$.addedBy").value("TUTOR"))
+                .andExpect(jsonPath("$.note").value("Watch before Thursday"))
+                .andReturn());
+        String linkId = added.path("taskId").asString();
+        mvc.perform(patch("/api/v1/weeks/" + draftId + "/tasks/" + linkId)
+                        .with(tutor(tutor))
+                        .header("If-Match", "\"" + version + "\"")
+                        .contentType("application/merge-patch+json")
+                        .content("{\"dayIndex\":4}"))
+                .andExpect(status().isPreconditionFailed());
+        mvc.perform(patch("/api/v1/weeks/" + draftId + "/tasks/" + linkId)
+                        .with(tutor(tutor))
+                        .header("If-Match", "\"" + (version + 1) + "\"")
+                        .contentType("application/merge-patch+json")
+                        .content("{\"dayIndex\":4,\"note\":\"Watch on Friday\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dayIndex").value(4))
+                .andExpect(jsonPath("$.note").value("Watch on Friday"));
+        String removed = draft.path("sections")
+                .get(0)
+                .path("tasks")
+                .get(0)
+                .path("taskId")
+                .asString();
+        mvc.perform(delete("/api/v1/weeks/" + draftId + "/tasks/" + removed)
+                        .with(tutor(tutor))
+                        .header("If-Match", "\"" + (version + 2) + "\""))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/v1/weeks/" + draftId).with(tutor(stranger)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_YOUR_STUDENT"));
+        mvc.perform(get("/api/v1/students/" + user + "/weeks").with(tutor(stranger)))
+                .andExpect(status().isForbidden());
+        mvc.perform(post("/api/v1/weeks/" + draftId + "/approval")
+                        .with(tutor(stranger))
+                        .header("Idempotency-Key", UUID.randomUUID().toString()))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/v1/weeks/" + draftId + "/tasks/" + linkId)
+                        .with(tutor(stranger))
+                        .header("If-Match", "\"" + (version + 3) + "\""))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/tutor/pending-approvals").with(tutor(stranger)))
+                .andExpect(jsonPath("$.items.length()").value(0));
+
+        mvc.perform(post("/api/v1/weeks/" + draftId + "/approval")
+                        .with(tutor(tutor))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"note\":\"More speaking this week\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("PUBLISHED"))
+                .andExpect(jsonPath("$.autoPublished").value(false));
+        mvc.perform(get("/api/v1/tutor/pending-approvals").with(tutor(tutor)))
+                .andExpect(jsonPath("$.items.length()").value(0));
+        assertThat(jdbc.sql("""
+                        SELECT count(*) FROM outbox_event
+                        WHERE topic = 'toefly.planning.week-published.v1' AND subject LIKE :subject
+                        """)
+                        .param("subject", "%" + draftId + "%")
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+
+        StudentUnenrolledV1 left = StudentUnenrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setEnrollmentId(enrollment)
+                .setTutorId(tutor)
+                .setStudentId(user)
+                .setEndedBy(EnrollmentEndedBy.STUDENT)
+                .setEndedAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-unenrolled.v1", user.toString(), left.getEventId(), left);
+        Awaitility.await()
+                .atMost(KAFKA_WAIT)
+                .untilAsserted(() -> mvc.perform(get("/api/v1/weeks/" + draftId).with(tutor(tutor)))
+                        .andExpect(status().isForbidden()));
     }
 
     @Test
@@ -1114,6 +1258,10 @@ class PlanningComponentIT {
 
     private static JwtRequestPostProcessor student(UUID user) {
         return JwtFixtures.student(user);
+    }
+
+    private static JwtRequestPostProcessor tutor(UUID user) {
+        return JwtFixtures.tutor(user);
     }
 
     private static JwtRequestPostProcessor service() {

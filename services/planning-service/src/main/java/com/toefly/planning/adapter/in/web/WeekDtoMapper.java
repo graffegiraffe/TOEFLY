@@ -1,6 +1,7 @@
 package com.toefly.planning.adapter.in.web;
 
 import com.toefly.planning.adapter.in.web.dto.DayPlan;
+import com.toefly.planning.adapter.in.web.dto.PendingApproval;
 import com.toefly.planning.adapter.in.web.dto.Provenance;
 import com.toefly.planning.adapter.in.web.dto.RebalanceInfo;
 import com.toefly.planning.adapter.in.web.dto.TodayTask;
@@ -125,7 +126,11 @@ final class WeekDtoMapper {
                 .mockExam(week.mockExam())
                 .rationale(week.rationale())
                 .aiFallback(week.draft().aiFallback())
-                .autoPublished(false)
+                .approvalDeadline(
+                        week.approval().deadline() == null
+                                ? null
+                                : week.approval().deadline().atOffset(ZoneOffset.UTC))
+                .autoPublished(week.approval().autoPublished())
                 .pendingSlots(0)
                 .rebalance(rebalance)
                 .sections(sections)
@@ -170,6 +175,7 @@ final class WeekDtoMapper {
                 .unitId(unit ? uuid(task.refId()) : null)
                 .resourceUrl(
                         task.kind() == WeekTaskKind.EXTERNAL_RESOURCE && task.refId() != null ? task.refId() : null)
+                .note(task.note())
                 .rationale(
                         task.rationale() == null || task.rationale().length() <= 500
                                 ? task.rationale()
@@ -177,6 +183,20 @@ final class WeekDtoMapper {
                 .lastAttemptId(task.attemptId())
                 .completedAt(
                         task.completedAt() == null ? null : task.completedAt().atOffset(ZoneOffset.UTC));
+    }
+
+    /** A draft waiting for the tutor (AC-23.02.1); the name of the learner comes from classroom-service. */
+    static PendingApproval pendingApproval(Week week) {
+        return new PendingApproval()
+                .weekId(week.id())
+                .weekNo(week.weekNo())
+                .studentId(week.userId())
+                .draftGeneratedAt(week.generatedAt().atOffset(ZoneOffset.UTC))
+                .approvalDeadline(
+                        java.util.Objects.requireNonNull(week.approval().deadline())
+                                .atOffset(ZoneOffset.UTC))
+                .taskCount(week.tasks().size())
+                .rationale(week.rationale());
     }
 
     static com.toefly.planning.adapter.in.web.dto.Today today(Today today) {

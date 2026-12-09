@@ -57,6 +57,7 @@ class PlanningProblemHandler {
     ResponseEntity<ProblemDetail> weekRule(WeekRuleException exception) {
         HttpStatus status = switch (exception.code()) {
             case "not-found" -> HttpStatus.NOT_FOUND;
+            case "not-your-student" -> HttpStatus.FORBIDDEN;
             case "validation-failed" -> HttpStatus.UNPROCESSABLE_CONTENT;
             default -> HttpStatus.CONFLICT;
         };
