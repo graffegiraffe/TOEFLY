@@ -1,0 +1,108 @@
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: jdbc:postgresql://localhost:${TOEFLY_POSTGRES_PORT:5432}/notification_db
+    username: notification_app
+    password: notification_app
+  flyway:
+    locations: classpath:db/migration,classpath:db/common
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: notification-service
+      auto-offset-reset: earliest
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: io.apicurio.registry.serde.avro.AvroKafkaDeserializer
+      properties:
+        apicurio.registry.url: ${toefly.events.registry-url}
+        apicurio.registry.use-specific-avro-reader: true
+        apicurio.registry.fault-tolerant-refresh: true
+    listener:
+      ack-mode: record
+  # Mailpit locally; the Brevo SMTP relay (smtp-relay.brevo.com:587, STARTTLS, login and the SMTP key from the
+  # brevo-api secret) in the cluster (docs/12 phase 11b, decision 5).
+  mail:
+    host: ${NOTIFICATION_SMTP_HOST:localhost}
+    port: ${NOTIFICATION_SMTP_PORT:1025}
+    username: ${NOTIFICATION_SMTP_USER:}
+    password: ${NOTIFICATION_SMTP_PASSWORD:}
+    properties:
+      mail.smtp.auth: ${NOTIFICATION_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${NOTIFICATION_SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8180/realms/toefly
+      client:
+        registration:
+          svc-notification-service:
+            provider: keycloak
+            client-id: svc-notification-service
+            client-secret: ${SVC_NOTIFICATION_SERVICE_SECRET:svc-notification-service-local}
+            authorization-grant-type: client_credentials
+            scope: internal
+        provider:
+          keycloak:
+            token-uri: http://localhost:8180/realms/toefly/protocol/openid-connect/token
+  mvc:
+    problemdetails:
+      enabled: true
+
+server:
+  port: 8093
+
+toefly:
+  events:
+    registry-url: http://localhost:8380/apis/registry/v3
+    auto-register: false
+  notification:
+    web-base-url: http://app.toefly.localhost:5173
+    api-base-url: http://api.toefly.localhost:8080
+    profile-url: http://localhost:8081
+    # A local key only; the cluster takes it from a sealed secret.
+    unsubscribe-secret: ${NOTIFICATION_UNSUBSCRIBE_SECRET:local-unsubscribe-secret-change-me}
+    mail:
+      from: ${NOTIFICATION_MAIL_FROM:TOEFLY <no-reply@toefly.localhost>}
+    push:
+      # Demo mode without an APNs key: .apns files for `xcrun simctl push` (docs/12 phase 11b, decision 6).
+      apns-dir: ${NOTIFICATION_APNS_DIR:${java.io.tmpdir}/toefly-apns}
+
+management:
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: http://localhost:4318/v1/logs
+  otlp:
+    metrics:
+      export:
+        url: http://localhost:4318/v1/metrics
+
+---
+spring:
+  config:
+    activate:
+      on-profile: local
+toefly:
+  events:
+    auto-register: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: k8s
+logging:
+  structured:
+    format:
+      console: ecs
