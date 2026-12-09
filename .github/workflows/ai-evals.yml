@@ -23,6 +23,10 @@ on:
 
 permissions: {}
 
+# Maven Central answers bursts with 429; retry longer than the resolver default of 3 times.
+env:
+  MAVEN_ARGS: -Daether.connector.http.retryHandler.count=6
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
