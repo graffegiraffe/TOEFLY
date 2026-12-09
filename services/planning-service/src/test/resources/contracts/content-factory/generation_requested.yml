@@ -1,0 +1,37 @@
+name: generation_requested
+description: content-factory generates the sets a week lacked; the request carries no learner (docs/08 §8.1, docs/12 stage 9 decisions 12 and 17)
+input:
+  triggeredBy: generationRequested()
+outputMessage:
+  sentTo: toefly.content-factory.generation-requested.v1
+  headers:
+    ce_specversion: "1.0"
+    ce_source: /toefly/planning-service
+    content-type: application/avro
+    ce_type: toefly.content-factory.generation-requested.v1
+  body:
+    userId: null
+    origin: PLANNING
+    priority: URGENT
+    requestedBy: planning-service
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+      - path: $.requestId
+        type: by_regex
+        predefined: uuid
+      - path: $.taskType
+        type: by_regex
+        regex: "^(WRITE_EMAIL|WRITE_ACADEMIC_DISCUSSION|LISTEN_AND_REPEAT|TAKE_AN_INTERVIEW|[A-Z_]+)$"
+      - path: $.count
+        type: by_type
+      - path: $.targetCefr
+        type: by_regex
+        regex: "^(A2|B1|B2|C1|C2)$"
+      - path: $.targetDifficulty
+        type: by_type
+      - path: $.deadlineAt
+        type: by_regex
+        predefined: non_empty

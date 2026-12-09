@@ -2,6 +2,7 @@ package com.toefly.planning.adapter.in.kafka;
 
 import com.toefly.common.events.ToeflyListener;
 import com.toefly.common.outbox.ProcessedEventGuard;
+import com.toefly.events.content.ItemDifficultyRecalibratedV1;
 import com.toefly.events.content.ItemSetHiddenV1;
 import com.toefly.events.content.ItemSetPublishedV1;
 import com.toefly.planning.application.port.in.SyncLearnerUseCase;
@@ -41,6 +42,29 @@ public class ContentEventsListener {
                         event.getTopic(),
                         event.getOwnerTutorId(),
                         event.getOccurredAt()));
+        if (event.getProvenance() != null) {
+            guard.runOnce(
+                    record,
+                    "ContentEventsListener.provenance",
+                    () -> sync.itemSetProvenance(
+                            event.getItemSetId(),
+                            event.getProvenance(),
+                            event.getGenerationRequestId(),
+                            event.getOccurredAt()));
+        }
+    }
+
+    @ToeflyListener(id = "item-difficulty-recalibrated", topics = "toefly.content.item-difficulty-recalibrated.v1")
+    void onRecalibrated(ConsumerRecord<String, ItemDifficultyRecalibratedV1> record) {
+        ItemDifficultyRecalibratedV1 event = record.value();
+        if (event == null) {
+            return;
+        }
+        guard.runOnce(
+                record,
+                "ContentEventsListener.recalibrated",
+                () -> sync.itemDifficultyRecalibrated(
+                        event.getItemSetId(), event.getDifficultyB(), event.getOccurredAt()));
     }
 
     @ToeflyListener(id = "item-set-hidden", topics = "toefly.content.item-set-hidden.v1")

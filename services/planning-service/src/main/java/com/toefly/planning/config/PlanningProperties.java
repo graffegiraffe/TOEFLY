@@ -24,9 +24,19 @@ public record PlanningProperties(
         @DefaultValue("TOEFL_2026") String examFormat,
         List<Resource> resources,
         Rollover rollover,
-        Composition composition) {
+        Composition composition,
+        @DefaultValue Generation generation) {
 
     public record Resource(String url, String title, Set<WeekSection> sections) {}
+
+    /**
+     * Requests to content-factory when a week lacks fresh sets (docs/12 stage 9, decision 12): at most
+     * {@code dailyLimit} requests a day for all learners, at most {@code maxPerRequest} sets each.
+     */
+    public record Generation(
+            @DefaultValue("true") boolean enabled,
+            @DefaultValue("10") int dailyLimit,
+            @DefaultValue("3") int maxPerRequest) {}
 
     public record Rollover(
             @DefaultValue("true") boolean enabled,

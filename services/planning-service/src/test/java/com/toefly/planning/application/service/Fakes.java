@@ -58,6 +58,8 @@ final class Fakes {
     final Signals signals = new Signals();
     final LearnerModels models = new LearnerModels();
     final Events events = new Events();
+    final Pending pending = new Pending();
+    final GenerationRequests generation;
     final TutorLinks links = new TutorLinks();
     final StudyPlanService planService;
     final AttemptTrackingService attempts;
@@ -98,16 +100,18 @@ final class Fakes {
                                 "https://www.toeflresources.com/listening-section/",
                                 "Listening",
                                 Set.of(WeekSection.LISTENING))));
-        WeekPlanner planner =
-                new WeekPlanner(weeks, catalog, units, signals, models, CompositionRules.standard(), settings);
+        generation = new GenerationRequests(
+                pending, catalog, weeks, plans, events, new GenerationRequests.Settings(true, 10, 3));
+        WeekPlanner planner = new WeekPlanner(
+                weeks, catalog, units, signals, models, CompositionRules.standard(), settings, generation);
         WeekLifecycle lifecycle = new WeekLifecycle(plans, weeks, planner, events, links);
         Transactions transactions = new Transactions(new NoTransactions());
         planService = new StudyPlanService(plans, weeks, planner, events, clock);
         attempts = new AttemptTrackingService(weeks, plans, signals, events, clock);
         tasks = new WeekTaskService(weeks, plans, events, lifecycle, clock);
-        queries = new PlanQueryService(plans, weeks, clock);
+        queries = new PlanQueryService(plans, weeks, clock, catalog);
         rollover = new RolloverService(plans, weeks, lifecycle, events, transactions, clock);
-        sync = new LearnerSyncService(signals, catalog, plans, weeks, models, links);
+        sync = new LearnerSyncService(signals, catalog, plans, weeks, models, links, generation, pending);
         agentTasks = new AgentTaskService(weeks, plans, catalog, clock);
         drafts = new NextWeekDraftService(plans, weeks, planner, new WeekGenerator(ai), events, clock);
         tutorLinks = new TutorLinkService(links, plans, weeks, lifecycle, transactions, clock);
@@ -353,6 +357,42 @@ final class Fakes {
             hidden.add(itemSetId);
         }
 
+        final Map<String, String> provenance = new java.util.HashMap<>();
+
+        @Override
+        public void provenance(UUID itemSetId, String value) {
+            provenance.put(itemSetId.toString(), value);
+        }
+
+        @Override
+        public Map<String, String> provenanceOf(java.util.Collection<String> refIds) {
+            Map<String, String> out = new java.util.HashMap<>();
+            refIds.forEach(ref -> {
+                if (provenance.containsKey(ref)) {
+                    out.put(ref, provenance.get(ref));
+                }
+            });
+            return out;
+        }
+
+        @Override
+        public void difficulty(UUID itemSetId, double difficultyB, Instant occurredAt) {
+            CatalogEntry e = entries.get(itemSetId);
+            if (e != null) {
+                entries.put(
+                        itemSetId,
+                        new CatalogEntry(
+                                e.itemSetId(),
+                                e.version(),
+                                e.taskType(),
+                                e.examFormat(),
+                                difficultyB,
+                                e.estimatedMinutes(),
+                                e.topic(),
+                                e.ownerTutorId()));
+            }
+        }
+
         @Override
         public Optional<CatalogEntry> find(UUID itemSetId) {
             return hidden.contains(itemSetId) ? Optional.empty() : Optional.ofNullable(entries.get(itemSetId));
@@ -518,6 +558,43 @@ final class Fakes {
         }
     }
 
+    static final class Pending implements com.toefly.planning.application.port.out.PendingGenerationPort {
+        final Map<UUID, PendingGeneration> rows = new LinkedHashMap<>();
+
+        @Override
+        public boolean openExists(UUID weekId, TaskType type) {
+            return rows.values().stream()
+                    .anyMatch(p -> p.weekId().equals(weekId) && p.taskType() == type && p.status() == Status.OPEN);
+        }
+
+        @Override
+        public int createdSince(Instant since) {
+            return (int) rows.values().stream()
+                    .filter(p -> !p.createdAt().isBefore(since))
+                    .count();
+        }
+
+        @Override
+        public void insert(PendingGeneration pending) {
+            rows.put(pending.requestId(), pending);
+        }
+
+        @Override
+        public Optional<PendingGeneration> findOpen(UUID requestId) {
+            return Optional.ofNullable(rows.get(requestId)).filter(p -> p.status() == Status.OPEN);
+        }
+
+        @Override
+        public void save(PendingGeneration pending) {
+            rows.put(pending.requestId(), pending);
+        }
+
+        @Override
+        public void deleteByUser(UUID userId) {
+            rows.values().removeIf(p -> p.userId().equals(userId));
+        }
+    }
+
     static final class Events implements PlanningEventPublisherPort {
         record Published(String topic, UUID weekId, Object detail) {}
 
@@ -542,6 +619,11 @@ final class Fakes {
         @Override
         public void weekPublished(Week week, Cause cause) {
             published.add(new Published("week-published", week.id(), week.weekNo()));
+        }
+
+        @Override
+        public void generationRequested(GenerationCommand command, Cause cause) {
+            published.add(new Published("generation-requested", command.weekId(), command));
         }
 
         @Override

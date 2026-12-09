@@ -123,7 +123,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** planning-service against PostgreSQL, Kafka and Apicurio; content-service answers the units from fixtures. */
-@SpringBootTest(properties = "toefly.planning.rollover.enabled=false")
+@SpringBootTest(properties = {"toefly.planning.rollover.enabled=false", "toefly.planning.generation.daily-limit=10000"})
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @Import({
@@ -142,6 +142,7 @@ class PlanningComponentIT {
             "toefly.classroom.student-unenrolled.v1",
             "toefly.content.item-set-hidden.v1",
             "toefly.content.item-set-published.v1",
+            "toefly.content.item-difficulty-recalibrated.v1",
             "toefly.mockexam.exam-completed.v1",
             "toefly.practice.ability-updated.v1",
             "toefly.practice.attempt-scored.v1",
@@ -1160,6 +1161,99 @@ class PlanningComponentIT {
     }
 
     // ---- helpers ----
+
+    // ---- content-factory (docs/12 stage 9, decisions 12-13) ----
+
+    @Test
+    @DisplayName("docs/12 stage 9: a week without Writing sets asks content-factory and takes the generated set")
+    void generatedSetFillsTheWeek() throws Exception {
+        UUID user = plan();
+        var pending = jdbc.sql("""
+                        SELECT request_id, task_type FROM pending_generation
+                        WHERE user_id = :u AND status = 'OPEN' ORDER BY task_type LIMIT 1
+                        """)
+                .param("u", user)
+                .query((rs, n) -> java.util.Map.entry(rs.getObject(1, UUID.class), rs.getString(2)))
+                .single();
+        assertThat(OutboxAssertions.published(jdbc, "toefly.content-factory.generation-requested.v1").stream()
+                        .anyMatch(e -> ("generation-requests/" + pending.getKey()).equals(e.subject())))
+                .isTrue();
+        UUID set = UUID.randomUUID();
+
+        send(
+                "toefly.content.item-set-published.v1",
+                set.toString(),
+                UUID.randomUUID(),
+                com.toefly.events.content.ItemSetPublishedV1.newBuilder()
+                        .setEventId(UUID.randomUUID())
+                        .setOccurredAt(Instant.now())
+                        .setItemSetId(set)
+                        .setVersion(1)
+                        .setTaskType(pending.getValue())
+                        .setExamFormat("TOEFL_2026")
+                        .setCefr("B2")
+                        .setDifficultyB(0.3)
+                        .setItemCount(1)
+                        .setEstimatedMinutes(7)
+                        .setTopic("Asking a landlord to fix a heater")
+                        .setSkills(List.of())
+                        .setItems(List.of(com.toefly.events.content.PublishedItem.newBuilder()
+                                .setItemId(UUID.randomUUID())
+                                .setOrdinal(1)
+                                .build()))
+                        .setProvenance("GENERATED")
+                        .setGenerationRequestId(pending.getKey())
+                        .build());
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .until(() -> weekOf(user).tasks().stream()
+                        .anyMatch(t -> set.toString().equals(t.refId())));
+        mvc.perform(get("/api/v1/weeks/" + weekOf(user).id()).with(student(user)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sections[*].tasks[?(@.itemSetId == '" + set + "')].provenance")
+                        .value(org.hamcrest.Matchers.contains("GENERATED")));
+        assertThat(jdbc.sql("SELECT filled FROM pending_generation WHERE request_id = :r")
+                        .param("r", pending.getKey())
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("docs/08 §9.4: a recalibrated difficulty reaches the local catalog")
+    void recalibratedDifficulty() throws Exception {
+        UUID set = jdbc.sql("SELECT item_set_id FROM item_set_catalog WHERE task_type = 'READ_DAILY_LIFE' LIMIT 1")
+                .query(UUID.class)
+                .single();
+
+        send(
+                "toefly.content.item-difficulty-recalibrated.v1",
+                set.toString(),
+                UUID.randomUUID(),
+                com.toefly.events.content.ItemDifficultyRecalibratedV1.newBuilder()
+                        .setEventId(UUID.randomUUID())
+                        .setOccurredAt(Instant.now())
+                        .setItemSetId(set)
+                        .setVersion(1)
+                        .setTaskType("READ_DAILY_LIFE")
+                        .setDifficultyB(1.37)
+                        .setItems(List.of())
+                        .build());
+
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .until(() -> jdbc.sql("SELECT difficulty_b FROM item_set_catalog WHERE item_set_id = :id")
+                                .param("id", set)
+                                .query(Double.class)
+                                .single()
+                        == 1.37);
+    }
+
+    /** Trigger of {@code content-factory/generation_requested.yml}: a plan without Writing sets in the bank. */
+    void generationRequested() {
+        plan();
+    }
 
     private UUID plan() {
         UUID user = UUID.randomUUID();

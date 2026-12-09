@@ -27,6 +27,8 @@ public class LearnerSyncService implements SyncLearnerUseCase {
     private final WeekRepository weeks;
     private final LearnerModelPort models;
     private final TutorLinkPort links;
+    private final GenerationRequests generation;
+    private final com.toefly.planning.application.port.out.PendingGenerationPort pending;
 
     public LearnerSyncService(
             LearnerSignalPort signals,
@@ -34,13 +36,17 @@ public class LearnerSyncService implements SyncLearnerUseCase {
             StudyPlanRepository plans,
             WeekRepository weeks,
             LearnerModelPort models,
-            TutorLinkPort links) {
+            TutorLinkPort links,
+            GenerationRequests generation,
+            com.toefly.planning.application.port.out.PendingGenerationPort pending) {
         this.signals = signals;
         this.catalog = catalog;
         this.plans = plans;
         this.weeks = weeks;
         this.models = models;
         this.links = links;
+        this.generation = generation;
+        this.pending = pending;
     }
 
     @Override
@@ -66,6 +72,20 @@ public class LearnerSyncService implements SyncLearnerUseCase {
     }
 
     @Override
+    public void itemSetProvenance(
+            UUID itemSetId, String provenance, @Nullable UUID generationRequestId, Instant occurredAt) {
+        catalog.provenance(itemSetId, provenance);
+        if (generationRequestId != null) {
+            generation.fill(generationRequestId, itemSetId, occurredAt);
+        }
+    }
+
+    @Override
+    public void itemDifficultyRecalibrated(UUID itemSetId, double difficultyB, Instant occurredAt) {
+        catalog.difficulty(itemSetId, difficultyB, occurredAt);
+    }
+
+    @Override
     public void itemSetHidden(UUID itemSetId, Instant occurredAt) {
         catalog.hidden(itemSetId, occurredAt);
     }
@@ -82,5 +102,6 @@ public class LearnerSyncService implements SyncLearnerUseCase {
         signals.deleteByUser(userId);
         models.deleteByUser(userId);
         links.deleteByStudent(userId);
+        pending.deleteByUser(userId);
     }
 }

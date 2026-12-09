@@ -31,7 +31,22 @@ public interface PlanQueryUseCase {
     Optional<UserData> export(UUID userId);
 
     /** A week with the plan it belongs to and the learner's today. */
-    record WeekView(Week week, StudyPlan plan, LocalDate today) {}
+    /**
+     * A week for its page.
+     *
+     * @param provenance provenance of the catalog sets of the week by ref id ({@code GENERATED} for sets
+     *     content-factory wrote, docs/12 stage 9, decision 13)
+     */
+    record WeekView(Week week, StudyPlan plan, LocalDate today, java.util.Map<String, String> provenance) {
+
+        public WeekView {
+            provenance = java.util.Map.copyOf(provenance);
+        }
+
+        public WeekView(Week week, StudyPlan plan, LocalDate today) {
+            this(week, plan, today, java.util.Map.of());
+        }
+    }
 
     /** A slot of the gallery: the composed week or only its number and dates. */
     record WeekSlot(

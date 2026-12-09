@@ -54,6 +54,49 @@ public class JdbcItemSetCatalogAdapter implements ItemSetCatalogPort {
     }
 
     @Override
+    public void provenance(UUID itemSetId, String provenance) {
+        jdbc.sql("UPDATE item_set_catalog SET provenance = :p WHERE item_set_id = :id")
+                .param("id", itemSetId)
+                .param("p", provenance)
+                .update();
+    }
+
+    @Override
+    public java.util.Map<String, String> provenanceOf(java.util.Collection<String> refIds) {
+        java.util.List<UUID> ids = refIds.stream()
+                .map(JdbcItemSetCatalogAdapter::uuidOrNull)
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        java.util.Map<String, String> out = new java.util.HashMap<>();
+        if (ids.isEmpty()) {
+            return out;
+        }
+        jdbc.sql("SELECT item_set_id, provenance FROM item_set_catalog WHERE item_set_id = ANY(:ids)")
+                .param("ids", ids.toArray(UUID[]::new))
+                .query((rs, n) ->
+                        out.put(rs.getObject("item_set_id", UUID.class).toString(), rs.getString("provenance")))
+                .list();
+        return out;
+    }
+
+    @Override
+    public void difficulty(UUID itemSetId, double difficultyB, Instant occurredAt) {
+        jdbc.sql("UPDATE item_set_catalog SET difficulty_b = :b, updated_at = :at WHERE item_set_id = :id")
+                .param("id", itemSetId)
+                .param("b", difficultyB)
+                .param("at", Timestamp.from(occurredAt))
+                .update();
+    }
+
+    private static @org.jspecify.annotations.Nullable UUID uuidOrNull(String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException notUuid) {
+            return null;
+        }
+    }
+
+    @Override
     public Optional<CatalogEntry> find(UUID itemSetId) {
         return jdbc.sql("SELECT * FROM item_set_catalog WHERE item_set_id = :id AND NOT hidden")
                 .param("id", itemSetId)

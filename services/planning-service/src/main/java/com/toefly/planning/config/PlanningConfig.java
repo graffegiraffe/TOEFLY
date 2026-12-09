@@ -73,6 +73,14 @@ class PlanningConfig {
                         .toList());
     }
 
+    @Bean
+    com.toefly.planning.application.service.GenerationRequests.Settings generationSettings(
+            PlanningProperties properties) {
+        var g = properties.generation();
+        return new com.toefly.planning.application.service.GenerationRequests.Settings(
+                g.enabled(), g.dailyLimit(), g.maxPerRequest());
+    }
+
     /** Client credentials for calls without a user token (docs/10-security-privacy.md §7.2). */
     @Bean
     OAuth2AuthorizedClientManager serviceClientManager(
