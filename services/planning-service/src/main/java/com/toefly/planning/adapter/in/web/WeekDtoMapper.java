@@ -83,7 +83,7 @@ final class WeekDtoMapper {
         for (WeekSection section : WeekSection.values()) {
             List<com.toefly.planning.adapter.in.web.dto.WeekTask> tasks = week.tasks().stream()
                     .filter(task -> task.section() == section)
-                    .map(task -> task(week, task))
+                    .map(task -> task(week, task, view.provenance()))
                     .toList();
             if (!tasks.isEmpty()) {
                 sections.add(new WeekSectionBlock()
@@ -139,6 +139,12 @@ final class WeekDtoMapper {
     }
 
     static com.toefly.planning.adapter.in.web.dto.WeekTask task(Week week, WeekTask task) {
+        return task(week, task, java.util.Map.of());
+    }
+
+    /** {@code provenance}: catalog provenance by ref id; a GENERATED set shows "AI-generated" (AC-04.02.2). */
+    static com.toefly.planning.adapter.in.web.dto.WeekTask task(
+            Week week, WeekTask task, java.util.Map<String, String> provenance) {
         boolean unit = task.kind() == WeekTaskKind.GRAMMAR_UNIT || task.kind() == WeekTaskKind.VOCABULARY_UNIT;
         return new com.toefly.planning.adapter.in.web.dto.WeekTask()
                 .taskId(task.id())
@@ -163,7 +169,7 @@ final class WeekDtoMapper {
                                         task.skippedReason().name()))
                 .estimatedMinutes((int) Math.round(task.estimatedMinutes()))
                 .title(task.title())
-                .provenance(provenance(task))
+                .provenance(provenance(task, provenance))
                 .addedBy(
                         switch (task.origin()) {
                             case TUTOR -> WeekTaskAddedBy.TUTOR;
@@ -245,9 +251,12 @@ final class WeekDtoMapper {
     }
 
     /** "From book", "AI-generated", "From your tutor" (AC-04.02.2); every set of the catalog is from a book. */
-    private static @Nullable Provenance provenance(WeekTask task) {
+    private static @Nullable Provenance provenance(WeekTask task, java.util.Map<String, String> catalog) {
         if (task.origin() == TaskOrigin.TUTOR) {
             return Provenance.TUTOR_CREATED;
+        }
+        if (task.refId() != null && "GENERATED".equals(catalog.get(task.refId()))) {
+            return Provenance.GENERATED;
         }
         return switch (task.kind()) {
             case ITEM_SET, GRAMMAR_UNIT, VOCABULARY_UNIT -> Provenance.EXTRACTED;

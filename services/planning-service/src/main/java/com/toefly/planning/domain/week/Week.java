@@ -647,6 +647,57 @@ public final class Week {
                         + " more minutes");
     }
 
+    /**
+     * A set content-factory generated for this week (docs/12 stage 9, decision 12): it takes the place of a pending
+     * repeat of its type from today on, otherwise it goes to the lightest day from today. Open weeks and drafts that
+     * wait for the tutor take it; a draft keeps its days as the tutor sees them.
+     *
+     * @return the added task
+     */
+    public WeekTask fillGenerated(WeekTask generated, LocalDate today) {
+        if (!status.open() && !awaitingTutor()) {
+            throw new WeekRuleException("week-not-editable", "Week " + weekNo + " is " + status);
+        }
+        if (generated.refId() != null
+                && tasks.stream().anyMatch(other -> generated.refId().equals(other.refId()))) {
+            throw new WeekRuleException("item-set-already-in-week", "The set is already in week " + weekNo);
+        }
+        int todayNo = awaitingTutor() ? 1 : Math.max(1, dayNo(today));
+        java.util.Optional<WeekTask> repeat = tasks.stream()
+                .filter(t -> t.repeat()
+                        && t.taskType() == generated.taskType()
+                        && t.status() == WeekTaskStatus.PENDING
+                        && t.untouched()
+                        && t.dayNo() >= todayNo)
+                .findFirst();
+        if (repeat.isPresent()) {
+            generated.moveTo(repeat.get().dayNo());
+            tasks.remove(repeat.get());
+        } else {
+            int lastDay = todayNo > DAYS ? MAX_DAYS : DAYS;
+            int best = Math.min(todayNo, lastDay);
+            double bestLoad = Double.MAX_VALUE;
+            for (int day = Math.min(todayNo, lastDay); day <= lastDay; day++) {
+                double load = load(day);
+                if (load < bestLoad) {
+                    best = day;
+                    bestLoad = load;
+                }
+            }
+            generated.moveTo(best);
+        }
+        tasks.add(generated);
+        DayDistributor.order(tasks);
+        return generated;
+    }
+
+    private double load(int day) {
+        return tasks.stream()
+                .filter(t -> t.dayNo() == day && t.status() != WeekTaskStatus.SKIPPED)
+                .mapToDouble(WeekTask::estimatedMinutes)
+                .sum();
+    }
+
     private boolean fits(int day, WeekTask task) {
         double load = 0;
         int sameType = 0;

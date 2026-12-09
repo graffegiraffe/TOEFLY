@@ -41,6 +41,8 @@ final class CatalogSetSupply implements SetSupply {
     private final Map<TaskType, Deque<ItemSetCandidate>> queues = new EnumMap<>(TaskType.class);
     private final Map<UUID, CatalogEntry> known = new java.util.HashMap<>();
     private final Set<UUID> taken = new HashSet<>();
+    private final Map<TaskType, Integer> shortages = new EnumMap<>(TaskType.class);
+    private final Map<TaskType, Double> targets = new EnumMap<>(TaskType.class);
 
     CatalogSetSupply(
             ItemSetCatalogPort catalog,
@@ -65,10 +67,25 @@ final class CatalogSetSupply implements SetSupply {
         while (!queue.isEmpty()) {
             ItemSetCandidate candidate = queue.pollFirst();
             if (taken.add(candidate.itemSetId())) {
+                if (candidate.repeat()) {
+                    shortages.merge(type, 1, Integer::sum);
+                }
                 return Optional.of(candidate);
             }
         }
+        shortages.merge(type, 1, Integer::sum);
         return Optional.empty();
+    }
+
+    @Override
+    public Map<TaskType, Integer> shortages() {
+        return Map.copyOf(shortages);
+    }
+
+    @Override
+    public double target(TaskType type) {
+        queues.computeIfAbsent(type, this::load);
+        return targets.getOrDefault(type, 0.0);
     }
 
     @Override
@@ -93,6 +110,7 @@ final class CatalogSetSupply implements SetSupply {
         double target = theta.getOrDefault(type.section(), 0.0)
                 - LOG_ODDS_TARGET
                 + (weak.contains(type) ? WEAK_SHIFT : STRONG_SHIFT);
+        targets.put(type, target);
         List<CatalogEntry> fresh = new ArrayList<>(visible.stream()
                 .filter(entry -> !assigned.contains(entry.itemSetId().toString()))
                 .sorted(Comparator.comparingDouble((CatalogEntry entry) -> Math.abs(entry.difficultyB() - target))

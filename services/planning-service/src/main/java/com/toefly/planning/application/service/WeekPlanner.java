@@ -50,6 +50,7 @@ class WeekPlanner {
     private final LearnerModelPort models;
     private final CompositionRules rules;
     private final PlanningSettings settings;
+    private final GenerationRequests generation;
 
     WeekPlanner(
             WeekRepository weeks,
@@ -58,7 +59,8 @@ class WeekPlanner {
             LearnerSignalPort signals,
             LearnerModelPort models,
             CompositionRules rules,
-            PlanningSettings settings) {
+            PlanningSettings settings,
+            GenerationRequests generation) {
         this.weeks = weeks;
         this.catalog = catalog;
         this.units = units;
@@ -66,6 +68,7 @@ class WeekPlanner {
         this.models = models;
         this.rules = rules;
         this.settings = settings;
+        this.generation = generation;
     }
 
     /**
@@ -86,7 +89,7 @@ class WeekPlanner {
     Week compose(StudyPlan plan, int weekNo, LocalDate day1, Instant now) {
         WeekFocus focus = WeekFocus.of(List.of(), model(plan.userId()));
         Composition composition = composition(plan, weekNo, now, focus, weeks.assignedRefs(plan.userId()));
-        return Week.publish(
+        Week week = Week.publish(
                 plan.id(),
                 plan.userId(),
                 weekNo,
@@ -98,6 +101,8 @@ class WeekPlanner {
                 GreedyWeekPacker.pack(composition.request(), rules, focus).tasks(),
                 now,
                 DraftInfo.rules(focus.codes()));
+        generation.request(week, composition.request().supply(), now);
+        return week;
     }
 
     /** {@link #compose} held for the tutor of the learner: it waits 48 hours for approval (AC-04.08.1). */
@@ -124,11 +129,10 @@ class WeekPlanner {
     Prepared prepare(StudyPlan plan, Week week, WeekFocus focus, Instant now) {
         Composition composition =
                 composition(plan, week.weekNo(), now, focus, weeks.assignedRefs(plan.userId(), week.id()));
+        CandidatePool pool = CandidateCollector.collect(composition.request(), rules, focus);
+        generation.request(week, composition.request().supply(), now);
         return new Prepared(
-                CandidateCollector.collect(composition.request(), rules, focus),
-                composition.weak(),
-                composition.measured(),
-                plan.minutesPerDay() * 7.0 * rules.budgetMaxFactor());
+                pool, composition.weak(), composition.measured(), plan.minutesPerDay() * 7.0 * rules.budgetMaxFactor());
     }
 
     LearnerModelView model(UUID userId) {

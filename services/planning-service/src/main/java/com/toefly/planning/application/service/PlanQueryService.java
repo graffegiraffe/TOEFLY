@@ -32,8 +32,14 @@ public class PlanQueryService implements PlanQueryUseCase {
     private final StudyPlanRepository plans;
     private final WeekRepository weeks;
     private final Clock clock;
+    private final com.toefly.planning.application.port.out.ItemSetCatalogPort catalog;
 
-    public PlanQueryService(StudyPlanRepository plans, WeekRepository weeks, Clock clock) {
+    public PlanQueryService(
+            StudyPlanRepository plans,
+            WeekRepository weeks,
+            Clock clock,
+            com.toefly.planning.application.port.out.ItemSetCatalogPort catalog) {
+        this.catalog = catalog;
         this.plans = plans;
         this.weeks = weeks;
         this.clock = clock;
@@ -96,7 +102,7 @@ public class PlanQueryService implements PlanQueryUseCase {
     public Optional<WeekView> currentWeek(UUID userId) {
         return plans.findByUser(userId).flatMap(plan -> {
             LocalDate today = LearnerCalendar.today(clock.instant(), plan.timezone());
-            return current(plan, today).map(week -> new WeekView(week, plan, today));
+            return current(plan, today).map(week -> view(week, plan, today));
         });
     }
 
@@ -132,7 +138,7 @@ public class PlanQueryService implements PlanQueryUseCase {
         return plans.findByUser(userId).map(plan -> {
             LocalDate today = LearnerCalendar.today(clock.instant(), plan.timezone());
             List<WeekView> views = weeks.findByPlan(plan.id()).stream()
-                    .map(week -> new WeekView(week, plan, today))
+                    .map(week -> view(week, plan, today))
                     .toList();
             return new UserData(plan, views);
         });
@@ -147,6 +153,15 @@ public class PlanQueryService implements PlanQueryUseCase {
 
     private Optional<WeekView> view(Week week) {
         return plans.findById(week.planId())
-                .map(plan -> new WeekView(week, plan, LearnerCalendar.today(clock.instant(), plan.timezone())));
+                .map(plan -> view(week, plan, LearnerCalendar.today(clock.instant(), plan.timezone())));
+    }
+
+    private WeekView view(Week week, StudyPlan plan, LocalDate today) {
+        java.util.List<String> refs = week.tasks().stream()
+                .filter(task ->
+                        task.kind() == com.toefly.planning.domain.week.WeekTaskKind.ITEM_SET && task.refId() != null)
+                .map(com.toefly.planning.domain.week.WeekTask::refId)
+                .toList();
+        return new WeekView(week, plan, today, refs.isEmpty() ? java.util.Map.of() : catalog.provenanceOf(refs));
     }
 }

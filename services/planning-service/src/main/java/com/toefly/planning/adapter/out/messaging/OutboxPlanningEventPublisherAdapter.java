@@ -4,6 +4,8 @@ import com.toefly.common.outbox.IntegrationEvent;
 import com.toefly.common.outbox.IntegrationEventPublisher;
 import com.toefly.events.common.WeekCloseReason;
 import com.toefly.events.common.WeekStatus;
+import com.toefly.events.contentfactory.GenerationOrigin;
+import com.toefly.events.contentfactory.GenerationRequestedV1;
 import com.toefly.events.planning.PublishedWeekTaskV1;
 import com.toefly.events.planning.RedistributedTaskV1;
 import com.toefly.events.planning.SectionProgressV1;
@@ -43,6 +45,7 @@ public class OutboxPlanningEventPublisherAdapter implements PlanningEventPublish
     static final String WEEK_TASK_COMPLETED = "toefly.planning.week-task-completed.v1";
     static final String WEEK_REBALANCED = "toefly.planning.week-rebalanced.v1";
     static final String WEEK_COMPLETED = "toefly.planning.week-completed.v1";
+    static final String GENERATION_REQUESTED = "toefly.content-factory.generation-requested.v1";
 
     private final IntegrationEventPublisher publisher;
     private final Clock clock;
@@ -60,7 +63,43 @@ public class OutboxPlanningEventPublisherAdapter implements PlanningEventPublish
                 WEEK_PUBLISHED,
                 WEEK_TASK_COMPLETED,
                 WEEK_REBALANCED,
-                WEEK_COMPLETED);
+                WEEK_COMPLETED,
+                GENERATION_REQUESTED);
+    }
+
+    @Override
+    public void generationRequested(GenerationCommand command, Cause cause) {
+        UUID eventId = UUID.randomUUID();
+        Instant now = command.deadlineAt().minus(java.time.Duration.ofMinutes(15));
+        GenerationRequestedV1 payload = GenerationRequestedV1.newBuilder()
+                .setEventId(eventId)
+                .setOccurredAt(now)
+                .setUserId(null)
+                .setCorrelationId(cause.correlationId())
+                .setCausationId(cause.causationId())
+                .setRequestId(command.requestId())
+                .setOrigin(GenerationOrigin.PLANNING)
+                .setPriority("URGENT")
+                .setTaskType(command.taskType().name())
+                .setCount(command.count())
+                .setTargetCefr(command.targetCefr())
+                .setTargetDifficulty(command.targetDifficulty())
+                .setRequestedBy("planning-service")
+                .setDeadlineAt(command.deadlineAt())
+                .build();
+        // No learner in the command (docs/12 stage 9, decision 17): the key and the subject are the request.
+        publisher.publish(new IntegrationEvent(
+                eventId,
+                GENERATION_REQUESTED,
+                "GenerationRequest",
+                command.requestId().toString(),
+                command.requestId().toString(),
+                "generation-requests/" + command.requestId(),
+                now,
+                null,
+                cause.correlationId(),
+                cause.causationId(),
+                payload));
     }
 
     @Override

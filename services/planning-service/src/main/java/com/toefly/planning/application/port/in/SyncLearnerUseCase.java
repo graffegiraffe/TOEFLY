@@ -23,6 +23,15 @@ public interface SyncLearnerUseCase {
             @Nullable UUID ownerTutorId,
             Instant occurredAt);
 
+    /**
+     * A published set with its provenance; a set generated for a request of a week fills that week (docs/12 stage 9,
+     * decision 12).
+     */
+    void itemSetProvenance(UUID itemSetId, String provenance, @Nullable UUID generationRequestId, Instant occurredAt);
+
+    /** {@code item-difficulty-recalibrated}: the catalog takes the new difficulty (docs/08 §9.4). */
+    void itemDifficultyRecalibrated(UUID itemSetId, double difficultyB, Instant occurredAt);
+
     void itemSetHidden(UUID itemSetId, Instant occurredAt);
 
     /** {@code learner-model-updated}: keeps the newest version of the learner model of tutor-agent. */
