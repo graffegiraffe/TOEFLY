@@ -1,0 +1,31 @@
+name: item_set_published_generated
+description: planning-service fills the week slot that waited for the generated set (docs/12 stage 9, decision 12)
+input:
+  triggeredBy: generatedSetPublished()
+outputMessage:
+  sentTo: toefly.content.item-set-published.v1
+  headers:
+    ce_type: toefly.content.item-set-published.v1
+    ce_specversion: "1.0"
+    ce_source: /toefly/content-service
+    content-type: application/avro
+  body:
+    taskType: READ_DAILY_LIFE
+    examFormat: TOEFL_2026
+    provenance: GENERATED
+    generationRequestId: 7d000000-0000-4000-8000-000000000001
+    itemCount: 2
+    ownerTutorId: null
+  matchers:
+    body:
+      - path: $.eventId
+        type: by_regex
+        predefined: uuid
+      - path: $.itemSetId
+        type: by_regex
+        predefined: uuid
+      - path: $.difficultyB
+        type: by_type
+      - path: $.items
+        type: by_type
+        minOccurrence: 2

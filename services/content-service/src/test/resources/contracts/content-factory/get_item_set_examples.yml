@@ -1,0 +1,22 @@
+name: get_item_set_examples
+description: content-factory takes real sets of the type nearest to the target difficulty as few-shot examples, keys included (docs/08 §8.5, docs/12 stage 9 decision 5)
+request:
+  method: GET
+  url: /internal/v1/item-sets/examples?taskType=READ_DAILY_LIFE&targetB=0.4&limit=1
+  headers:
+    Authorization: Bearer service-token
+response:
+  status: 200
+  body:
+    items:
+      - itemSetId: 7b000000-0000-4000-8000-000000000001
+        taskType: READ_DAILY_LIFE
+        topic: campus shuttle
+        difficultyB: 0.45
+  matchers:
+    body:
+      - path: $.items[0].payload
+        type: by_type
+      - path: $.items[0].payload.items[0].answerKey
+        type: by_regex
+        regex: "^[A-D]$"

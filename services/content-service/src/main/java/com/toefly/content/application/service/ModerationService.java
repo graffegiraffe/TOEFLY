@@ -2,6 +2,7 @@ package com.toefly.content.application.service;
 
 import com.toefly.content.application.port.in.ModerateCatalogUseCase;
 import com.toefly.content.application.port.out.ContentEventPublisherPort;
+import com.toefly.content.application.port.out.GenerationStorePort;
 import com.toefly.content.application.port.out.ItemSetStorePort;
 import com.toefly.content.application.port.out.ReportStorePort;
 import com.toefly.content.domain.catalog.HideReason;
@@ -31,6 +32,7 @@ public class ModerationService implements ModerateCatalogUseCase {
     private final ReportStorePort reports;
     private final ContentEventPublisherPort events;
     private final com.toefly.content.application.port.out.SourceStorePort sources;
+    private final GenerationStorePort generations;
     private final Clock clock;
 
     public ModerationService(
@@ -38,11 +40,13 @@ public class ModerationService implements ModerateCatalogUseCase {
             ReportStorePort reports,
             ContentEventPublisherPort events,
             com.toefly.content.application.port.out.SourceStorePort sources,
+            GenerationStorePort generations,
             Clock clock) {
         this.itemSets = itemSets;
         this.reports = reports;
         this.events = events;
         this.sources = sources;
+        this.generations = generations;
         this.clock = clock;
     }
 
@@ -61,7 +65,15 @@ public class ModerationService implements ModerateCatalogUseCase {
         };
         itemSets.saveStatus(next);
         if (target == ItemStatus.APPROVED) {
-            events.itemSetPublished(next, itemSets.items(id), now);
+            // A generated set tells planning which request it answers (docs/12 stage 9, decision 12).
+            events.itemSetPublished(
+                    next,
+                    itemSets.items(id),
+                    generations
+                            .find(id)
+                            .map(GenerationStorePort.Generation::requestId)
+                            .orElse(null),
+                    now);
         } else if (target == ItemStatus.HIDDEN && current.available()) {
             events.itemSetHidden(next, now);
         }
