@@ -99,6 +99,12 @@ spring:
               uri: ${toefly.gateway.services.mockexam-service}
               predicates:
                 - Path=/api/v1/exam-sessions,/api/v1/exam-sessions/**,/api/v1/exam-results
+            # Tutor workspace: profile, invitations, enrollments, students and comment threads (docs/05 §6.11). The
+            # weeks of a student (/students/*/study-plan, /students/*/weeks) go to planning-service above.
+            - id: classroom-service
+              uri: ${toefly.gateway.services.classroom-service}
+              predicates:
+                - Path=/api/v1/tutor-profile,/api/v1/invitations,/api/v1/invitations/**,/api/v1/enrollments,/api/v1/enrollments/**,/api/v1/students,/api/v1/students/*,/api/v1/comment-threads,/api/v1/comment-threads/**
 
 server:
   port: 8080
@@ -129,6 +135,7 @@ toefly:
       tutor-agent-service: http://localhost:8088
       speech-service: http://localhost:8086
       mockexam-service: http://localhost:8089
+      classroom-service: http://localhost:8091
     internal-callers: [svc-profile-service]
     # docs/05-api-contracts.md §2.10. "N per minute": rate 1, cost 60/N, burst N * cost; "N per hour": cost 3600/N.
     rate-limits:
