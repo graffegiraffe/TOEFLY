@@ -94,6 +94,16 @@ class EtsRuleValidatorTest {
     }
 
     @Test
+    @DisplayName("options that differ only in numbers are distinct; case and end punctuation are not")
+    void numericOptionsAreNotDuplicates() {
+        assertThat(EtsRuleValidator.sameKey("3:00 p.m.")).isNotEqualTo(EtsRuleValidator.sameKey("4:30 p.m."));
+        assertThat(EtsRuleValidator.sameKey("$12")).isNotEqualTo(EtsRuleValidator.sameKey("$15"));
+        assertThat(EtsRuleValidator.sameKey("Buy a ticket.")).isEqualTo(EtsRuleValidator.sameKey(" buy a  TICKET"));
+        assertThat(EtsRuleValidator.sameKey("The tour’s start"))
+                .isEqualTo(EtsRuleValidator.sameKey("the tour's start"));
+    }
+
+    @Test
     void plainText() {
         assertFails(TaskType.READ_DAILY_LIFE, "common.markdown", d -> d.put("body", "**Dear** students, see below."));
     }

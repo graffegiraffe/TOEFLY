@@ -116,7 +116,7 @@ public final class EtsRuleValidator {
             Set<String> texts = new HashSet<>();
             for (Map<String, Object> option : options) {
                 String t = text(option, "text");
-                if (!texts.add(normalize(t))) {
+                if (!texts.add(sameKey(t))) {
                     v.add(Violation.fail("mcq.duplicate-option", "Item " + ordinal + " repeats an option."));
                 }
                 if (ALL_OF.matcher(t).find()) {
@@ -339,7 +339,7 @@ public final class EtsRuleValidator {
             }
             Set<String> texts = new HashSet<>();
             for (Map<String, Object> chunk : chunks) {
-                if (!texts.add(normalize(text(chunk, "text")))) {
+                if (!texts.add(sameKey(text(chunk, "text")))) {
                     v.add(Violation.fail(
                             "bas.duplicate-chunk",
                             "Sentence " + ordinal + " repeats a chunk, so the order is ambiguous."));
@@ -453,6 +453,17 @@ public final class EtsRuleValidator {
     static int ordinal(Map<String, Object> item) {
         Object ordinal = item.get("ordinal");
         return ordinal instanceof Number n ? n.intValue() : 0;
+    }
+
+    /**
+     * Two options or chunks are the same when they read the same: case, spacing and end punctuation aside. Digits
+     * count, so "3:00 p.m." and "4:30 p.m." or "$12" and "$15" differ, unlike in {@link #normalize}.
+     */
+    static String sameKey(String text) {
+        return text.toLowerCase(Locale.ROOT)
+                .replace('’', '\'')
+                .replaceAll("\\s+", " ")
+                .replaceAll("^[\\p{Punct}\\s]+|[\\p{Punct}\\s]+$", "");
     }
 
     static String normalize(String text) {
