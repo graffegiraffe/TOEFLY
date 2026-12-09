@@ -1,5 +1,7 @@
 # Routes of docs/06-ai-agent.md §2.4. In the cluster the ConfigMap ai-gateway-routes overrides this file
 # (toefly.ai.routes-config) and is re-read when it changes. Candidates are PROVIDER:model, tried in order.
+# The local stand has no gpt-oss:20b (about 13 GB, too slow on a CPU for the call budget): llama3.2:3b is the local
+# reserve here, and ITEM_GENERATION and INTERVIEW_SCRIPT start on Groq (docs/06 §2.4, rules).
 routes:
   - useCase: TUTOR_CHAT
     candidates: ["GROQ:openai/gpt-oss-20b", "OPENROUTER:openai/gpt-oss-20b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
@@ -16,7 +18,7 @@ routes:
     cacheable: false
     timeout: PT20S
   - useCase: TUTOR_ESCALATION
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
     temperature: 0.3
     maxOutputTokens: 1200
     reasoningEffort: medium
@@ -30,7 +32,7 @@ routes:
     cacheable: false
     timeout: PT20S
   - useCase: WRITING_GRADING
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:openai/gpt-oss-20b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:openai/gpt-oss-20b", "OLLAMA:llama3.2:3b"]
     temperature: 0.1
     maxOutputTokens: 1800
     reasoningEffort: medium
@@ -38,13 +40,13 @@ routes:
     timeout: PT60S
   - useCase: WRITING_GRADING
     passTag: B
-    candidates: ["GROQ:qwen/qwen3.8-27b", "OPENROUTER:qwen/qwen3.8-27b", "GROQ:openai/gpt-oss-20b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:qwen/qwen3.8-27b", "OPENROUTER:qwen/qwen3.8-27b", "GROQ:openai/gpt-oss-20b", "OLLAMA:llama3.2:3b"]
     temperature: 0.1
     maxOutputTokens: 1800
     cacheable: false
     timeout: PT60S
   - useCase: SPEAKING_CONTENT_GRADING
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:openai/gpt-oss-20b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:openai/gpt-oss-20b", "OLLAMA:llama3.2:3b"]
     temperature: 0.1
     maxOutputTokens: 900
     reasoningEffort: medium
@@ -52,7 +54,7 @@ routes:
     timeout: PT60S
   - useCase: SPEAKING_CONTENT_GRADING
     passTag: B
-    candidates: ["GROQ:qwen/qwen3.8-27b", "OPENROUTER:qwen/qwen3.8-27b", "GROQ:openai/gpt-oss-20b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:qwen/qwen3.8-27b", "OPENROUTER:qwen/qwen3.8-27b", "GROQ:openai/gpt-oss-20b", "OLLAMA:llama3.2:3b"]
     temperature: 0.1
     maxOutputTokens: 900
     cacheable: false
@@ -65,7 +67,7 @@ routes:
     cacheable: true
     timeout: PT20S
   - useCase: MISTAKE_EXPLANATION
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
     temperature: 0.2
     maxOutputTokens: 900
     reasoningEffort: medium
@@ -94,21 +96,21 @@ routes:
     cacheable: true
     timeout: PT20S
   - useCase: PLAN_GENERATION
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
     temperature: 0.2
     maxOutputTokens: 1500
     reasoningEffort: medium
     cacheable: false
     timeout: PT60S
   - useCase: WEEK_GENERATION
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
     temperature: 0.2
     maxOutputTokens: 2000
     reasoningEffort: medium
     cacheable: false
     timeout: PT60S
   - useCase: WEEKLY_REVIEW
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
     temperature: 0.4
     maxOutputTokens: 1500
     reasoningEffort: low
@@ -122,35 +124,35 @@ routes:
     cacheable: false
     timeout: PT20S
   - useCase: ITEM_GENERATION
-    candidates: ["OLLAMA:gpt-oss:20b", "GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b"]
     temperature: 0.8
     maxOutputTokens: 3000
     reasoningEffort: medium
     cacheable: false
     timeout: PT60S
   - useCase: INTERVIEW_SCRIPT
-    candidates: ["OLLAMA:gpt-oss:20b", "GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b"]
     temperature: 0.8
     maxOutputTokens: 3000
     reasoningEffort: medium
     cacheable: false
     timeout: PT60S
   - useCase: ITEM_SOLVING
-    candidates: ["GROQ:qwen/qwen3.8-27b", "OPENROUTER:qwen/qwen3.8-27b", "GROQ:openai/gpt-oss-120b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:qwen/qwen3.8-27b", "OPENROUTER:qwen/qwen3.8-27b", "GROQ:openai/gpt-oss-120b", "OLLAMA:llama3.2:3b"]
     temperature: 0.0
     maxOutputTokens: 600
     reasoningEffort: high
     cacheable: true
     timeout: PT60S
   - useCase: ITEM_VALIDATION
-    candidates: ["GROQ:openai/gpt-oss-20b", "OPENROUTER:openai/gpt-oss-20b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-20b", "OPENROUTER:openai/gpt-oss-20b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
     temperature: 0.0
     maxOutputTokens: 600
     reasoningEffort: low
     cacheable: true
     timeout: PT60S
   - useCase: MATERIAL_EXTRACTION
-    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:gpt-oss:20b"]
+    candidates: ["GROQ:openai/gpt-oss-120b", "OPENROUTER:openai/gpt-oss-120b", "GROQ:qwen/qwen3.8-27b", "OLLAMA:llama3.2:3b"]
     temperature: 0.2
     maxOutputTokens: 3000
     reasoningEffort: medium

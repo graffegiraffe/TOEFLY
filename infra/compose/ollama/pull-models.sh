@@ -1,6 +1,6 @@
 #!/bin/sh
 # Local models of docs/09-infrastructure.md §2.5: guard classifier, PII masking, embeddings and the small
-# reserve chat model of ai-gateway (docs/06-ai-agent.md §2.4). gpt-oss:20b (about 13 GB) is pulled by hand.
+# reserve chat model of ai-gateway (docs/06-ai-agent.md §2.4). The local routes do not use gpt-oss:20b.
 set -eu
 
 until ollama list > /dev/null 2>&1; do sleep 2; done
