@@ -16,6 +16,9 @@ public interface ItemPoolRepository {
 
     void hide(UUID itemSetId);
 
+    /** New difficulties of items of a set version from {@code item-difficulty-recalibrated} (docs/08 §9.4). */
+    void recalibrate(UUID itemSetId, int version, double bMean, java.util.Map<UUID, Double> itemB);
+
     List<PoolSet> available();
 
     Map<UUID, Instant> seen(UUID userId);

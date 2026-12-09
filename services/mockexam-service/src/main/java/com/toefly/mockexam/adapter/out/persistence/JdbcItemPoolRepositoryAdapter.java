@@ -114,4 +114,27 @@ public class JdbcItemPoolRepositoryAdapter implements ItemPoolRepository {
                     .update();
         }
     }
+
+    @Override
+    public void recalibrate(UUID itemSetId, int version, double bMean, java.util.Map<UUID, Double> itemB) {
+        java.util.Optional<String> stored = jdbc.sql(
+                        "SELECT items::text FROM item_pool WHERE item_set_id = :id AND version = :version FOR UPDATE")
+                .param("id", itemSetId)
+                .param("version", version)
+                .query(String.class)
+                .optional();
+        if (stored.isEmpty()) {
+            return;
+        }
+        java.util.List<PoolItem> items = json.readValue(stored.get(), ITEMS).stream()
+                .map(item -> itemB.containsKey(item.itemId())
+                        ? new PoolItem(item.itemId(), item.ordinal(), itemB.get(item.itemId()))
+                        : item)
+                .toList();
+        jdbc.sql("UPDATE item_pool SET items = :items::jsonb, b_mean = :b WHERE item_set_id = :id")
+                .param("id", itemSetId)
+                .param("items", json.writeValueAsString(items))
+                .param("b", Math.round(bMean * 100) / 100.0)
+                .update();
+    }
 }

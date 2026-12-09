@@ -13,6 +13,9 @@ public interface ExamProjectionUseCase {
 
     void itemSetHidden(UUID itemSetId);
 
+    /** The difficulty learners measured replaces the starting one in the pool (docs/12 stage 9, decision 4). */
+    void itemDifficultyRecalibrated(UUID itemSetId, int version, double bMean, java.util.Map<UUID, Double> itemB);
+
     void entitlementsChanged(UUID userId, List<String> entitlements, long version, Instant changedAt);
 
     record PublishedSet(
