@@ -12,7 +12,6 @@ import com.toefly.notification.application.port.in.RecipientUseCase;
 import java.time.DateTimeException;
 import java.time.LocalTime;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -103,7 +102,7 @@ public class ProfileEventsListener {
         try {
             return ZoneId.of(timezone);
         } catch (DateTimeException unknown) {
-            return ZoneOffset.UTC;
+            return ZoneId.of("UTC");
         }
     }
 

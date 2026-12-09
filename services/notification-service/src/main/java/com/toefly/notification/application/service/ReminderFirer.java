@@ -56,9 +56,14 @@ class ReminderFirer {
                                         schedule.userId(),
                                         NotificationPayload.of(
                                                 Map.of(
-                                                        "taskCount", Integer.toString(plan.openCount()),
-                                                        "minutes", Integer.toString(plan.openMinutes()),
-                                                        "day", day.toString()),
+                                                        "taskCount",
+                                                        Integer.toString(plan.openCount()),
+                                                        "tasks",
+                                                        EventNotificationService.tasks(plan.openCount()),
+                                                        "minutes",
+                                                        Integer.toString(plan.openMinutes()),
+                                                        "day",
+                                                        day.toString()),
                                                 "/today",
                                                 Map.of()),
                                         now)

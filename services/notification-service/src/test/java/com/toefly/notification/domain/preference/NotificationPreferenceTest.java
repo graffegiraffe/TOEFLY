@@ -21,6 +21,7 @@ class NotificationPreferenceTest {
     void defaults() {
         NotificationPreference preference = NotificationPreference.defaults(USER, Set.of());
         assertThat(preference.roles()).containsExactly("STUDENT");
+        assertThat(preference.zone().getId()).isEqualTo("UTC");
         assertThat(preference.marketingOptIn()).isFalse();
         for (NotificationType type : NotificationType.values()) {
             for (NotificationChannel channel : NotificationChannel.values()) {

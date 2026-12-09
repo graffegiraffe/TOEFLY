@@ -124,6 +124,7 @@ public class EventNotificationService implements EventNotificationsUseCase, Lear
                         Map.of(
                                 "weekNo", Integer.toString(weekNo),
                                 "taskCount", Integer.toString(tasks.size()),
+                                "tasks", tasks(tasks.size()),
                                 "minutes", Integer.toString(minutes),
                                 "day1", DAY.format(day1)),
                         "/weeks/" + weekNo,
@@ -432,6 +433,11 @@ public class EventNotificationService implements EventNotificationsUseCase, Lear
     }
 
     // ---- texts ----
+
+    /** "1 task", "12 tasks". */
+    static String tasks(int count) {
+        return count == 1 ? "1 task" : count + " tasks";
+    }
 
     static String tutorWeek(UUID studentId, int weekNo) {
         return "/tutor/students/" + studentId + "/weeks/" + weekNo;
