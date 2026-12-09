@@ -35,6 +35,10 @@ import com.toefly.common.test.contract.ContractCoverage;
 import com.toefly.common.test.contract.ContractTests;
 import com.toefly.common.test.contract.MockMvcExchanger;
 import com.toefly.common.test.contract.OutboxMessageReceiver;
+import com.toefly.events.classroom.EnrollmentEndedBy;
+import com.toefly.events.classroom.EnrollmentScope;
+import com.toefly.events.classroom.StudentEnrolledV1;
+import com.toefly.events.classroom.StudentUnenrolledV1;
 import com.toefly.events.common.Role;
 import com.toefly.events.profile.ProfileCreatedV1;
 import java.nio.charset.StandardCharsets;
@@ -429,6 +433,63 @@ class BillingComponentIT {
         assertThat(count("SELECT count(*) FROM subscription WHERE user_id = :id", tutor))
                 .isZero();
         assertThat(outbox(student, "toefly.billing.subscription-activated.v1")).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName(
+            "AC-22.03.2, AC-26.02.2, docs/04 §5.8: student-enrolled takes a seat with Pro rights, unenrolled frees it")
+    void seatFromClassroomEvents() throws Exception {
+        UUID tutor = UUID.randomUUID();
+        UUID student = UUID.randomUUID();
+        JsonNode session = checkoutAs(JwtFixtures.tutor(tutor), "TUTOR", "STRIPE");
+        stripeWebhook(stripeCompleted("evt_s" + tutor, session.path("id").asString(), tutor, "TUTOR", "in_s" + tutor))
+                .andExpect(status().isOk());
+
+        StudentEnrolledV1 enrolled = StudentEnrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(student)
+                .setEnrollmentId(UUID.randomUUID())
+                .setTutorId(tutor)
+                .setStudentId(student)
+                .setScopes(List.of(EnrollmentScope.WEEKS, EnrollmentScope.SUBMISSIONS))
+                .setEnrolledAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-enrolled.v1", student.toString(), enrolled.getEventId(), enrolled);
+        send("toefly.classroom.student-enrolled.v1", student.toString(), enrolled.getEventId(), enrolled);
+
+        Awaitility.await()
+                .atMost(KAFKA_WAIT)
+                .untilAsserted(() -> assertThat(outbox(student, "toefly.billing.entitlements-changed.v1"))
+                        .isEqualTo(1));
+        mvc.perform(get("/internal/v1/tutors/" + tutor + "/seats").with(service()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.seatLimit").value(10))
+                .andExpect(jsonPath("$.seatsUsed").value(1))
+                .andExpect(jsonPath("$.seatsFree").value(9));
+        mvc.perform(get("/api/v1/entitlements").with(JwtFixtures.student(student)))
+                .andExpect(jsonPath("$.entitlements[?(@ == 'MOCK_EXAM')]").exists());
+
+        StudentUnenrolledV1 unenrolled = StudentUnenrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(student)
+                .setEnrollmentId(enrolled.getEnrollmentId())
+                .setTutorId(tutor)
+                .setStudentId(student)
+                .setEndedBy(EnrollmentEndedBy.STUDENT)
+                .setEndedAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-unenrolled.v1", student.toString(), unenrolled.getEventId(), unenrolled);
+
+        Awaitility.await()
+                .atMost(KAFKA_WAIT)
+                .untilAsserted(() -> assertThat(outbox(student, "toefly.billing.entitlements-changed.v1"))
+                        .isEqualTo(2));
+        mvc.perform(get("/internal/v1/tutors/" + tutor + "/seats").with(service()))
+                .andExpect(jsonPath("$.seatsUsed").value(0));
+        mvc.perform(get("/api/v1/entitlements").with(JwtFixtures.student(student)))
+                .andExpect(jsonPath("$.entitlements[?(@ == 'MOCK_EXAM')]").doesNotExist());
     }
 
     // ---- API rules ----

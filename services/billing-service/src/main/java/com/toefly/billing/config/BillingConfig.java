@@ -50,7 +50,7 @@ class BillingConfig {
                 properties.identityPepper());
     }
 
-    /** classroom-service arrives in phase 10; until then the saga steps of tutors have nothing to call. */
+    /** classroom-service (phase 10); the local profile enables it, without it the saga steps of tutors do nothing. */
     @Bean
     ClassroomPort classroom(
             BillingProperties properties,
