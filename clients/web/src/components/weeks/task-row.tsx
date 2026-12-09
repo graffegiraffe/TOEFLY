@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { ExternalLink } from 'lucide-react';
+import { ExternalLink, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { WeekTask } from '@/api/generated/planning';
 import { cn } from '@/lib/cn';
@@ -26,6 +26,15 @@ export function TaskRow({ task, weekNo, note }: TaskRowProps) {
         <div className="truncate font-semibold text-ink">{task.title}</div>
         <div className="text-caption text-ink-muted">{meta}</div>
       </div>
+      {task.provenance === 'GENERATED' && (
+        <span
+          className="inline-flex items-center gap-1 rounded-full border border-border px-2 py-0.5 text-[11px] font-semibold text-ink-muted"
+          data-testid="task-generated"
+        >
+          <Sparkles className="size-3" aria-hidden="true" />
+          {t('weeks.aiGenerated')}
+        </span>
+      )}
       <span
         className={cn('hidden rounded-full px-2 py-0.5 text-[11px] font-semibold sm:inline', SECTION_TAG[task.section])}
       >

@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Check } from 'lucide-react';
+import { Check, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { Week, WeekTask } from '@/api/generated/planning';
 import { useCompleteTask, useUncompleteTask } from '@/api/planning';
@@ -84,10 +84,21 @@ function TaskTag({ week, task, readOnly }: { week: Week; task: WeekTask; readOnl
       ) : (
         <span className="mt-1.5 size-1.5 flex-none rounded-full bg-current opacity-55" aria-hidden="true" />
       )}
-      <span className="text-left">{task.title}</span>
+      <span className="text-left">
+        {task.title}
+        {task.provenance === 'GENERATED' && <span className="sr-only"> · {t('weeks.aiGenerated')}</span>}
+      </span>
+      {task.provenance === 'GENERATED' && <Sparkles className="mt-0.5 size-3 flex-none" aria-hidden="true" />}
     </>
   );
-  const title = `${day} · ${t('weeks.minutes', { count: task.estimatedMinutes })} · ${t(`weeks.status.${task.status}`)}`;
+  const title = [
+    day,
+    t('weeks.minutes', { count: task.estimatedMinutes }),
+    t(`weeks.status.${task.status}`),
+    task.provenance === 'GENERATED' ? t('weeks.aiGenerated') : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   if (task.kind === 'EXTERNAL_RESOURCE' && task.resourceUrl) {
     return (
       <span className="flex items-start gap-1.5">
