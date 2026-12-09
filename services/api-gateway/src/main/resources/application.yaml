@@ -49,6 +49,11 @@ spring:
               uri: ${toefly.gateway.services.content-service}
               predicates:
                 - Path=/api/v1/item-sets,/api/v1/item-sets/**,/api/v1/sources,/api/v1/item-reports,/api/v1/admin/item-sets,/api/v1/admin/item-sets/**,/api/v1/admin/item-reports,/api/v1/admin/item-reports/**,/api/v1/admin/sources/**,/api/v1/admin/imports,/api/v1/admin/imports/**,/api/v1/grammar-units,/api/v1/grammar-units/**,/api/v1/vocabulary-units,/api/v1/vocabulary-units/**,/api/v1/admin/grammar-units,/api/v1/admin/grammar-units/**,/api/v1/admin/vocabulary-units,/api/v1/admin/vocabulary-units/**
+            # Generation jobs and validation reports of content-factory (docs/05 §6.3, docs/12 stage 9).
+            - id: content-factory
+              uri: ${toefly.gateway.services.content-factory}
+              predicates:
+                - Path=/api/v1/admin/generation-jobs,/api/v1/admin/generation-jobs/**,/api/v1/admin/generation-requests,/api/v1/admin/validation-reports/**
             - id: practice-service
               uri: ${toefly.gateway.services.practice-service}
               predicates:
@@ -125,6 +130,7 @@ toefly:
     services:
       profile-service: http://localhost:8081
       content-service: http://localhost:8082
+      content-factory: http://localhost:8083
       practice-service: http://localhost:8084
       planning-service: http://localhost:8087
       assessment-service: http://localhost:8085
