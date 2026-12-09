@@ -1,0 +1,194 @@
+{
+  "type": "record",
+  "name": "GenerationRequestedV1",
+  "namespace": "com.toefly.events.contentfactory",
+  "doc": "Command: generate item sets of a task type (toefly.content-factory.generation-requested.v1, docs/08-content-pipeline.md section 8.1).",
+  "fields": [
+    {
+      "name": "eventId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "CloudEvents id; equals outbox_event.id and is the idempotency key of consumers."
+    },
+    {
+      "name": "occurredAt",
+      "type": {
+        "type": "long",
+        "logicalType": "timestamp-millis"
+      },
+      "doc": "Moment the domain fact happened, UTC milliseconds; equals ce_time."
+    },
+    {
+      "name": "userId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "Always null: the event is not about a learner."
+    },
+    {
+      "name": "correlationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "End-to-end chain identifier; equals ce_correlationid."
+    },
+    {
+      "name": "causationId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "ce_id of the event that caused this one; equals ce_causationid."
+    },
+    {
+      "name": "requestId",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Idempotency key of the command; equals the partition key."
+    },
+    {
+      "name": "origin",
+      "type": {
+        "type": "enum",
+        "name": "GenerationOrigin",
+        "namespace": "com.toefly.events.contentfactory",
+        "doc": "Who asked for the sets (docs/00-README.md section 5.4).",
+        "symbols": [
+          "UNKNOWN",
+          "PLANNING",
+          "COVERAGE",
+          "ADMIN",
+          "CLASSROOM"
+        ],
+        "default": "UNKNOWN"
+      },
+      "doc": "Source of the request."
+    },
+    {
+      "name": "priority",
+      "type": "string",
+      "default": "NIGHTLY",
+      "doc": "URGENT (a learner waits) or NIGHTLY."
+    },
+    {
+      "name": "taskType",
+      "type": "string",
+      "doc": "TaskType name of the sets to generate."
+    },
+    {
+      "name": "count",
+      "type": "int",
+      "doc": "Number of sets, 1 to 10."
+    },
+    {
+      "name": "targetCefr",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Target CEFR level, A2 to C2."
+    },
+    {
+      "name": "targetDifficulty",
+      "type": [
+        "null",
+        "double"
+      ],
+      "default": null,
+      "doc": "Target difficulty in [0, 1]; bTarget = 3(2d - 1) (docs/08 section 9.1)."
+    },
+    {
+      "name": "topicArea",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Optional topic area such as Life science."
+    },
+    {
+      "name": "skillFocus",
+      "type": {
+        "type": "array",
+        "items": "string"
+      },
+      "default": [],
+      "doc": "MistakeSubcategory codes to practise."
+    },
+    {
+      "name": "unitCode",
+      "type": [
+        "null",
+        "string"
+      ],
+      "default": null,
+      "doc": "Grammar or vocabulary unit code for exercises."
+    },
+    {
+      "name": "requestedBy",
+      "type": "string",
+      "doc": "Service name or the id of the administrator."
+    },
+    {
+      "name": "deadlineAt",
+      "type": [
+        "null",
+        {
+          "type": "long",
+          "logicalType": "timestamp-millis"
+        }
+      ],
+      "default": null,
+      "doc": "When the requester stops waiting."
+    },
+    {
+      "name": "materialId",
+      "type": [
+        "null",
+        {
+          "type": "string",
+          "logicalType": "uuid"
+        }
+      ],
+      "default": null,
+      "doc": "Tutor material for CLASSROOM requests."
+    },
+    {
+      "name": "pageFrom",
+      "type": [
+        "null",
+        "int"
+      ],
+      "default": null,
+      "doc": "First page of the material range."
+    },
+    {
+      "name": "pageTo",
+      "type": [
+        "null",
+        "int"
+      ],
+      "default": null,
+      "doc": "Last page of the material range."
+    }
+  ]
+}

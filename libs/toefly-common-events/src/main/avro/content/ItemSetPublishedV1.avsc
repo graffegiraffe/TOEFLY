@@ -27,6 +27,8 @@
           {"name": "itemId", "type": {"type": "string", "logicalType": "uuid"}, "doc": "Item identifier."},
           {"name": "ordinal", "type": "int", "doc": "Position in the set, from 1."},
           {"name": "b", "type": ["null", "double"], "default": null, "doc": "Item difficulty; null for AI-scored items."}
-        ]}}, "doc": "Items with their difficulty."}
+        ]}}, "doc": "Items with their difficulty."},
+    {"name": "provenance", "type": ["null", "string"], "default": null, "doc": "EXTRACTED, GENERATED or TUTOR_CREATED; null from producers before phase 9."},
+    {"name": "generationRequestId", "type": ["null", {"type": "string", "logicalType": "uuid"}], "default": null, "doc": "generation-requested command the set was generated for, if any."}
   ]
 }
