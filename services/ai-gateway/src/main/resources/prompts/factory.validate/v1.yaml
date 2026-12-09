@@ -19,6 +19,6 @@ system: |
 user: |
   Set:
   $set$
-params: { temperature: 0.0, maxOutputTokens: 1500, reasoningEffort: low }
+params: { temperature: 0.0, maxOutputTokens: 2500, reasoningEffort: low }
 maxInputTokens: 5000
 evalSuite: item-generation
