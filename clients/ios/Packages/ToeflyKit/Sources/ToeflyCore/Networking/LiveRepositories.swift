@@ -4,6 +4,9 @@ import OpenAPIURLSession
 import PlanningAPI
 import PracticeAPI
 import ProfileAPI
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 /// Builds the generated clients over one transport and the shared middlewares.
 public struct APIClients: Sendable {

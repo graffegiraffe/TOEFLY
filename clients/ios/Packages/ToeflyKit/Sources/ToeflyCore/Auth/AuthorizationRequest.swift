@@ -1,4 +1,6 @@
-import CryptoKit
+#if canImport(CryptoKit)
+    import CryptoKit
+#endif
 import Foundation
 
 /// How the person signs in. Google and Apple go through the Keycloak broker (`kc_idp_hint`), so the app never
