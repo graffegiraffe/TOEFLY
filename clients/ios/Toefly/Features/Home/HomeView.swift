@@ -8,6 +8,7 @@ struct HomeView: View {
     let model: HomeViewModel
     let profileTapped: () -> Void
     let openToday: () -> Void
+    var openReview: (WeeklyReview) -> Void = { _ in }
 
     var body: some View {
         ZStack {
@@ -51,6 +52,7 @@ struct HomeView: View {
                 diagnosticCard
             }
             if model.hasPlan {
+                reviewCard
                 todayCard
                 weekCard
             }
@@ -89,6 +91,32 @@ struct HomeView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-diagnostic")
+    }
+
+    /// AC-05.02.2: "Your Week N review is ready" until it is opened.
+    @ViewBuilder private var reviewCard: some View {
+        if let title = model.reviewCardTitle, let review = model.latestReview {
+            Button {
+                openReview(review)
+            } label: {
+                HStack(spacing: Space.s3) {
+                    IconBox(systemImage: "doc.text.magnifyingglass", size: 44)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(title).font(.toeflyBodyStrong).foregroundStyle(Color.toefly.ink)
+                        Text(review.headline).font(.toeflyCaption).foregroundStyle(Color.toefly.inkMuted)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward").foregroundStyle(Color.toefly.inkSubtle)
+                        .accessibilityHidden(true)
+                }
+                .padding(Space.s4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.toefly.surface, in: .rect(cornerRadius: Radius.lg))
+                .overlay { RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.toefly.border) }
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("home-review-card")
+        }
     }
 
     /// AC-05.02.1: the first three tasks of Today and the button to open Today.

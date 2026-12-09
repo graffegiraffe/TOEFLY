@@ -11,6 +11,11 @@ enum Launcher {
         case behind
     }
 
+    /// The silent microphone and prompts of the simulator with shorter recording windows (phase 12c).
+    static func speech(scale: Double = 0.02) -> [String] {
+        ["-stubSpeech", "-speechTimeScale", String(scale)]
+    }
+
     /// The theme of the next launches. The app takes it from `-appearance`: `XCUIDevice.appearance` does not reach
     /// the simulator of CI, and switching it under a running app made the next launch fail to terminate it.
     static var appearance: XCUIDevice.Appearance = .light
@@ -41,6 +46,27 @@ extension XCUIElement {
     @discardableResult
     func waitToAppear(timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         XCTAssertTrue(waitForExistence(timeout: timeout), "\(self) did not appear", file: file, line: line)
+        return self
+    }
+
+    /// The first element whose label contains the text (combined accessibility elements have longer labels).
+    func element(containing text: String) -> XCUIElement {
+        descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Waits until the label of the element equals the text.
+    @discardableResult
+    func waitForLabel(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line)
+        -> XCUIElement {
+        let matched = NSPredicate(format: "label == %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: matched, object: self)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [expectation], timeout: timeout),
+            .completed,
+            "\(self) never read \(text)",
+            file: file,
+            line: line,
+        )
         return self
     }
 

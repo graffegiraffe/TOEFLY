@@ -38,6 +38,46 @@ enum AppEnvironment {
             practice: LivePracticeRepository(client: clients.practice),
             pendingAnswers: FilePendingAnswerStore(),
             notifications: SystemNotificationPermission(),
+            learning: learning(clients, uploader: URLSessionDataLoader(), store: DefaultsSpeakingResponseStore()) {
+                speakingDevices(arguments: arguments)
+            },
+        )
+    }
+
+    /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c).
+    private static func learning(
+        _ clients: APIClients,
+        uploader: any HTTPDataLoading,
+        store: any SpeakingResponseStore,
+        devices: @escaping @MainActor () -> SpeakingDevices,
+    ) -> LearningServices {
+        LearningServices(
+            assessment: LiveAssessmentRepository(client: clients.assessment),
+            speech: LiveSpeechRepository(client: clients.speech, uploader: uploader),
+            content: LiveContentRepository(client: clients.content),
+            tutor: LiveTutorRepository(client: clients.tutor),
+            speakingStore: store,
+            speakingDevices: devices,
+        )
+    }
+
+    /// The microphone and the prompts; `-stubSpeech` swaps them for silent stubs (the simulator of UI tests has no
+    /// microphone), `-speechTimeScale 0.05` shortens the recording windows of UI tests.
+    private static func speakingDevices(arguments: [String]) -> SpeakingDevices {
+        let scale = value(after: "-speechTimeScale", in: arguments).flatMap(Double.init) ?? 1
+        if arguments.contains("-stubSpeech") {
+            return SpeakingDevices(
+                recorder: StubAudioRecorder(),
+                prompts: StubPromptPlayer(),
+                microphone: StubMicrophone(),
+                timeScale: scale,
+            )
+        }
+        return SpeakingDevices(
+            recorder: SystemAudioRecorder(),
+            prompts: SystemPromptPlayer(),
+            microphone: SystemMicrophone(),
+            timeScale: scale,
         )
     }
 
@@ -67,12 +107,16 @@ enum AppEnvironment {
             transport: FixtureTransport(backend: backend),
             tokens: session,
         )
+        let speakingStore = InMemorySpeakingResponseStore(seed: FixtureBackend.seededSpeakingResponses)
         return AppModel(
             configuration: configuration,
             session: session,
             profiles: LiveProfileRepository(client: clients.profile),
             planning: LivePlanningRepository(client: clients.planning),
             practice: LivePracticeRepository(client: clients.practice),
+            learning: learning(clients, uploader: FixtureUploader(), store: speakingStore) {
+                speakingDevices(arguments: arguments)
+            },
         )
     }
 
