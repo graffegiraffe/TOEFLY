@@ -6,6 +6,7 @@ export const SETTINGS_TABS = [
   'goal',
   'schedule',
   'learning',
+  'tutor',
   'appearance',
   'privacy',
   'account',
@@ -14,11 +15,14 @@ export const SETTINGS_TABS = [
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 
-const STUDENT_ONLY: readonly SettingsTab[] = ['goal', 'schedule'];
+const STUDENT_ONLY: readonly SettingsTab[] = ['goal', 'schedule', 'tutor'];
 
 export function settingsTabsFor(roles: readonly string[]): SettingsTab[] {
   const student = roles.includes('STUDENT');
-  return SETTINGS_TABS.filter((tab) => student || !STUDENT_ONLY.includes(tab));
+  // Every account is also a STUDENT (realm default role); a tutor account cannot join a tutor (AC-22.03.7), so
+  // "My tutor" (US-26.01) belongs to learners who are not tutors.
+  const tutor = roles.includes('TUTOR');
+  return SETTINGS_TABS.filter((tab) => (student || !STUDENT_ONLY.includes(tab)) && !(tab === 'tutor' && tutor));
 }
 
 export type ThemeChoice = 'system' | 'light' | 'dark';
