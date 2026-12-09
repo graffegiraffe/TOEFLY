@@ -2,10 +2,10 @@ name: ci-web
 
 on:
   pull_request:
-    paths: ["clients/web/**"]
+    paths: ["clients/web/**", ".github/workflows/ci-web.yml"]
   push:
     branches: [develop, main]
-    paths: ["clients/web/**"]
+    paths: ["clients/web/**", ".github/workflows/ci-web.yml"]
 
 permissions: {}
 
