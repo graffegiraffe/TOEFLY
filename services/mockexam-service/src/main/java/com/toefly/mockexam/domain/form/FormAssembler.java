@@ -107,10 +107,16 @@ public final class FormAssembler {
             }
             usedSets.add(chosen.itemSetId());
             topics.add(chosen.topic().toLowerCase(Locale.ROOT));
-            List<PoolItem> items = chosen.items().stream()
-                    .filter(item -> slot.ordinals().isEmpty() || slot.ordinals().contains(item.ordinal()))
+            List<PoolItem> sorted = chosen.items().stream()
                     .sorted(Comparator.comparingInt(PoolItem::ordinal))
                     .toList();
+            List<PoolItem> items = sorted.stream()
+                    .filter(item -> slot.ordinals().isEmpty() || slot.ordinals().contains(item.ordinal()))
+                    .toList();
+            if (items.size() < slot.ordinals().size()) {
+                // No set has these ordinals (a seed set may start at 2): take as many of its first items instead.
+                items = sorted.stream().limit(slot.ordinals().size()).toList();
+            }
             List<Integer> ordinals = slot.ordinals().isEmpty()
                     ? List.of()
                     : items.stream().map(PoolItem::ordinal).toList();

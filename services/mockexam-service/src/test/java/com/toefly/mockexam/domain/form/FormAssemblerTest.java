@@ -104,4 +104,36 @@ class FormAssemblerTest {
         assertThat(sentences.ordinals()).containsExactly(1, 2, 3, 4);
         assertThat(sentences.items()).extracting(PoolItem::ordinal).containsExactly(1, 2, 3, 4);
     }
+
+    @Test
+    @DisplayName("a subset slot takes the first items of a set that lacks the listed ordinals")
+    void subsetSlotFallsBackToTheFirstItems() {
+        List<PoolSet> pool = new ArrayList<>(PoolFixtures.pool().stream()
+                .filter(set -> set.taskType() != TaskType.BUILD_A_SENTENCE)
+                .toList());
+        PoolSet fromTwo = PoolFixtures.set(TaskType.BUILD_A_SENTENCE, 9, 0);
+        List<PoolItem> shifted = fromTwo.items().stream()
+                .map(item -> new PoolItem(item.itemId(), item.ordinal() + 1, item.b()))
+                .toList();
+        pool.add(new PoolSet(
+                fromTwo.itemSetId(),
+                1,
+                TaskType.BUILD_A_SENTENCE,
+                fromTwo.bMean(),
+                9,
+                3.0,
+                "sentences",
+                shifted,
+                fromTwo.publishedAt()));
+
+        AssembledForm form = FormAssembler.assemble(ExamForms.demoDiagnostic(), pool, Map.of(), new Random(3));
+
+        ItemRef sentences = form.modules().stream()
+                .flatMap(module -> module.refs().stream())
+                .filter(ref -> ref.taskType() == TaskType.BUILD_A_SENTENCE)
+                .findFirst()
+                .orElseThrow();
+        assertThat(sentences.items()).extracting(PoolItem::ordinal).containsExactly(2, 3);
+        assertThat(sentences.ordinals()).containsExactly(2, 3);
+    }
 }
