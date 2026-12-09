@@ -36,7 +36,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Show the toolchain
-        run: xcodebuild -version && swift --version
+        id: toolchain
+        run: |
+          xcodebuild -version && swift --version
+          echo "swift=$(swift --version 2>&1 | shasum | cut -c 1-12)" >> "$GITHUB_OUTPUT"
       - name: Install SwiftLint and SwiftFormat
         run: |
           command -v swiftlint >/dev/null || brew install swiftlint
@@ -45,11 +48,25 @@ jobs:
       - run: swiftformat --lint .
       - name: Test the OpenAPI normalizer
         run: python3 -m unittest discover -s scripts -v
+      # The build of the ToeflyKit dependencies (docs/09-infrastructure.md §8.1): swift test spent most of its 3.5 minutes
+      # compiling them. Only develop saves it, like the Maven caches.
+      - id: swiftpm-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients/ios/Packages/ToeflyKit/.build
+          key: swiftpm-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-${{ hashFiles('clients/ios/Packages/ToeflyKit/Package.resolved') }}
+          restore-keys: swiftpm-${{ runner.arch }}-${{ steps.toolchain.outputs.swift }}-
       - name: Unit tests and view model coverage (≥ 80%)
         working-directory: clients/ios/Packages/ToeflyKit
         run: |
+          rm -rf .build/*/debug/codecov
           swift test --enable-code-coverage
           python3 ../../scripts/check-coverage.py "$(swift test --show-codecov-path)" ToeflyFeatures 80
+      - if: github.ref == 'refs/heads/develop' && steps.swiftpm-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: clients/ios/Packages/ToeflyKit/.build
+          key: ${{ steps.swiftpm-cache.outputs.cache-primary-key }}
       - name: Build and test on the simulator
         run: >-
           xcodebuild test -project Toefly.xcodeproj -scheme Toefly
