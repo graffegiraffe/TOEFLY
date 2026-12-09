@@ -67,7 +67,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      # A Maven cache per job (docs/09-infrastructure.md §8.1): with one shared key the first finished job saved only its
+      # own dependencies, and without a fallback key a pom change emptied the repository of every job.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-service-${{ matrix.service }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-service-${{ matrix.service }}-
+            maven-
       - name: Verify ${{ matrix.service }}
         run: ./mvnw -B -ntp -pl services/${{ matrix.service }} -am verify
       - if: always()

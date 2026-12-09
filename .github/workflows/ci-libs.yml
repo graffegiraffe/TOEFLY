@@ -26,7 +26,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      # A Maven cache per job (docs/09-infrastructure.md §8.1): with one shared key the first finished job saved only its
+      # own dependencies, and without a fallback key a pom change emptied the repository of every job.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-libs-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-libs-
+            maven-
       - name: Check out baseline Avro schemas of the target branch
         env:
           BASE: ${{ github.base_ref || 'main' }}
@@ -60,7 +70,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+      # A Maven cache per job (docs/09-infrastructure.md §8.1): with one shared key the first finished job saved only its
+      # own dependencies, and without a fallback key a pom change emptied the repository of every job.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-archetype-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: |
+            maven-archetype-
+            maven-
       - name: Generate a service from the archetype and verify it
         run: |
           tools/new-service.sh archetype-check 8098
