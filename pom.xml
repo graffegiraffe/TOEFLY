@@ -35,6 +35,7 @@
         <module>services/speech-service</module>
         <module>services/mockexam-service</module>
         <module>services/classroom-service</module>
+        <module>services/content-factory</module>
         <module>tools/service-archetype</module>
         <module>infra/keycloak/extensions</module>
     </modules>

@@ -1,0 +1,13 @@
+{
+  "topic": "First day as a museum guide",
+  "scenario": "You are training to be a guide at a science museum. Listen to your supervisor and repeat what you hear.",
+  "sentences": [
+    "Welcome to the science museum on your first day.",
+    "Please wear your badge where visitors can see it.",
+    "Most visitors start their tour with the space exhibit.",
+    "Remind young children not to touch the glass cases in the hall.",
+    "The planetarium show begins every hour, so check the clock often.",
+    "If someone gets lost, bring them to the information desk near the entrance.",
+    "Before we open each morning, make sure that every exhibit has its lights turned on."
+  ]
+}

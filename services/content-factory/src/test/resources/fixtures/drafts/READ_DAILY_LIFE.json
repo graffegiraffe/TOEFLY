@@ -1,0 +1,31 @@
+{
+  "topic": "Change to the campus gym schedule",
+  "genre": "EMAIL",
+  "title": "Gym Hours During Exam Week",
+  "headers": {"From": "Campus Recreation Office", "To": "All Students", "Subject": "Gym Hours During Exam Week"},
+  "body": "Dear Students,\n\nDuring exam week, the main gym will open at seven in the morning instead of six, because the floors in the weight room are being repaired. The swimming pool will keep its usual schedule. Students who booked a fitness class before eight should check their email for a new time, since those early classes are moving to the afternoon. Lockers must be emptied by Friday so that the cleaning team can prepare the building for the winter break.\n\nThank you for your patience,\nCampus Recreation Office",
+  "questions": [
+    {
+      "subskill": "DETAIL",
+      "prompt": "Why will the gym open later during exam week?",
+      "correct": {"text": "Repair work is being done in one area.", "rationale": "The email says the weight room floors are being repaired, which explains the later opening."},
+      "distractors": [
+        {"text": "Fewer students use the gym during exams.", "rationale": "The email never mentions how many students use the gym."},
+        {"text": "The swimming pool needs extra staff.", "rationale": "The pool keeps its usual schedule; staffing is not mentioned."},
+        {"text": "The cleaning team works in the mornings.", "rationale": "Cleaning is linked to the winter break, not to the opening time."}
+      ],
+      "explanation": "The gym opens at seven instead of six because the weight room floors are being repaired."
+    },
+    {
+      "subskill": "INFERENCE",
+      "prompt": "What can be inferred about students with an early fitness class?",
+      "correct": {"text": "They will have to attend at a different time.", "rationale": "Early classes are moving to the afternoon, so these students must change their plans."},
+      "distractors": [
+        {"text": "They can no longer use the gym.", "rationale": "Nothing says these students lose access to the gym."},
+        {"text": "They should go to the pool instead.", "rationale": "The pool is mentioned only for its schedule, not as a replacement."},
+        {"text": "They must empty their lockers early.", "rationale": "The locker rule applies to everyone and is about Friday, not early classes."}
+      ],
+      "explanation": "Classes before eight move to the afternoon, so those students attend later."
+    }
+  ]
+}

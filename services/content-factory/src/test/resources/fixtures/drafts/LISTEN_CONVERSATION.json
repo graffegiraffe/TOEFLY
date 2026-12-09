@@ -1,0 +1,37 @@
+{
+  "topic": "Renewing a borrowed laptop at the library",
+  "contextLine": "Listen to a conversation between a student and a library employee.",
+  "speakers": [{"id": "A", "role": "Student", "gender": "F"}, {"id": "B", "role": "Librarian", "gender": "M"}],
+  "transcript": [
+    {"speaker": "A", "text": "Hi, I borrowed one of the library laptops on Monday, and I need it for a few more days."},
+    {"speaker": "B", "text": "Sure. Laptops can be renewed once, as long as nobody has reserved the one you have."},
+    {"speaker": "A", "text": "Oh, I didn't know they could be reserved. How would I check that?"},
+    {"speaker": "B", "text": "I can look it up now. Your laptop is free, so I'll extend it until next Wednesday."},
+    {"speaker": "A", "text": "Great. Is there a fee if I bring it back a little late?"},
+    {"speaker": "B", "text": "There's no fee, but you wouldn't be able to borrow equipment for two weeks, so it's better to return it on time."}
+  ],
+  "questions": [
+    {
+      "subskill": "DETAIL",
+      "prompt": "Under what condition can a laptop be renewed?",
+      "correct": {"text": "No other student has reserved it.", "rationale": "The librarian says renewal is possible as long as nobody has reserved the laptop."},
+      "distractors": [
+        {"text": "It is returned before Monday.", "rationale": "Monday is when the student borrowed it, not a renewal condition."},
+        {"text": "The student pays a small fee.", "rationale": "The librarian says there is no fee."},
+        {"text": "The student has a course project.", "rationale": "The reason for the renewal is never discussed as a condition."}
+      ],
+      "explanation": "Laptops can be renewed once if no reservation exists."
+    },
+    {
+      "subskill": "INFERENCE",
+      "prompt": "What does the librarian imply about returning the laptop late?",
+      "correct": {"text": "It would limit the student's borrowing for a while.", "rationale": "He says late return blocks borrowing equipment for two weeks."},
+      "distractors": [
+        {"text": "It would cost the student money.", "rationale": "He clearly says there is no fee."},
+        {"text": "It is allowed for one extra week.", "rationale": "No grace period is mentioned."},
+        {"text": "It would cancel the student's reservation.", "rationale": "The student has no reservation; that topic is about other students."}
+      ],
+      "explanation": "Late return means no borrowing for two weeks, so it limits the student."
+    }
+  ]
+}

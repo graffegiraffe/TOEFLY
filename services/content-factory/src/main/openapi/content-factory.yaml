@@ -1,0 +1,328 @@
+openapi: 3.1.0
+info:
+  title: TOEFLY content-factory API
+  version: 1.0.0
+  summary: Генерация наборов заданий, отчёты валидации.
+  description: |
+    Только админские операции, через `api-gateway` под `/api/v1`. `GenerationJob` создаётся командой
+    `toefly.content-factory.generation-requested.v1` или здесь (`POST /admin/generation-requests`, `ADMIN`) и
+    проходит стадии docs/08 §8.3 по слотам; у каждой попытки слота — `ValidationReport`. Сгенерированный набор
+    уходит событием `item-set-generated` в `content-service`, где его одобряет администратор (очередь ревью — в
+    content-service). Контракт — docs/05 §6.3; решения — docs/12, этап 9.
+  contact: { name: TOEFLY platform team, url: https://toefly.app }
+  license: { name: Proprietary, identifier: LicenseRef-TOEFLY }
+servers:
+  - url: https://api.toefly.app/api/v1
+    description: Production (через api-gateway)
+  - url: http://localhost:8080/api/v1
+    description: Локальная среда (через api-gateway)
+security:
+  - bearerAuth: []
+tags:
+  - { name: Generation, description: 'Задания генерации и отчёты валидации' }
+paths:
+  /api/v1/admin/generation-requests:
+    post:
+      tags: [Generation]
+      operationId: requestGeneration
+      summary: Заказать генерацию наборов
+      description: |
+        Создаёт задание `ADMIN` сразу, без круга через Kafka (docs/12, этап 9, решение 14). Повтор с тем же
+        `Idempotency-Key` возвращает то же задание (ключ становится `requestId`).
+      x-toefly-roles: [ADMIN]
+      x-toefly-idempotent: true
+      parameters:
+        - { $ref: '#/components/parameters/IdempotencyKey' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AdminGenerationRequest' }
+      responses:
+        '202':
+          description: Задание принято
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenerationJob' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/generation-jobs:
+    get:
+      tags: [Generation]
+      operationId: listGenerationJobs
+      summary: Задания генерации, новые первыми
+      x-toefly-roles: [ADMIN]
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/GenerationJobStatus' }
+        - name: taskType
+          in: query
+          schema: { $ref: '#/components/schemas/TaskType' }
+        - { $ref: '#/components/parameters/Cursor' }
+        - { $ref: '#/components/parameters/Limit' }
+      responses:
+        '200':
+          description: Страница заданий
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenerationJobPage' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /api/v1/admin/generation-jobs/{jobId}:
+    get:
+      tags: [Generation]
+      operationId: getGenerationJob
+      summary: Задание со слотами, попытками и ссылками на отчёты
+      x-toefly-roles: [ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+      responses:
+        '200':
+          description: Задание
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenerationJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/admin/generation-jobs/{jobId}/retry:
+    post:
+      tags: [Generation]
+      operationId: retryGenerationJob
+      summary: Повторить неудачные слоты
+      description: Слоты `FAILED` и `REJECTED` открываются заново с тремя попытками; опубликованные не трогаются.
+      x-toefly-roles: [ADMIN]
+      parameters:
+        - { $ref: '#/components/parameters/JobId' }
+      responses:
+        '202':
+          description: Задание снова в очереди
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GenerationJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /api/v1/admin/validation-reports/{reportId}:
+    get:
+      tags: [Generation]
+      operationId: getValidationReport
+      summary: Отчёт валидации попытки — стадии, решатель, сложность, черновик и payload
+      x-toefly-roles: [ADMIN]
+      parameters:
+        - name: reportId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Отчёт
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ValidationReport' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token Keycloak, realm `toefly`, `aud=toefly-api`.
+  parameters:
+    JobId:
+      name: jobId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: UUID операции; становится `requestId` задания.
+      schema: { type: string, format: uuid }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    Cursor:
+      name: cursor
+      in: query
+      description: Непрозрачный курсор `nextCursor` предыдущей страницы.
+      schema: { type: string, maxLength: 200 }
+  responses:
+    BadRequest:
+      description: "`400 validation-failed`."
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: "`401 unauthenticated`."
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: "`403 forbidden` — нужна роль `ADMIN`."
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: "`404 not-found`."
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: "`409 generation-job-not-retryable` — повторяют только `FAILED` и `PARTIAL`."
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Problem:
+      type: object
+      description: Problem Details (RFC 9457) с расширениями TOEFLY.
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer, minimum: 400, maximum: 599 }
+        detail: { type: string }
+        instance: { type: string, format: uri-reference }
+        code: { type: string, pattern: '^[A-Z][A-Z0-9_]*$' }
+        requestId: { type: string }
+        traceId: { type: string }
+      additionalProperties: true
+    TaskType:
+      type: string
+      description: Генерируемые типы `TOEFL_2026` (docs/12, этап 9, решение 2).
+      enum: [COMPLETE_THE_WORDS, READ_DAILY_LIFE, READ_ACADEMIC_PASSAGE, LISTEN_CHOOSE_RESPONSE, LISTEN_CONVERSATION,
+             LISTEN_ANNOUNCEMENT, LISTEN_ACADEMIC_TALK, BUILD_A_SENTENCE, WRITE_EMAIL, WRITE_ACADEMIC_DISCUSSION,
+             LISTEN_AND_REPEAT, TAKE_AN_INTERVIEW]
+    Cefr:
+      type: string
+      enum: [A1, A2, B1, B2, C1, C2]
+    GenerationOrigin:
+      type: string
+      enum: [PLANNING, COVERAGE, ADMIN, CLASSROOM]
+    GenerationPriority:
+      type: string
+      enum: [URGENT, NIGHTLY]
+    GenerationJobStatus:
+      type: string
+      enum: [ACCEPTED, PLANNING, GENERATING, RULE_CHECK, DEDUP, GUARD, SOLVING, VALIDATING, CALIBRATING, AUDIO,
+             AWAITING_TTS_QUOTA, AUDIO_CHECK, PUBLISHING, COMPLETED, PARTIAL, FAILED]
+    SlotStatus:
+      type: string
+      enum: [PENDING, PUBLISHED, REJECTED, FAILED]
+    ReportVerdict:
+      type: string
+      enum: [PASS, WARN, FAIL]
+    RecommendedStatus:
+      type: string
+      enum: [APPROVED, IN_REVIEW]
+    AdminGenerationRequest:
+      type: object
+      required: [taskType, count]
+      properties:
+        taskType: { $ref: '#/components/schemas/TaskType' }
+        count: { type: integer, minimum: 1, maximum: 10 }
+        targetCefr:
+          oneOf:
+            - { $ref: '#/components/schemas/Cefr' }
+            - { type: 'null' }
+        targetDifficulty: { type: [number, 'null'], minimum: 0, maximum: 1, description: "bTarget = 3·(2d − 1)" }
+        topicArea: { type: [string, 'null'], maxLength: 120 }
+        priority:
+          oneOf:
+            - { $ref: '#/components/schemas/GenerationPriority' }
+            - { type: 'null' }
+      additionalProperties: false
+    GenerationSlot:
+      type: object
+      required: [slot, status, attempts]
+      properties:
+        slot: { type: integer, minimum: 1 }
+        status: { $ref: '#/components/schemas/SlotStatus' }
+        attempts: { type: integer, minimum: 0, maximum: 3 }
+        itemSetId: { type: [string, 'null'], format: uuid }
+        reportId: { type: [string, 'null'], format: uuid, description: Отчёт последней попытки. }
+        topic: { type: [string, 'null'] }
+        feedback: { type: [string, 'null'], description: Нарушения последней неудачной попытки. }
+    GenerationJobSummary:
+      type: object
+      required: [jobId, requestId, origin, priority, taskType, count, published, status, targetB, requestedBy,
+                 createdAt, updatedAt]
+      properties:
+        jobId: { type: string, format: uuid }
+        requestId: { type: string, format: uuid }
+        origin: { $ref: '#/components/schemas/GenerationOrigin' }
+        priority: { $ref: '#/components/schemas/GenerationPriority' }
+        taskType: { $ref: '#/components/schemas/TaskType' }
+        count: { type: integer }
+        published: { type: integer }
+        status: { $ref: '#/components/schemas/GenerationJobStatus' }
+        targetCefr:
+          oneOf:
+            - { $ref: '#/components/schemas/Cefr' }
+            - { type: 'null' }
+        targetB: { type: number }
+        topicArea: { type: [string, 'null'] }
+        requestedBy: { type: string }
+        lastError: { type: [string, 'null'] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        finishedAt: { type: [string, 'null'], format: date-time }
+    GenerationJob:
+      allOf:
+        - { $ref: '#/components/schemas/GenerationJobSummary' }
+        - type: object
+          required: [slots, nextRunAt]
+          properties:
+            slots:
+              type: array
+              items: { $ref: '#/components/schemas/GenerationSlot' }
+            promptVersion: { type: [string, 'null'] }
+            modelId: { type: [string, 'null'] }
+            nextRunAt: { type: string, format: date-time }
+    GenerationJobPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/GenerationJobSummary' }
+        nextCursor: { type: [string, 'null'] }
+    StageResult:
+      type: object
+      required: [stage, passed, details]
+      properties:
+        stage: { type: string }
+        passed: { type: boolean }
+        details: { type: object, additionalProperties: true }
+    ValidationReport:
+      type: object
+      required: [reportId, jobId, slot, attempt, verdict, difficultyBasis, stages, draft, payload, createdAt]
+      properties:
+        reportId: { type: string, format: uuid }
+        jobId: { type: string, format: uuid }
+        slot: { type: integer }
+        attempt: { type: integer }
+        verdict: { $ref: '#/components/schemas/ReportVerdict' }
+        recommendedStatus:
+          oneOf:
+            - { $ref: '#/components/schemas/RecommendedStatus' }
+            - { type: 'null' }
+        solverAgreement: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        difficultyB: { type: [number, 'null'] }
+        difficultyBasis: { type: string }
+        model: { type: [string, 'null'] }
+        stages:
+          type: array
+          items: { $ref: '#/components/schemas/StageResult' }
+        draft: { type: object, additionalProperties: true, description: Черновик генератора. }
+        payload: { type: object, additionalProperties: true, description: Собранный payload (пустой, если сборка не удалась). }
+        createdAt: { type: string, format: date-time }

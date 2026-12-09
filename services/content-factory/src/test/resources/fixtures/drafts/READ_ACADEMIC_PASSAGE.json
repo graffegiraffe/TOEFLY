@@ -1,0 +1,68 @@
+{
+  "topic": "How desert plants store water",
+  "title": "Water Storage in Desert Plants",
+  "domain": "LIFE_SCIENCE",
+  "paragraphs": [
+    "Plants that live in deserts face a constant shortage of water, yet many of them survive for decades. Their success depends on structures that collect water quickly when it rains and hold it for long dry periods. Cacti are the best known example, but similar features appear in plants from several unrelated families.",
+    "The thick stems of a cactus contain tissue made of large cells that swell after a storm. A waxy surface slows the loss of moisture, and the leaves have been reduced to spines, which offer shade and protection from animals. Because photosynthesis happens in the stem, the plant can keep producing food without exposing broad leaves to the sun.",
+    "Many desert plants also open their pores only at night, when the air is cooler and less water escapes. They store carbon dioxide overnight and use it during the day. This strategy is slower than the one used by most garden plants, so desert species tend to grow gradually, but it allows them to endure conditions that would quickly kill other vegetation."
+  ],
+  "questions": [
+    {
+      "subskill": "FACTUAL",
+      "prompt": "According to paragraph 2, what is one function of cactus spines?",
+      "correct": {"text": "They give the plant some shade.", "rationale": "Paragraph 2 says the spines offer shade and protection from animals."},
+      "distractors": [
+        {"text": "They collect rain during storms.", "rationale": "Water is collected by the swelling stem tissue, not by the spines."},
+        {"text": "They carry out photosynthesis.", "rationale": "Photosynthesis happens in the stem, according to paragraph 2."},
+        {"text": "They store carbon dioxide at night.", "rationale": "Storing carbon dioxide is described in paragraph 3 and is not linked to spines."}
+      ],
+      "explanation": "The passage states that the reduced leaves, the spines, offer shade and protection."
+    },
+    {
+      "subskill": "VOCABULARY",
+      "prompt": "The word \"endure\" in the passage is closest in meaning to",
+      "targetWord": "endure",
+      "correct": {"text": "survive", "rationale": "To endure harsh conditions is to survive them, which fits the sentence."},
+      "distractors": [
+        {"text": "avoid", "rationale": "The plants live in these conditions; they do not avoid them."},
+        {"text": "change", "rationale": "Nothing suggests the plants change the conditions."},
+        {"text": "measure", "rationale": "Measuring conditions does not fit the meaning of the sentence."}
+      ],
+      "explanation": "Endure means to survive or withstand something difficult."
+    },
+    {
+      "subskill": "INFERENCE",
+      "prompt": "What can be inferred about garden plants from paragraph 3?",
+      "correct": {"text": "They lose more water during the day than desert plants.", "rationale": "Garden plants use a faster strategy, implying they open pores in daytime heat and lose more water."},
+      "distractors": [
+        {"text": "They cannot carry out photosynthesis at all.", "rationale": "The passage only compares speed of growth; it does not deny photosynthesis."},
+        {"text": "They store more carbon dioxide at night.", "rationale": "Night storage is described as a desert strategy."},
+        {"text": "They belong to the same families as cacti.", "rationale": "Plant families are discussed only for desert species in paragraph 1."}
+      ],
+      "explanation": "Opening pores at night saves water, so plants using the faster daytime strategy lose more."
+    },
+    {
+      "subskill": "RHETORICAL_PURPOSE",
+      "prompt": "Why does the author mention plants from several unrelated families in paragraph 1?",
+      "correct": {"text": "To show that water storage is not unique to cacti.", "rationale": "The author notes similar features in unrelated plants to broaden the point beyond cacti."},
+      "distractors": [
+        {"text": "To explain why cacti grow slowly.", "rationale": "Slow growth is explained in paragraph 3 by night breathing."},
+        {"text": "To argue that cacti are poorly adapted.", "rationale": "The author presents cacti as a successful example."},
+        {"text": "To introduce a new way of classifying plants.", "rationale": "Classification is not the topic of the passage."}
+      ],
+      "explanation": "Mentioning unrelated families shows that these structures appear widely, not only in cacti."
+    },
+    {
+      "subskill": "FACTUAL",
+      "prompt": "According to the passage, why do many desert plants open their pores at night?",
+      "correct": {"text": "Less moisture is lost in cooler air.", "rationale": "Paragraph 3 explains that cooler night air lets less water escape."},
+      "distractors": [
+        {"text": "Animals are less active at night.", "rationale": "Animals are mentioned only in connection with spines."},
+        {"text": "Rain usually falls after dark.", "rationale": "The passage does not say when rain falls."},
+        {"text": "Sunlight damages their stems.", "rationale": "The stem is said to photosynthesise, so sunlight is not described as harmful."}
+      ],
+      "explanation": "At night the air is cooler and less water escapes through the open pores."
+    }
+  ]
+}

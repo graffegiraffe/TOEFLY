@@ -1,0 +1,58 @@
+{
+  "topic": "Why some birds sing at dawn",
+  "contextLine": "Listen to part of a talk in a biology class.",
+  "speakers": [{"id": "A", "role": "Professor", "gender": "M"}],
+  "transcript": [
+    {"speaker": "A", "text": "Today I want to look at a question many of you have probably asked yourselves on a spring morning: why do so many birds sing loudest just before sunrise?"},
+    {"speaker": "A", "text": "One explanation is about sound itself. In the early morning the air is usually calm and cool, so a song travels farther than it would at noon. A male bird that sings at dawn can reach more listeners with the same effort."},
+    {"speaker": "A", "text": "However, there's a second idea that researchers find just as convincing. At dawn the light is still too weak for birds to search for insects efficiently. So singing is a good use of time that would otherwise be wasted."},
+    {"speaker": "A", "text": "For example, studies of European robins show that birds which ate more the evening before sing longer the next morning. That suggests the song also signals how healthy the singer is, which matters to both rivals and possible mates."},
+    {"speaker": "A", "text": "Personally, I don't think we need to choose one explanation. The dawn chorus probably exists because several advantages come together at the same hour."}
+  ],
+  "questions": [
+    {
+      "subskill": "MAIN_IDEA",
+      "prompt": "What is the talk mainly about?",
+      "correct": {"text": "Possible reasons that birds sing before sunrise", "rationale": "The professor presents several explanations of the dawn chorus."},
+      "distractors": [
+        {"text": "How birds find insects in weak light", "rationale": "Insect searching is one detail, not the main topic."},
+        {"text": "The life cycle of European robins", "rationale": "Robins are only an example."},
+        {"text": "Differences between spring and autumn songs", "rationale": "Seasons are not compared in the talk."}
+      ],
+      "explanation": "The whole talk compares explanations for singing at dawn."
+    },
+    {
+      "subskill": "DETAIL",
+      "prompt": "According to the professor, why does a song travel farther in the morning?",
+      "correct": {"text": "The air is calm and cool at that time.", "rationale": "He explains that calm, cool morning air carries sound farther."},
+      "distractors": [
+        {"text": "Fewer birds are singing at once.", "rationale": "The number of singers is not mentioned."},
+        {"text": "Males sing with more effort at dawn.", "rationale": "He says the effort is the same while the reach is greater."},
+        {"text": "Insects make less noise in the morning.", "rationale": "Insects are mentioned only as food."}
+      ],
+      "explanation": "Calm and cool air lets the song carry farther."
+    },
+    {
+      "subskill": "FUNCTION",
+      "prompt": "Why does the professor mention studies of European robins?",
+      "correct": {"text": "To support the idea that songs reveal a bird's health", "rationale": "Well-fed robins sing longer, which suggests the song signals health."},
+      "distractors": [
+        {"text": "To show that robins sing less than other birds", "rationale": "No comparison with other species is made."},
+        {"text": "To explain why robins search for food at dawn", "rationale": "The point is that birds do not feed well at dawn."},
+        {"text": "To question the first explanation about sound", "rationale": "The robin example supports a different idea without rejecting the first."}
+      ],
+      "explanation": "The robin studies give evidence that the song signals condition."
+    },
+    {
+      "subskill": "ATTITUDE",
+      "prompt": "What is the professor's opinion about the explanations?",
+      "correct": {"text": "More than one of them is probably correct.", "rationale": "He says several advantages likely come together at the same hour."},
+      "distractors": [
+        {"text": "Only the explanation about sound is convincing.", "rationale": "He calls the second idea just as convincing."},
+        {"text": "None of them has been tested yet.", "rationale": "He cites studies, so some have been tested."},
+        {"text": "Researchers should stop studying the question.", "rationale": "He never suggests ending research."}
+      ],
+      "explanation": "He does not want to choose one explanation because several apply."
+    }
+  ]
+}

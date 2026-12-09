@@ -1,0 +1,15 @@
+{
+  "topic": "Everyday conversations about classes and plans",
+  "items": [
+    {"contextLine": "Did you finish the reading for tomorrow?", "parts": [{"text": "I", "fixed": true}, {"text": "still have"}, {"text": "two chapters"}, {"text": "left"}, {"text": "to read."}], "distractor": "reading", "explanation": "Subject, verb phrase, object, then the infinitive of purpose."},
+    {"contextLine": "Why was the meeting moved?", "parts": [{"text": "The manager"}, {"text": "had to"}, {"text": "leave"}, {"text": "for the airport", "fixed": true}, {"text": "early."}], "distractor": "has", "explanation": "Past obligation uses had to plus the base verb."},
+    {"contextLine": "Where did you find that cookbook?", "parts": [{"text": "My sister", "fixed": true}, {"text": "gave it"}, {"text": "to me"}, {"text": "for"}, {"text": "my birthday."}], "distractor": "found", "explanation": "Give takes the object it before to me."},
+    {"contextLine": "How was the concert last night?", "parts": [{"text": "It", "fixed": true}, {"text": "was"}, {"text": "much better"}, {"text": "than"}, {"text": "I expected."}], "distractor": "more", "explanation": "Comparative better is followed by than."},
+    {"contextLine": "Are you coming to the picnic on Saturday?", "parts": [{"text": "I will"}, {"text": "come"}, {"text": "if"}, {"text": "it", "fixed": true}, {"text": "does not rain."}], "distractor": "would", "explanation": "A first conditional uses will in the main clause and the present in the if clause."},
+    {"contextLine": "What did the professor say about the essay?", "parts": [{"text": "She", "fixed": true}, {"text": "told us"}, {"text": "to add"}, {"text": "more examples"}, {"text": "to the conclusion."}], "distractor": "said us", "explanation": "Tell takes an object and an infinitive."},
+    {"contextLine": "Why are you taking the bus today?", "parts": [{"text": "My bike"}, {"text": "is"}, {"text": "being"}, {"text": "repaired", "fixed": true}, {"text": "at the shop."}], "distractor": "been", "explanation": "The present continuous passive is is being plus the past participle."},
+    {"contextLine": "Have you decided on a topic for the project?", "parts": [{"text": "We", "fixed": true}, {"text": "are thinking"}, {"text": "about"}, {"text": "studying"}, {"text": "local rivers."}], "distractor": "to study", "explanation": "After a preposition the verb takes the ing form."},
+    {"contextLine": "Is the new cafe on campus any good?", "parts": [{"text": "I"}, {"text": "have not"}, {"text": "had a chance"}, {"text": "to try it", "fixed": true}, {"text": "yet."}], "distractor": "did not", "explanation": "Yet goes with the present perfect."},
+    {"contextLine": "Why did you choose this apartment?", "parts": [{"text": "It", "fixed": true}, {"text": "is"}, {"text": "close"}, {"text": "enough"}, {"text": "to walk to class."}], "distractor": "too", "explanation": "Enough follows the adjective it describes."}
+  ]
+}

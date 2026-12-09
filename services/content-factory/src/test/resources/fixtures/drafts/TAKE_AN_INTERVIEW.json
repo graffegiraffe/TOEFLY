@@ -1,0 +1,10 @@
+{
+  "topic": "Using public libraries",
+  "scenario": "You have agreed to take part in a study about how people use public libraries. You will answer some questions in a short online interview with a researcher.",
+  "questions": [
+    {"questionType": "PERSONAL_EXPERIENCE", "text": "Thanks for joining me. To start, can you tell me about the last time you visited a library and what you did there?", "modelAnswer": "Sure. The last time I went to a library was about two weeks ago. I needed a quiet place to prepare for a test, so I spent the afternoon in a study room. I also borrowed a novel that a friend had recommended, because I like to read something light after studying."},
+    {"questionType": "PREFERENCE", "text": "Some people prefer reading printed books, while others prefer e-books. Which do you prefer, and why?", "modelAnswer": "I prefer printed books, mostly because I find it easier to concentrate on paper. When I read on a screen, I get distracted by messages and notifications. I also like being able to see how much of the book I have left, which helps me plan my reading."},
+    {"questionType": "FUTURE_OPINION", "text": "How do you think libraries will change in the next twenty years?", "modelAnswer": "I think libraries will become more like community centers. They will probably offer more workshops, technology training, and spaces for group projects. Books will still be there, but a larger part of the building might be used for activities that bring people together."},
+    {"questionType": "ABSTRACT_OPINION", "text": "Some people say that libraries are no longer necessary because information is available online. What is your view on this?", "modelAnswer": "I don't agree that libraries are unnecessary. Online information is easy to find, but it isn't always reliable, and librarians can teach people how to judge sources. Libraries also give free access to the internet and quiet space to people who might not have those things at home, so they help reduce inequality."}
+  ]
+}
