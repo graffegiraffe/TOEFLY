@@ -50,6 +50,17 @@ export function TaskRow({ task, weekNo, note }: TaskRowProps) {
       </Link>
     );
   }
+  if (link.kind === 'exam') {
+    return task.status === 'DONE' ? (
+      <Link to="/exams" className={rowClass} data-testid="task-row">
+        {body}
+      </Link>
+    ) : (
+      <Link to="/exams/start" search={{ weekTaskId: task.taskId }} className={rowClass} data-testid="task-row">
+        {body}
+      </Link>
+    );
+  }
   if (link.kind === 'external') {
     return (
       <a href={link.href} target="_blank" rel="noreferrer" className={rowClass} data-testid="task-row">

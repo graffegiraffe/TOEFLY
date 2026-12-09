@@ -65,6 +65,7 @@ describe('weeks', () => {
     expect(taskLink(task({})).kind).toBe('player');
     expect(taskLink(task({ kind: 'EXTERNAL_RESOURCE', resourceUrl: 'https://x.test' })).kind).toBe('external');
     expect(taskLink(task({ kind: 'GRAMMAR_UNIT', section: 'GRAMMAR' })).kind).toBe('section');
+    expect(taskLink(task({ kind: 'MOCK_EXAM' })).kind).toBe('exam');
   });
 
   it('the Start button takes the first open task', () => {

@@ -1,9 +1,10 @@
 import { Role } from '@/api/generated';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { CalendarClock, CheckCircle2, Clock, Flame } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { buttonClass } from '@/components/ui/button';
 import { streakQuery, studentDashboardQuery, timeReportQuery } from '@/api/analytics';
 import { bandEstimateQuery } from '@/api/assessment';
 import { ActivityChart } from '@/components/progress/activity-chart';
@@ -70,9 +71,15 @@ function Progress() {
   const bars = report.data ? dailyBars(report.data.byDay, report.data.from, report.data.to) : [];
   return (
     <div className="flex flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-title-1 font-semibold tracking-tight text-ink">{t('analytics.progress.title')}</h1>
-        {data && <Freshness asOf={data.asOf} />}
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-title-1 font-semibold tracking-tight text-ink">{t('analytics.progress.title')}</h1>
+          {data && <Freshness asOf={data.asOf} />}
+        </div>
+        {/* AC-12.01.4: a mock exam off the schedule; the 7-day limit comes after the demo (docs/12 stage 7). */}
+        <Link to="/exams" className={buttonClass('secondary')} data-testid="progress-mock-exam">
+          {t('analytics.progress.takeMockExam')}
+        </Link>
       </header>
 
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
