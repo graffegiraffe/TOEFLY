@@ -13,8 +13,11 @@ import com.toefly.aigateway.domain.quota.QuotaDemand;
 import com.toefly.aigateway.domain.routing.AiUseCase;
 import com.toefly.aigateway.domain.routing.ModelRef;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class FallbackExecutorTest {
@@ -129,6 +132,67 @@ class FallbackExecutorTest {
                     assertThat(((AiQuotaExhaustedException) e.problem()).retryAfterSeconds())
                             .isBetween(1L, 25L);
                 });
+    }
+
+    FallbackExecutor.Plan plan(List<ModelRef> candidates, Duration maxWait, Function<ModelRef, Duration> timeout) {
+        return new FallbackExecutor.Plan(
+                AiUseCase.WEEK_GENERATION,
+                candidates,
+                Priority.GRADING,
+                null,
+                gateway.clock.instant().plus(maxWait),
+                model -> QuotaDemand.tokens(1000),
+                timeout);
+    }
+
+    @Test
+    @DisplayName("docs/05 §9.3.8 a hanging model uses up maxWaitMs + the route timeout and the chain stops in time")
+    void budgetStopsTheChainBeforeTheCallerGivesUp() {
+        gateway.resilience.hanging.add(Gateway.BIG);
+        Instant started = gateway.clock.instant();
+
+        assertThatThrownBy(() -> gateway.fallback.run(
+                        plan(
+                                List.of(Gateway.BIG, Gateway.SMALL, Gateway.LOCAL),
+                                Duration.ofSeconds(30),
+                                model -> Duration.ofSeconds(60)),
+                        (model, previous) -> {
+                            tried.add(model);
+                            return "never";
+                        },
+                        v -> TokenUsage.NONE))
+                .isInstanceOfSatisfying(
+                        FallbackExecutor.Exhausted.class,
+                        e -> assertThat(e.problem())
+                                .isInstanceOf(AiProviderUnavailableException.class)
+                                .hasMessageContaining("time budget"));
+
+        // 30 s of quota wait + 60 s of the route timeout - 2 s for the delivery; before, 60 s x 2 per candidate.
+        assertThat(gateway.resilience.timeouts).containsExactly(Duration.ofSeconds(60), Duration.ofSeconds(28));
+        assertThat(Duration.between(started, gateway.clock.instant())).isEqualTo(Duration.ofSeconds(88));
+        assertThat(tried).isEmpty();
+        assertThat(gateway.meters
+                        .counter("toefly.ai.budget.exhausted", "use_case", "WEEK_GENERATION")
+                        .count())
+                .isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("docs/06 §2.5.3 the long timeout of a slow provider is cut to what is left of the budget")
+    void slowProviderGetsOnlyTheRestOfTheBudget() {
+        gateway.resilience.hanging.add(Gateway.BIG);
+
+        var answer = gateway.fallback.run(
+                plan(
+                        List.of(Gateway.BIG, Gateway.LOCAL),
+                        Duration.ofSeconds(30),
+                        model -> model.equals(Gateway.LOCAL) ? Duration.ofSeconds(180) : Duration.ofSeconds(20)),
+                (model, previous) -> "drafted by " + model,
+                v -> TokenUsage.tokens(10, 10));
+
+        assertThat(answer.model()).isEqualTo(Gateway.LOCAL);
+        assertThat(gateway.resilience.timeouts)
+                .containsExactly(Duration.ofSeconds(20), Duration.ofSeconds(20), Duration.ofSeconds(8));
     }
 
     @Test

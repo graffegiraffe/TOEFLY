@@ -28,6 +28,10 @@ import org.springframework.stereotype.Component;
  * Walks the candidates of a route (§2.5.3): skips open breakers, waits for quota within the priority's limit,
  * repeats a schema failure twice on the same model, repeats a 5xx once with jitter, empties the buckets on 429, and
  * moves on. When nothing answers, the reason picks the problem: schema → 422, quota → 429, else 503.
+ *
+ * <p>The whole call keeps a time budget (docs/05-api-contracts.md §9.3.8): it ends {@link #DELIVERY_RESERVE} before
+ * the quota deadline plus the timeout of the first candidate, which is what the caller's read timeout allows. Every
+ * provider call gets at most the rest of the budget, and no candidate starts with less than {@link #MIN_CALL} left.
  */
 @Component
 class FallbackExecutor {
@@ -35,6 +39,12 @@ class FallbackExecutor {
     private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(FallbackExecutor.class);
 
     static final Duration DEFAULT_RETRY_AFTER = Duration.ofSeconds(60);
+
+    /** Time left for the answer to reach the caller after the budget ends. */
+    static final Duration DELIVERY_RESERVE = Duration.ofSeconds(2);
+
+    /** A candidate does not start with less time than this left in the budget. */
+    static final Duration MIN_CALL = Duration.ofSeconds(1);
 
     /** One call of one candidate; {@code violations} of the previous answer when the schema failed. */
     interface CandidateCall<T> {
@@ -105,6 +115,11 @@ class FallbackExecutor {
         boolean quota = false;
         boolean schema = false;
         ModelRef last = plan.candidates().getFirst();
+        Instant budget = plan.deadline()
+                .plus(plan.timeout().apply(plan.candidates().getFirst()))
+                .minus(DELIVERY_RESERVE);
+        boolean expired = false;
+        candidates:
         for (int depth = 0; depth < plan.candidates().size(); depth++) {
             ModelRef model = plan.candidates().get(depth);
             last = model;
@@ -116,8 +131,13 @@ class FallbackExecutor {
             InvalidOutput previous = null;
             for (int attempt = 0; attempt <= settings.schemaRepeats(); attempt++) {
                 Instant now = clock.instant();
-                Instant until =
-                        earliest(plan.deadline(), now.plus(plan.priority().waitPerCandidate()));
+                if (Duration.between(now, budget).compareTo(MIN_CALL) < 0) {
+                    expired = true;
+                    break candidates;
+                }
+                Instant until = earliest(
+                        earliest(plan.deadline(), now.plus(plan.priority().waitPerCandidate())),
+                        budget.minus(MIN_CALL));
                 QuotaDemand demand = plan.demand().apply(model);
                 AdmissionController.Result admitted =
                         admission.admit(model, demand, plan.priority(), plan.userId(), until);
@@ -129,7 +149,7 @@ class FallbackExecutor {
                     break;
                 }
                 try {
-                    T value = callWithOneRepeat(model, plan.timeout().apply(model), call, previous);
+                    T value = callWithOneRepeat(model, plan.timeout().apply(model), budget, call, previous);
                     admission.settle(admitted, actual(demand, usageOf.apply(value)));
                     if (depth > 0) {
                         meters.counter(
@@ -173,6 +193,14 @@ class FallbackExecutor {
                 }
             }
         }
+        if (expired) {
+            LOG.warn("{} ran out of its time budget at {}", plan.useCase(), last);
+            meters.counter(
+                            "toefly.ai.budget.exhausted",
+                            "use_case",
+                            plan.useCase().name())
+                    .increment();
+        }
         if (schema) {
             throw new Exhausted(new AiOutputInvalidException(violations), AiCallOutcome.OUTPUT_INVALID, last);
         }
@@ -184,23 +212,33 @@ class FallbackExecutor {
         }
         throw new Exhausted(
                 new AiProviderUnavailableException(
-                        "Every model of the " + plan.useCase() + " route is unavailable.",
+                        expired
+                                ? "No model of the " + plan.useCase() + " route answered within the time budget."
+                                : "Every model of the " + plan.useCase() + " route is unavailable.",
                         DEFAULT_RETRY_AFTER.toSeconds()),
                 AiCallOutcome.PROVIDER_ERROR,
                 last);
     }
 
     private <T> T callWithOneRepeat(
-            ModelRef model, Duration timeout, CandidateCall<T> call, @Nullable InvalidOutput previous) {
+            ModelRef model, Duration timeout, Instant budget, CandidateCall<T> call, @Nullable InvalidOutput previous) {
         try {
-            return resilience.execute(model, timeout, () -> call.call(model, previous));
+            return resilience.execute(model, capped(timeout, budget), () -> call.call(model, previous));
         } catch (ProviderFailure failure) {
             if (failure.kind() != ProviderFailure.Kind.UNAVAILABLE) {
                 throw failure;
             }
             sleepJitter();
-            return resilience.execute(model, timeout, () -> call.call(model, previous));
+            if (Duration.between(clock.instant(), budget).compareTo(MIN_CALL) < 0) {
+                throw failure;
+            }
+            return resilience.execute(model, capped(timeout, budget), () -> call.call(model, previous));
         }
+    }
+
+    private Duration capped(Duration timeout, Instant budget) {
+        Duration left = Duration.between(clock.instant(), budget);
+        return left.compareTo(timeout) < 0 ? left : timeout;
     }
 
     private void sleepJitter() {

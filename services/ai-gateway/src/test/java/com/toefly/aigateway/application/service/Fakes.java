@@ -213,6 +213,16 @@ final class Fakes {
     /** Breakers that are open only for the models listed. */
     static final class Resilience implements ResiliencePort {
         final java.util.Set<ModelRef> open = new java.util.HashSet<>();
+        /** Models that never answer: the call takes its whole timeout, like the TimeLimiter of the adapter. */
+        final java.util.Set<ModelRef> hanging = new java.util.HashSet<>();
+        /** The timeout of every call, in order. */
+        final List<Duration> timeouts = new ArrayList<>();
+
+        private final MutableClock clock;
+
+        Resilience(MutableClock clock) {
+            this.clock = clock;
+        }
 
         @Override
         public boolean permits(ModelRef model) {
@@ -221,6 +231,11 @@ final class Fakes {
 
         @Override
         public <T> T execute(ModelRef model, Duration timeout, Supplier<T> call) {
+            timeouts.add(timeout);
+            if (hanging.contains(model)) {
+                clock.advance(timeout);
+                throw ProviderFailure.unavailable(model + ": no answer within " + timeout, null);
+            }
             return call.get();
         }
 
