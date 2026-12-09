@@ -102,6 +102,7 @@ services:
       retries: 60
 
   connect-init:
+    <<: *restart
     image: curlimages/curl:8.23.0
     depends_on:
       kafka-connect: { condition: service_healthy }
