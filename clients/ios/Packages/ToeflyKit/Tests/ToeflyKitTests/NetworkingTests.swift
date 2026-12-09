@@ -106,6 +106,25 @@ struct MiddlewareTests {
         #expect(await next.requests.map { $0.headerFields[name] } == ["k1", nil])
     }
 
+    @Test("docs/05 §2.7 §4.4 If-Match and Last-Event-ID leave without percent-encoding")
+    func docs0527PlainHeaders() async throws {
+        let next = RecordingNext(statuses: [200])
+        var request = HTTPRequest(method: .put, scheme: nil, authority: nil, path: "/x")
+        request.headerFields[.ifMatch] = "%227%22"
+        request.headerFields[.lastEventID] = "0193f2b0%3A17"
+        request.headerFields[.acceptLanguage] = "en%2Dus"
+        _ = try await PlainHeaderMiddleware().intercept(
+            request,
+            body: nil,
+            baseURL: base,
+            operationID: "x",
+        ) { request, _, _ in await next.handle(request) }
+        let sent = try #require(await next.requests.first)
+        #expect(sent.headerFields[.ifMatch] == "\"7\"")
+        #expect(sent.headerFields[.lastEventID] == "0193f2b0:17")
+        #expect(sent.headerFields[.acceptLanguage] == "en%2Dus", "other headers stay as they are")
+    }
+
     @Test("docs/05 §3 problems become APIError with title and trace id")
     func docs053ProblemsBecomeApierror() async throws {
         let next = RecordingNext(
