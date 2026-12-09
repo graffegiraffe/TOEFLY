@@ -82,13 +82,16 @@ class ContentComponentIT {
     static final String AUDIO_SYNTHESIZED = "toefly.speech.audio-synthesized.v1";
 
     static final String GENERATED = "toefly.content-factory.item-set-generated.v1";
+    static final String ATTEMPT_SCORED = "toefly.practice.attempt-scored.v1";
+    static final String ACCOUNT_DELETION = "toefly.profile.account-deletion-requested.v1";
     static final String PUBLISHED = "toefly.content.item-set-published.v1";
+    static final String RECALIBRATED = "toefly.content.item-difficulty-recalibrated.v1";
 
     @TestConfiguration(proxyBeanMethods = false)
     static class Topics {
         @Bean
         KafkaAdmin.NewTopics consumedTopics() {
-            return new KafkaAdmin.NewTopics(Stream.of(AUDIO_SYNTHESIZED, GENERATED)
+            return new KafkaAdmin.NewTopics(Stream.of(AUDIO_SYNTHESIZED, GENERATED, ATTEMPT_SCORED, ACCOUNT_DELETION)
                     .flatMap(topic -> Stream.of(topic, topic + ".retry", topic + ".dlq"))
                     .map(topic ->
                             TopicBuilder.name(topic).partitions(3).replicas(1).build())
@@ -411,7 +414,8 @@ class ContentComponentIT {
     @DisplayName("docs/11 section 8.5: every published content topic has a message contract")
     void contractsCoverTopics() {
         ContractCoverage.assertMessagesCover(
-                CONTRACTS, List.of("toefly.content.item-set-published.v1", "toefly.content.item-set-hidden.v1"));
+                CONTRACTS,
+                List.of("toefly.content.item-set-published.v1", "toefly.content.item-set-hidden.v1", RECALIBRATED));
     }
 
     @TestFactory
@@ -530,6 +534,9 @@ class ContentComponentIT {
     static final String DAILY_MID = "7b000000-0000-4000-8000-000000000003";
     static final String COPIED_TEXT = "The campus shuttle leaves the main gate every twenty minutes and stops at the"
             + " science library before it returns.";
+
+    @Autowired
+    com.toefly.content.application.port.in.CalibrationUseCase calibration;
 
     @Test
     @Order(60)
@@ -661,6 +668,54 @@ class ContentComponentIT {
                         .anyMatch(e -> ("item-sets/" + GENERATED_APPROVED).equals(e.subject())));
     }
 
+    @Test
+    @Order(65)
+    @DisplayName("docs/08 §9.4: first unaided answers of 30 learners move b by at most 0.5 and publish the change")
+    void recalibration() throws Exception {
+        UUID item = itemOf(GENERATED_APPROVED, 1);
+        double before = itemB(item);
+        UUID first = UUID.randomUUID();
+        // Strong learners keep missing the item: it is harder than estimated.
+        answer(first, GENERATED_APPROVED, item, 1.5, false, true);
+        answer(first, GENERATED_APPROVED, item, 1.5, true, true);
+        answer(UUID.randomUUID(), GENERATED_APPROVED, item, 1.5, true, false);
+        for (int i = 0; i < 34; i++) {
+            answer(UUID.randomUUID(), GENERATED_APPROVED, item, 1.5, i % 6 == 0, true);
+        }
+        sendScored(UUID.randomUUID(), UUID.fromString(GENERATED_APPROVED), item, false);
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(20))
+                .until(() -> responses(item) == 36);
+
+        // Sets of the contract triggers may move again too: each run moves an item at most 0.5.
+        assertThat(calibration.recalibrate()).isPositive();
+
+        double after = itemB(item);
+        assertThat(after - before).isGreaterThan(0.15).isLessThanOrEqualTo(0.5);
+        assertThat(jdbc.sql("SELECT b_basis FROM item WHERE id = :id")
+                        .param("id", item)
+                        .query(String.class)
+                        .single())
+                .isEqualTo("CALIBRATED");
+        assertThat(OutboxAssertions.published(jdbc, RECALIBRATED)).isNotEmpty();
+    }
+
+    @Test
+    @Order(66)
+    @DisplayName("docs/03 §14.1: deleting an account deletes its calibration answers")
+    void deletionForgetsAnswers() throws Exception {
+        UUID learner = UUID.randomUUID();
+        UUID item = itemOf(GENERATED_APPROVED, 2);
+        answer(learner, GENERATED_APPROVED, item, 0.2, true, true);
+        assertThat(responses(item)).isEqualTo(1);
+
+        sendDeletion(learner);
+
+        org.awaitility.Awaitility.await()
+                .atMost(java.time.Duration.ofSeconds(20))
+                .until(() -> responses(item) == 0);
+    }
+
     @TestFactory
     @Order(67)
     @DisplayName("ADR-0031: examples and the similarity check fulfil the contracts of content-factory")
@@ -680,6 +735,18 @@ class ContentComponentIT {
                 .atMost(java.time.Duration.ofSeconds(20))
                 .until(() -> OutboxAssertions.published(jdbc, PUBLISHED).stream()
                         .anyMatch(e -> ("item-sets/" + id).equals(e.subject())));
+    }
+
+    /** Trigger of {@code {planning,mockexam}-service/item_difficulty_recalibrated.yml}. */
+    void itemDifficultyRecalibrated() throws Exception {
+        String id = UUID.randomUUID().toString();
+        sendGenerated(id, "APPROVED");
+        awaitSet(id);
+        UUID item = itemOf(id, 1);
+        for (int i = 0; i < 32; i++) {
+            answer(UUID.randomUUID(), id, item, 1.5, false, true);
+        }
+        calibration.recalibrate();
     }
 
     private void prepareDailyLifeBank() {
@@ -769,6 +836,49 @@ class ContentComponentIT {
         send(GENERATED, GENERATION_REQUEST.toString(), event.getEventId(), event);
     }
 
+    private void sendScored(UUID user, UUID set, UUID item, boolean correct) throws Exception {
+        var event = com.toefly.events.practice.AttemptScoredV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(java.time.Instant.now())
+                .setUserId(user)
+                .setAttemptId(UUID.randomUUID())
+                .setItemSetId(set)
+                .setTaskType(com.toefly.events.common.TaskType.READ_DAILY_LIFE)
+                .setMode(com.toefly.events.common.AttemptMode.PRACTICE)
+                .setScoredAt(java.time.Instant.now())
+                .setCorrectCount(correct ? 1 : 0)
+                .setTotalCount(1)
+                .setUnansweredCount(0)
+                .setActiveSeconds(40)
+                .setEstimatedSeconds(60)
+                .setThetaBefore(1.5)
+                .setUnaided(true)
+                .setItems(List.of(com.toefly.events.practice.ItemResultV1.newBuilder()
+                        .setItemId(item)
+                        .setOrdinal(1)
+                        .setScore(correct ? 1 : 0)
+                        .setMaxScore(1)
+                        .setB(0.35)
+                        .setCorrect(correct)
+                        .setAnswered(true)
+                        .build()))
+                .build();
+        send(ATTEMPT_SCORED, user.toString(), event.getEventId(), event);
+    }
+
+    private void sendDeletion(UUID user) throws Exception {
+        var event = com.toefly.events.profile.AccountDeletionRequestedV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(java.time.Instant.now())
+                .setUserId(user)
+                .setDeletionId(UUID.randomUUID())
+                .setRequestedAt(java.time.Instant.now())
+                .setLegalDeadlineAt(java.time.Instant.now().plus(java.time.Duration.ofDays(30)))
+                .setRoles(List.of(com.toefly.events.common.Role.STUDENT))
+                .build();
+        send(ACCOUNT_DELETION, user.toString(), event.getEventId(), event);
+    }
+
     private void send(String topic, String key, UUID eventId, org.apache.avro.specific.SpecificRecord event)
             throws Exception {
         EventPayloadSerializer.SerializedPayload serialized = serializer.serialize(topic, event);
@@ -782,6 +892,16 @@ class ContentComponentIT {
         }
     }
 
+    private void answer(UUID user, String set, UUID item, double theta, boolean correct, boolean unaided) {
+        calibration.record(new com.toefly.content.application.port.in.CalibrationUseCase.ScoredAttempt(
+                user,
+                UUID.fromString(set),
+                theta,
+                unaided,
+                List.of(new com.toefly.content.application.port.in.CalibrationUseCase.Answer(item, correct)),
+                java.time.Instant.now()));
+    }
+
     private void awaitSet(String id) {
         org.awaitility.Awaitility.await()
                 .atMost(java.time.Duration.ofSeconds(30))
@@ -790,6 +910,28 @@ class ContentComponentIT {
                                 .query(Integer.class)
                                 .single()
                         == 1);
+    }
+
+    private UUID itemOf(String set, int ordinal) {
+        return jdbc.sql("SELECT id FROM item WHERE item_set_id = CAST(:s AS uuid) AND ordinal = :o")
+                .param("s", set)
+                .param("o", ordinal)
+                .query(UUID.class)
+                .single();
+    }
+
+    private double itemB(UUID item) {
+        return jdbc.sql("SELECT b FROM item WHERE id = :id")
+                .param("id", item)
+                .query(Double.class)
+                .single();
+    }
+
+    private int responses(UUID item) {
+        return jdbc.sql("SELECT count(*) FROM item_response WHERE item_id = :id")
+                .param("id", item)
+                .query(Integer.class)
+                .single();
     }
 
     private void prepareTutorSearchData() {

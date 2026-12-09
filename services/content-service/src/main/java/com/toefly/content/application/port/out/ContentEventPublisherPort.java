@@ -17,5 +17,10 @@ public interface ContentEventPublisherPort {
         itemSetPublished(itemSet, items, now);
     }
 
+    /** One changed item of {@code item-difficulty-recalibrated}. */
+    record Recalibrated(java.util.UUID itemId, int ordinal, double bOld, double bNew, int sampleSize) {}
+
+    void itemDifficultyRecalibrated(ItemSet itemSet, List<Recalibrated> items, Instant now);
+
     void itemSetHidden(ItemSet itemSet, Instant now);
 }
