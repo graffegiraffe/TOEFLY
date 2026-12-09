@@ -94,6 +94,11 @@ spring:
               uri: ${toefly.gateway.services.speech-service}
               predicates:
                 - Path=/api/v1/recordings,/api/v1/recordings/**,/api/v1/speech-syntheses,/api/v1/admin/speech-syntheses/**
+            # Diagnostic and mock exam sessions with their results (docs/05 §6.9).
+            - id: mockexam-service
+              uri: ${toefly.gateway.services.mockexam-service}
+              predicates:
+                - Path=/api/v1/exam-sessions,/api/v1/exam-sessions/**,/api/v1/exam-results
 
 server:
   port: 8080
@@ -123,6 +128,7 @@ toefly:
       vocabulary-service: http://localhost:8090
       tutor-agent-service: http://localhost:8088
       speech-service: http://localhost:8086
+      mockexam-service: http://localhost:8089
     internal-callers: [svc-profile-service]
     # docs/05-api-contracts.md §2.10. "N per minute": rate 1, cost 60/N, burst N * cost; "N per hour": cost 3600/N.
     rate-limits:
