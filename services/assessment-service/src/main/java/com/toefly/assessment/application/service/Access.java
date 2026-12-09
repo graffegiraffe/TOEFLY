@@ -7,7 +7,11 @@ import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
-/** Who may read whose work: the learner, a tutor linked to them, an admin (T* in docs/05-api-contracts.md §6.5). */
+/**
+ * Who may read whose work: the learner, a tutor linked to them, an admin (T* in docs/05-api-contracts.md §6.5). A
+ * learner never learns that foreign work exists ({@code 404}); a tutor outside an active enrollment gets {@code 403}
+ * (AC-22.06.5, AC-26.02.4).
+ */
 @Component
 class Access {
 
@@ -26,6 +30,9 @@ class Access {
                 || (caller.is(Caller.Role.TUTOR) && links.linked(caller.userId(), studentId))) {
             return studentId;
         }
+        if (caller.is(Caller.Role.TUTOR)) {
+            throw notYourStudent();
+        }
         throw new SubmissionRuleException("not-found", "No such student.");
     }
 
@@ -40,8 +47,15 @@ class Access {
     }
 
     void tutor(Caller caller, UUID studentId) {
-        if (!caller.is(Caller.Role.TUTOR) || !links.linked(caller.userId(), studentId)) {
+        if (!caller.is(Caller.Role.TUTOR)) {
             throw new SubmissionRuleException("not-found", "No such submission.");
         }
+        if (!links.linked(caller.userId(), studentId)) {
+            throw notYourStudent();
+        }
+    }
+
+    private static SubmissionRuleException notYourStudent() {
+        return new SubmissionRuleException("not-your-student", "This learner is not your student.");
     }
 }

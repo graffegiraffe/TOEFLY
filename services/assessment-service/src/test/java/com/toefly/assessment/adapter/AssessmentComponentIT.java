@@ -118,6 +118,8 @@ class AssessmentComponentIT {
     /** Consumed topics exist before the listeners subscribe; a topic created later is seen only on a metadata refresh. */
     static final List<String> CONSUMED = List.of(
             "toefly.assessment.evaluation-requested.v1",
+            "toefly.classroom.student-enrolled.v1",
+            "toefly.classroom.student-unenrolled.v1",
             "toefly.practice.ability-updated.v1",
             "toefly.practice.attempt-scored.v1",
             "toefly.profile.onboarding-completed.v1",
@@ -440,7 +442,8 @@ class AssessmentComponentIT {
                         .header("If-Match", "\"" + version(user, id) + "\"")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(review))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_YOUR_STUDENT"));
         tutorLinks.enrolled(tutor, user);
         mvc.perform(put("/api/v1/submissions/" + id + "/tutor-evaluation")
                         .with(JwtFixtures.withRoles(tutor, "TUTOR"))
@@ -458,6 +461,62 @@ class AssessmentComponentIT {
                         .path("effectiveScore")
                         .asDouble())
                 .isEqualTo(4.5);
+    }
+
+    @Test
+    @DisplayName(
+            "INV-CLS-05, AC-22.06.2, AC-26.02.4: student-enrolled opens the essays to the tutor, unenrolled closes them")
+    void tutorLinkFromClassroomEvents() throws Exception {
+        UUID user = UUID.randomUUID();
+        UUID tutor = UUID.randomUUID();
+        String id = create(user);
+        save(user, id, essay(1), 0);
+        var asTutor = JwtFixtures.withRoles(tutor, "TUTOR");
+        mvc.perform(get("/api/v1/submissions/" + id).with(asTutor)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/submissions?studentId=" + user).with(asTutor)).andExpect(status().isForbidden());
+
+        UUID enrollment = UUID.randomUUID();
+        var enrolled = com.toefly.events.classroom.StudentEnrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setEnrollmentId(enrollment)
+                .setTutorId(tutor)
+                .setStudentId(user)
+                .setScopes(List.of(com.toefly.events.classroom.EnrollmentScope.SUBMISSIONS))
+                .setEnrolledAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-enrolled.v1", user, enrolled.getEventId(), enrolled);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(60))
+                .untilAsserted(
+                        () -> mvc.perform(get("/api/v1/submissions/" + id).with(asTutor))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.versions[0].text").value(essay(1))));
+        mvc.perform(get("/api/v1/submissions?studentId=" + user).with(asTutor))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(id));
+        mvc.perform(get("/api/v1/submissions/" + id + "/versions/1").with(asTutor))
+                .andExpect(status().isOk());
+
+        var unenrolled = com.toefly.events.classroom.StudentUnenrolledV1.newBuilder()
+                .setEventId(UUID.randomUUID())
+                .setOccurredAt(Instant.now())
+                .setUserId(user)
+                .setEnrollmentId(enrollment)
+                .setTutorId(tutor)
+                .setStudentId(user)
+                .setEndedBy(com.toefly.events.classroom.EnrollmentEndedBy.STUDENT)
+                .setEndedAt(Instant.now())
+                .build();
+        send("toefly.classroom.student-unenrolled.v1", user, unenrolled.getEventId(), unenrolled);
+        Awaitility.await()
+                .atMost(Duration.ofSeconds(60))
+                .untilAsserted(
+                        () -> mvc.perform(get("/api/v1/submissions/" + id).with(asTutor))
+                                .andExpect(status().isForbidden()));
+        mvc.perform(get("/api/v1/submissions?studentId=" + user).with(asTutor)).andExpect(status().isForbidden());
+        mvc.perform(get("/api/v1/submissions/" + id).with(student(user))).andExpect(status().isOk());
     }
 
     @Test
