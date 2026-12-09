@@ -7,7 +7,7 @@ SEQUENCE answer then fails to decode). The service contracts are correct OpenAPI
 script copies each one into its ToeflyKit target and rewrites only that construct:
 
 - a nullable property becomes a plain `$ref` (none of them is in `required`, so the Swift property is optional and
-  `null` decodes as nil);
+  `null` decodes as nil); sibling keys such as `description`, before or after `oneOf`, stay;
 - a nullable array item becomes `type: [string, 'null']` (only string schemas occur there).
 
 Usage (from anywhere):
@@ -29,6 +29,7 @@ TARGETS = {
 
 NULLABLE = re.compile(
     r"^(?P<indent> *)(?P<key>[A-Za-z]+):\n"
+    r"(?P<siblings>(?:(?P=indent)  (?!oneOf:)[A-Za-z]+: .+\n)*)"
     r"(?P=indent)  oneOf:\n"
     r"(?P=indent)    - \{ \$ref: '(?P<ref>#/components/schemas/[A-Za-z]+)' \}\n"
     r"(?P=indent)    - \{ type: 'null' \}\n",
@@ -44,13 +45,15 @@ def normalize(text: str) -> str:
     strings = string_schemas(text)
 
     def rewrite(match: re.Match) -> str:
-        indent, key, ref = match["indent"], match["key"], match["ref"]
+        indent, key, siblings, ref = match["indent"], match["key"], match["siblings"], match["ref"]
         if key == "items":
             name = ref.rsplit("/", 1)[-1]
             if name not in strings:
                 raise SystemExit(f"nullable array item {ref} is not a string schema")
+            if siblings:
+                return f"{indent}items:\n{siblings}{indent}  type: [string, 'null']\n"
             return f"{indent}items: {{ type: [string, 'null'] }}\n"
-        return f"{indent}{key}:\n{indent}  $ref: '{ref}'\n"
+        return f"{indent}{key}:\n{siblings}{indent}  $ref: '{ref}'\n"
 
     result = NULLABLE.sub(rewrite, text)
     if "type: 'null' }" in result:
