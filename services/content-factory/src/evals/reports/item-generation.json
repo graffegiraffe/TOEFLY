@@ -1,0 +1,1018 @@
+{
+  "suite" : "item-generation",
+  "runAt" : "2026-12-09T18:31:26.527527684Z",
+  "promptSha256" : {
+    "factory.generate.COMPLETE_THE_WORDS" : "ed4f672e50c5d02d275e37b4670395a78f34b982fb987e34a6748e8258e3b802",
+    "factory.generate.READ_DAILY_LIFE" : "a49b62e6efc0924f5cad489f1239120b6d110f2e5a0301c6f5a04fc921a33b24",
+    "factory.generate.READ_ACADEMIC_PASSAGE" : "a20fe8cc3518a3fcad5ed26dff210d99d9d0aeb07e072b9c193235dbba58cc55",
+    "factory.generate.LISTEN_CHOOSE_RESPONSE" : "8887d09be96786f3b71c7104bbca35ff9d7dc2084ce511716c62995e5103213e",
+    "factory.generate.LISTEN_CONVERSATION" : "f3c1b4ae4a2f06a0028bd79a6e1aed897653d457a1a68137a544d92d4b0b90be",
+    "factory.generate.LISTEN_ANNOUNCEMENT" : "acaac12228c8505ba04d0ffb9d2c0b4514b5583a371ee1813f5dcb5ca67eddbc",
+    "factory.generate.LISTEN_ACADEMIC_TALK" : "01542c78c88f0061ccae67d8e1e6a918791e06f9905dd212c9a86715d2f4a145",
+    "factory.generate.BUILD_A_SENTENCE" : "10c077a16e009c85eabc9c472305b9e85fc1cfc433e6662eed88dcf470e64121",
+    "factory.generate.WRITE_EMAIL" : "b0c8723bd0dfc7ea3c783a6866435c9abf56bd31123c035fbc7ce8b92cf5ca10",
+    "factory.generate.WRITE_ACADEMIC_DISCUSSION" : "f5087630888e33aef3ed5d91eb908571919a610059c9f2f1e49ab87eaed099a5",
+    "factory.generate.LISTEN_AND_REPEAT" : "c3a9fa5b8469dbdb83f4f4727394eac0a10bae2431b02a4430b3ebba1df4611b",
+    "factory.generate.TAKE_AN_INTERVIEW" : "5e02b88e5b9f1d76b563ba795961d346ba40f93fe546b2ecbd7f842049105671",
+    "factory.solve" : "d3a483bfe64d164e4513159471e8fe14b22412489c0dc130c86eb715bec7a776",
+    "factory.validate" : "6de5858e8639e809dfc8cdb6e2c6735da2a44aac1fd238de003e454812c14293"
+  },
+  "aiCalls" : 89,
+  "pacingMs" : 10000,
+  "metrics" : {
+    "slots" : 24.0,
+    "firstPassRate" : 0.458,
+    "finalPassRate" : 0.833,
+    "solverItems" : 73.0,
+    "solverAgreementRate" : 0.986
+  },
+  "misses" : [ "finalPassRate 0.833 < 0.95", "firstPassRate 0.458 < 0.8" ],
+  "cases" : [ {
+    "id" : "COMPLETE_THE_WORDS#1",
+    "taskType" : "COMPLETE_THE_WORDS",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "AI" ],
+      "problems" : [ "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.fkgl" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 5,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 6,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 7,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 8,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 9,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 10,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.9,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "COMPLETE_THE_WORDS#2",
+    "taskType" : "COMPLETE_THE_WORDS",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "AI" ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "WARN",
+      "model" : "qwen/qwen3.8-27b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 5,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 6,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 7,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 8,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 9,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 10,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.9,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "READ_DAILY_LIFE#1",
+    "taskType" : "READ_DAILY_LIFE",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer", "WARN profile.keyLongestShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 0.9,
+        "verdict" : "AMBIGUOUS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.22,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "READ_DAILY_LIFE#2",
+    "taskType" : "READ_DAILY_LIFE",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "qwen/qwen3.8-27b",
+      "failedStages" : [ ],
+      "problems" : [ ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 0.99,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 0.99,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.53,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "READ_ACADEMIC_PASSAGE#1",
+    "taskType" : "READ_ACADEMIC_PASSAGE",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.fkgl", "WARN profile.longWordShare", "WARN profile.keyLongestShare" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 5,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.97,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "READ_ACADEMIC_PASSAGE#2",
+    "taskType" : "READ_ACADEMIC_PASSAGE",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 0.95,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 0.9,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 5,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.97,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_CHOOSE_RESPONSE#1",
+    "taskType" : "LISTEN_CHOOSE_RESPONSE",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 5,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.9,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_CHOOSE_RESPONSE#2",
+    "taskType" : "LISTEN_CHOOSE_RESPONSE",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 5,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.74,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_CONVERSATION#1",
+    "taskType" : "LISTEN_CONVERSATION",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer", "WARN listening.digits", "WARN profile.wordCount", "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.keyLongestShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.optionLengthDeviation" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.8,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_CONVERSATION#2",
+    "taskType" : "LISTEN_CONVERSATION",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer", "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.optionLengthDeviation" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer", "WARN profile.wordCount", "WARN profile.meanSentenceLength", "WARN profile.fkgl" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 3,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.optionLengthDeviation" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.8,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_ANNOUNCEMENT#1",
+    "taskType" : "LISTEN_ANNOUNCEMENT",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "PARTIAL",
+    "lastError" : "The correct option of item 2 copies 9 words in a row from the text; paraphrase it.",
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer", "WARN profile.optionLengthDeviation" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.fkgl" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.8,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_ANNOUNCEMENT#2",
+    "taskType" : "LISTEN_ANNOUNCEMENT",
+    "slotStatus" : "FAILED",
+    "published" : false,
+    "jobStatus" : "PARTIAL",
+    "lastError" : "The correct option of item 2 copies 9 words in a row from the text; paraphrase it.",
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer", "WARN profile.meanSentenceLength", "WARN profile.fkgl" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 3,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL mcq.copied-answer", "WARN profile.meanSentenceLength", "WARN profile.fkgl" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    } ]
+  }, {
+    "id" : "LISTEN_ACADEMIC_TALK#1",
+    "taskType" : "LISTEN_ACADEMIC_TALK",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.wordCount", "WARN profile.keyLongestShare" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.49,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_ACADEMIC_TALK#2",
+    "taskType" : "LISTEN_ACADEMIC_TALK",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "WARN lat.intro", "FAIL profile.wordCount", "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.optionLengthDeviation", "WARN profile.keyLongestShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "VALIDATING" ],
+      "problems" : [ "WARN listening.digits", "WARN profile.wordCount", "WARN profile.fkgl", "WARN profile.keyLongestShare", "VALIDATOR FACTUAL_ERROR" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "FIX",
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 3,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN listening.digits", "WARN profile.wordCount" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 1.0,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "PASS",
+      "difficultyB" : 0.49,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "BUILD_A_SENTENCE#1",
+    "taskType" : "BUILD_A_SENTENCE",
+    "slotStatus" : "FAILED",
+    "published" : false,
+    "jobStatus" : "FAILED",
+    "lastError" : "The previous answer was not usable: ai-gateway answered 422 to factory.generate.BUILD_A_SENTENCE: AI_OUTPUT_INVALID",
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "AI" ],
+      "problems" : [ "WARN profile.wordCount", "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "FAIL",
+      "model" : null,
+      "failedStages" : [ "AI" ],
+      "problems" : [ ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 3,
+      "verdict" : "FAIL",
+      "model" : "qwen/qwen3.8-27b",
+      "failedStages" : [ "RULE_CHECK" ],
+      "problems" : [ "FAIL bas.duplicate-chunk", "WARN bas.fixed", "WARN bas.fixed", "WARN bas.fixed", "WARN bas.fixed", "FAIL bas.duplicate-chunk", "WARN bas.fixed", "WARN bas.fixed", "WARN bas.fixed", "WARN bas.fixed", "FAIL bas.duplicate-chunk", "WARN bas.fixed", "WARN profile.fkgl" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    } ]
+  }, {
+    "id" : "BUILD_A_SENTENCE#2",
+    "taskType" : "BUILD_A_SENTENCE",
+    "slotStatus" : "FAILED",
+    "published" : false,
+    "jobStatus" : "FAILED",
+    "lastError" : "The previous answer was not usable: ai-gateway answered 422 to factory.generate.BUILD_A_SENTENCE: AI_OUTPUT_INVALID",
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "VALIDATING" ],
+      "problems" : [ "WARN profile.fkgl", "WARN profile.longWordShare", "VALIDATOR UNNATURAL", "VALIDATOR UNNATURAL", "VALIDATOR UNNATURAL", "VALIDATOR UNNATURAL", "VALIDATOR UNNATURAL" ],
+      "solver" : [ {
+        "itemOrdinal" : 1,
+        "agreed" : true,
+        "confidence" : 0.97,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 2,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 3,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 4,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 5,
+        "agreed" : false,
+        "confidence" : 0.93,
+        "verdict" : "AMBIGUOUS"
+      }, {
+        "itemOrdinal" : 6,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 7,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 8,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 9,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      }, {
+        "itemOrdinal" : 10,
+        "agreed" : true,
+        "confidence" : 0.98,
+        "verdict" : "PASS"
+      } ],
+      "validator" : "REJECT",
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "FAIL",
+      "model" : null,
+      "failedStages" : [ "AI" ],
+      "problems" : [ ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 3,
+      "verdict" : "FAIL",
+      "model" : null,
+      "failedStages" : [ "AI" ],
+      "problems" : [ ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    } ]
+  }, {
+    "id" : "WRITE_EMAIL#1",
+    "taskType" : "WRITE_EMAIL",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl" ],
+      "solver" : [ ],
+      "validator" : "PASS",
+      "difficultyB" : 0.6,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "WRITE_EMAIL#2",
+    "taskType" : "WRITE_EMAIL",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl" ],
+      "solver" : [ ],
+      "validator" : "PASS",
+      "difficultyB" : 0.58,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "WRITE_ACADEMIC_DISCUSSION#1",
+    "taskType" : "WRITE_ACADEMIC_DISCUSSION",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : "PASS",
+      "difficultyB" : 0.57,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "WRITE_ACADEMIC_DISCUSSION#2",
+    "taskType" : "WRITE_ACADEMIC_DISCUSSION",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "VALIDATING" ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.longWordShare", "VALIDATOR GENRE_MISMATCH" ],
+      "solver" : [ ],
+      "validator" : "FIX",
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : "PASS",
+      "difficultyB" : 0.68,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "LISTEN_AND_REPEAT#1",
+    "taskType" : "LISTEN_AND_REPEAT",
+    "slotStatus" : "FAILED",
+    "published" : false,
+    "jobStatus" : "PARTIAL",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "DEDUP" ],
+      "problems" : [ "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "DEDUP" ],
+      "problems" : [ "WARN profile.wordCount", "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.longWordShare", "WARN profile.sentenceWords" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 3,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "DEDUP" ],
+      "problems" : [ "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    } ]
+  }, {
+    "id" : "LISTEN_AND_REPEAT#2",
+    "taskType" : "LISTEN_AND_REPEAT",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "PARTIAL",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "FAIL",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ "DEDUP" ],
+      "problems" : [ "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : null,
+      "difficultyB" : null,
+      "recommendedStatus" : null
+    }, {
+      "attempt" : 2,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ ],
+      "solver" : [ ],
+      "validator" : "PASS",
+      "difficultyB" : 1.3,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "TAKE_AN_INTERVIEW#1",
+    "taskType" : "TAKE_AN_INTERVIEW",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl", "WARN profile.longWordShare" ],
+      "solver" : [ ],
+      "validator" : "PASS",
+      "difficultyB" : 1.3,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  }, {
+    "id" : "TAKE_AN_INTERVIEW#2",
+    "taskType" : "TAKE_AN_INTERVIEW",
+    "slotStatus" : "PUBLISHED",
+    "published" : true,
+    "jobStatus" : "COMPLETED",
+    "lastError" : null,
+    "attempts" : [ {
+      "attempt" : 1,
+      "verdict" : "WARN",
+      "model" : "openai/gpt-oss-120b",
+      "failedStages" : [ ],
+      "problems" : [ "WARN profile.meanSentenceLength", "WARN profile.fkgl" ],
+      "solver" : [ ],
+      "validator" : "PASS",
+      "difficultyB" : 1.3,
+      "recommendedStatus" : "IN_REVIEW"
+    } ]
+  } ]
+}
