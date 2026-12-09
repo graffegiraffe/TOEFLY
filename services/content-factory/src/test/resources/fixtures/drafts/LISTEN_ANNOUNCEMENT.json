@@ -1,0 +1,33 @@
+{
+  "topic": "Career fair moved to a new building",
+  "contextLine": "Listen to an announcement on a university campus.",
+  "speakers": [{"id": "A", "role": "Announcer", "gender": "F"}],
+  "transcript": [
+    {"speaker": "A", "text": "Attention, students. This Thursday's career fair has been moved from the gym to the main hall of the Student Union, because the gym roof is being repaired."},
+    {"speaker": "A", "text": "The fair still starts at ten o'clock and ends at four. Please bring a printed copy of your resume, since the employers will not be able to scan files on site."}
+  ],
+  "questions": [
+    {
+      "subskill": "MAIN_IDEA",
+      "prompt": "What is the announcement mainly about?",
+      "correct": {"text": "A new location for a campus event", "rationale": "The announcement explains that the fair moves to the Student Union."},
+      "distractors": [
+        {"text": "A delay in repairing the gym", "rationale": "The repair is only the reason for the move."},
+        {"text": "A change in the event's start time", "rationale": "The start time stays the same."},
+        {"text": "A list of employers at the fair", "rationale": "No employers are named."}
+      ],
+      "explanation": "The fair has moved from the gym to the Student Union."
+    },
+    {
+      "subskill": "DETAIL",
+      "prompt": "What are students asked to bring?",
+      "correct": {"text": "A paper version of their resume", "rationale": "Students should bring a printed resume because files cannot be scanned."},
+      "distractors": [
+        {"text": "Their student identification card", "rationale": "Identification is not mentioned."},
+        {"text": "A digital copy of their resume", "rationale": "Employers cannot scan files, so a digital copy is not enough."},
+        {"text": "A list of questions for employers", "rationale": "Questions for employers are not mentioned."}
+      ],
+      "explanation": "The speaker asks for a printed copy of the resume."
+    }
+  ]
+}

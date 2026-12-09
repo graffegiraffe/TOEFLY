@@ -1,0 +1,12 @@
+{
+  "topic": "Asking a landlord to fix a heater",
+  "scenario": "You rent a small apartment near your university. For the past week, the heater in your bedroom has not been working properly, and the nights are getting colder. Write an email to your landlord.",
+  "recipient": {"name": "Mr. Alvarez", "relationship": "landlord"},
+  "subject": "Problem with the bedroom heater",
+  "bullets": [
+    "Describe the problem with the heater.",
+    "Explain how the problem is affecting you.",
+    "Suggest a time when someone could come to repair it."
+  ],
+  "modelAnswer": "Dear Mr. Alvarez,\n\nI am writing to let you know about a problem with the heater in my bedroom. For about a week, it has only produced cold air, even when I turn it to the highest setting, and it makes a loud clicking noise every few minutes.\n\nBecause the nights are getting colder, my room is uncomfortable, and I have had trouble sleeping. I have also been studying in the library late at night just to stay warm, which is difficult during my exam period.\n\nWould it be possible for a technician to come and look at it this week? I am usually at home on Tuesday and Thursday afternoons after two o'clock, but I can also leave a key with my neighbor if another time is easier.\n\nThank you for your help.\n\nBest regards,\nSam"
+}

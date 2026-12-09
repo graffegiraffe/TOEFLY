@@ -1,0 +1,12 @@
+# Values of content-factory for the shared chart infra/helm/toefly-service-lib (phase 13 fills in the rest).
+image:
+  repository: ghcr.io/OWNER/toefly-content-factory
+  digest: ""
+service:
+  port: 8083
+database:
+  name: factory_db
+  role: factory_app
+resources:
+  requests: { cpu: 50m, memory: 320Mi }
+  limits: { memory: 448Mi }

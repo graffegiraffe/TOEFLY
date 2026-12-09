@@ -1,0 +1,56 @@
+{
+  "topic": "Everyday questions on campus",
+  "contextLine": "Listen to a person speaking. Choose the best response.",
+  "items": [
+    {
+      "utterance": "Do you know if the library is still open this late?",
+      "correct": {"text": "I think it closes at midnight during finals.", "rationale": "It answers the question about the opening hours directly."},
+      "distractors": [
+        {"text": "I borrowed three books last week.", "rationale": "Trap: repeats the library topic but does not answer about hours."},
+        {"text": "It's a long walk from the dorms.", "rationale": "Trap: talks about distance instead of the time."},
+        {"text": "Late fees are pretty expensive there.", "rationale": "Trap: reuses the word late with another meaning."}
+      ],
+      "explanation": "The speaker asks whether the library is open, and only this reply gives its hours."
+    },
+    {
+      "utterance": "Would you mind if I borrowed your notes from Tuesday's lecture?",
+      "correct": {"text": "Sure, I'll send you a copy tonight.", "rationale": "It agrees to the request and says how the notes will be shared."},
+      "distractors": [
+        {"text": "The lecture was in the science building.", "rationale": "Trap: mentions the lecture but ignores the request."},
+        {"text": "I usually take notes on my laptop.", "rationale": "Trap: describes a habit instead of answering."},
+        {"text": "Tuesday works better for my schedule.", "rationale": "Trap: repeats Tuesday with an unrelated meaning."}
+      ],
+      "explanation": "A polite request is best answered by agreeing and offering the notes."
+    },
+    {
+      "utterance": "I can't decide whether to take biology or chemistry next term.",
+      "correct": {"text": "Which one fits better with your major?", "rationale": "It helps the speaker decide by asking a useful question."},
+      "distractors": [
+        {"text": "Next term starts in September.", "rationale": "Trap: repeats next term but gives irrelevant information."},
+        {"text": "Chemistry labs are on the third floor.", "rationale": "Trap: mentions chemistry without helping with the choice."},
+        {"text": "I decided to stay home yesterday.", "rationale": "Trap: reuses decide in an unrelated statement."}
+      ],
+      "explanation": "The speaker is unsure, so a question that helps the decision is the natural reply."
+    },
+    {
+      "utterance": "Has anyone told you where the study group is meeting today?",
+      "correct": {"text": "Room two oh four, right after lunch.", "rationale": "It gives the meeting place and time the speaker asked for."},
+      "distractors": [
+        {"text": "Studying in groups is very helpful.", "rationale": "Trap: comments on group study instead of answering."},
+        {"text": "Nobody told me about the exam.", "rationale": "Trap: repeats told me but changes the topic."},
+        {"text": "Today is busier than I expected.", "rationale": "Trap: repeats today without giving a place."}
+      ],
+      "explanation": "Only this reply tells the speaker where the group meets."
+    },
+    {
+      "utterance": "Sorry, I think I took your umbrella by mistake.",
+      "correct": {"text": "No problem, they do look alike.", "rationale": "It accepts the apology and explains the mistake kindly."},
+      "distractors": [
+        {"text": "It might rain later this afternoon.", "rationale": "Trap: relates to umbrellas but not to the apology."},
+        {"text": "Mistakes happen on every test.", "rationale": "Trap: reuses mistake in another context."},
+        {"text": "I bought it at the campus store.", "rationale": "Trap: gives a detail that does not respond to the apology."}
+      ],
+      "explanation": "An apology is best met by accepting it, as this reply does."
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+{
+  "taskType" : "LISTEN_ACADEMIC_TALK",
+  "sets" : 13,
+  "unverified" : false,
+  "version" : "2026-12-09",
+  "source" : "EXTRACTED TOEFL_2026 sets of the seed; numbers only",
+  "features" : {
+    "fkgl" : {
+      "n" : 13,
+      "min" : 8.35,
+      "max" : 14.21,
+      "p5" : 9.17,
+      "p50" : 11.63,
+      "p95" : 13.86,
+      "mean" : 11.39,
+      "sd" : 1.77
+    },
+    "itemCount" : {
+      "n" : 13,
+      "min" : 4.0,
+      "max" : 4.0,
+      "p5" : 4.0,
+      "p50" : 4.0,
+      "p95" : 4.0,
+      "mean" : 4.0,
+      "sd" : 0.0
+    },
+    "keyLongestShare" : {
+      "n" : 13,
+      "min" : 0.0,
+      "max" : 0.75,
+      "p5" : 0.15,
+      "p50" : 0.25,
+      "p95" : 0.6,
+      "mean" : 0.33,
+      "sd" : 0.19
+    },
+    "longWordShare" : {
+      "n" : 13,
+      "min" : 0.25,
+      "max" : 0.42,
+      "p5" : 0.25,
+      "p50" : 0.31,
+      "p95" : 0.41,
+      "mean" : 0.33,
+      "sd" : 0.06
+    },
+    "meanSentenceLength" : {
+      "n" : 13,
+      "min" : 15.07,
+      "max" : 19.3,
+      "p5" : 15.15,
+      "p50" : 16.86,
+      "p95" : 19.24,
+      "mean" : 17.2,
+      "sd" : 1.42
+    },
+    "optionLengthDeviation" : {
+      "n" : 13,
+      "min" : 0.17,
+      "max" : 0.45,
+      "p5" : 0.17,
+      "p50" : 0.27,
+      "p95" : 0.4,
+      "mean" : 0.27,
+      "sd" : 0.08
+    },
+    "wordCount" : {
+      "n" : 13,
+      "min" : 180.0,
+      "max" : 244.0,
+      "p5" : 187.2,
+      "p50" : 211.0,
+      "p95" : 239.2,
+      "mean" : 210.23,
+      "sd" : 17.77
+    }
+  }
+}

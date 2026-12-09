@@ -1,0 +1,11 @@
+{
+  "topic": "Should universities require internships?",
+  "course": "Education policy",
+  "professor": {"name": "Dr. Patel", "post": "Many employers say that graduates lack practical experience. Some universities have responded by requiring every student to complete an internship before graduation. Others think internships should remain optional so students can focus on their studies. Should universities make internships a requirement? Why or why not?"},
+  "students": [
+    {"name": "Lena", "post": "I think internships should be required. Students learn skills at work that are hard to teach in a classroom, such as dealing with clients or meeting real deadlines. A requirement would also make sure that students who lack personal connections still get this experience."},
+    {"name": "Omar", "post": "I disagree with making them mandatory. Many students already work part-time to pay for their education, and an unpaid internship would add even more pressure. Universities should support internships, but students should decide whether they fit their situation."}
+  ],
+  "keyPoints": ["Take a position on whether universities should require internships", "Add a reason or example that is not already in the students' posts"],
+  "modelAnswer": "I believe universities should encourage internships strongly, but they should not make them a strict requirement. Lena is right that work teaches skills that lectures cannot, yet Omar's point about students who already work part-time is important. A better solution would be for universities to count relevant part-time jobs and paid research projects as internship experience. For example, a student who works at a hospital reception desk while studying nursing is already learning how to communicate with patients and handle stress. Recognizing that kind of work would give students practical experience without forcing them to choose between an unpaid position and the income they need. In this way, universities could respond to employers' concerns while still being fair to students in different situations."
+}

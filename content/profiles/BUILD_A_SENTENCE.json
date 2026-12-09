@@ -1,0 +1,79 @@
+{
+  "taskType" : "BUILD_A_SENTENCE",
+  "sets" : 1,
+  "unverified" : true,
+  "version" : "2026-12-09",
+  "source" : "EXTRACTED TOEFL_2026 sets of the seed; numbers only",
+  "features" : {
+    "chunksPerItem" : {
+      "n" : 0,
+      "min" : 5.0,
+      "max" : 8.0,
+      "p5" : 5.0,
+      "p50" : 6.5,
+      "p95" : 8.0,
+      "mean" : 6.5,
+      "sd" : 0.75
+    },
+    "fkgl" : {
+      "n" : 1,
+      "min" : 4.88,
+      "max" : 4.88,
+      "p5" : 4.88,
+      "p50" : 4.88,
+      "p95" : 4.88,
+      "mean" : 4.88,
+      "sd" : 0.0
+    },
+    "itemCount" : {
+      "n" : 0,
+      "min" : 9.0,
+      "max" : 10.0,
+      "p5" : 9.0,
+      "p50" : 9.5,
+      "p95" : 10.0,
+      "mean" : 9.5,
+      "sd" : 0.25
+    },
+    "longWordShare" : {
+      "n" : 1,
+      "min" : 0.21,
+      "max" : 0.21,
+      "p5" : 0.21,
+      "p50" : 0.21,
+      "p95" : 0.21,
+      "mean" : 0.21,
+      "sd" : 0.0
+    },
+    "meanSentenceLength" : {
+      "n" : 1,
+      "min" : 9.56,
+      "max" : 9.56,
+      "p5" : 9.56,
+      "p50" : 9.56,
+      "p95" : 9.56,
+      "mean" : 9.56,
+      "sd" : 0.0
+    },
+    "sentenceWords" : {
+      "n" : 0,
+      "min" : 6.0,
+      "max" : 16.0,
+      "p5" : 6.0,
+      "p50" : 11.0,
+      "p95" : 16.0,
+      "mean" : 11.0,
+      "sd" : 2.5
+    },
+    "wordCount" : {
+      "n" : 1,
+      "min" : 86.0,
+      "max" : 86.0,
+      "p5" : 86.0,
+      "p50" : 86.0,
+      "p95" : 86.0,
+      "mean" : 86.0,
+      "sd" : 0.0
+    }
+  }
+}
