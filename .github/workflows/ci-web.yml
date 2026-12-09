@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run typecheck
+      # build is typecheck (client generation, routes, tsc) plus vite build; a typecheck step of its own did that twice.
+      - run: pnpm run build
       - run: pnpm run lint
       - run: pnpm run test -- --coverage
-      - run: pnpm run build
