@@ -564,6 +564,9 @@ components:
         storageBytes: { type: [integer, 'null'], format: int64 }
         trialDays: { type: integer, minimum: 0 }
         freeAiCheckLimit: { type: [integer, 'null'], description: 'Пожизненный лимит AI-проверок Free.' }
+        appStoreProductId:
+          type: [string, 'null']
+          description: 'Продукт StoreKit тарифа (`toefly.billing.app-store-products`); без него тариф в App Store не продаётся (AC-27.04.1, этап 12e).'
         entitlements:
           type: array
           items: { $ref: '#/components/schemas/Entitlement' }
