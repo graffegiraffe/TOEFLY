@@ -221,6 +221,22 @@ struct ExamScreensTests {
         #expect(try await exam.fixture.assessment.submission(id: id).currentVersion?.status != .draft)
     }
 
+    @Test("A Writing task is made when its step starts; drawing the step reads it without changing the module")
+    func productionMadeWhenTheStepStarts() async throws {
+        let exam = try await ExamHarness.start(.diagnostic)
+        try await exam.finishModule()
+        try await exam.finishModule()
+        let module = try exam.module
+        #expect(module.productions.isEmpty)
+        #expect(module.currentProduction == nil)
+        while !module.isLastStep {
+            module.next()
+        }
+        let made = try #require(module.productions[0])
+        #expect(module.currentProduction === made)
+        #expect(module.productions.count == 1)
+    }
+
     @Test("AC-06.02.2 at the deadline a Writing draft goes in as it was last saved")
     func writingDraftAtDeadline() async throws {
         let exam = try await ExamHarness.start(.diagnostic)

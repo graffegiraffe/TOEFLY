@@ -145,9 +145,10 @@ public final class ExamModuleViewModel {
         return players[attempt]
     }
 
+    /// The Writing or Speaking task of the current step; made when the step starts, so drawing it changes nothing.
     public var currentProduction: ExamProductionViewModel? {
         guard case let .production(index) = step else { return nil }
-        return production(index)
+        return productions[index]
     }
 
     /// "Skip speaking" of the diagnostic before the first recording (AC-03.01.4).
@@ -175,15 +176,18 @@ public final class ExamModuleViewModel {
     }
 
     private func show() {
-        guard case let .items(attempt, item, _) = step, players.indices.contains(attempt) else { return }
-        players[attempt].go(to: item ?? 0)
+        switch step {
+        case let .items(attempt, item, _) where players.indices.contains(attempt):
+            players[attempt].go(to: item ?? 0)
+        case let .production(index):
+            makeProduction(index)
+        default:
+            break
+        }
     }
 
-    private func production(_ index: Int) -> ExamProductionViewModel? {
-        guard module.productions.indices.contains(index) else { return nil }
-        if let existing = productions[index] {
-            return existing
-        }
+    private func makeProduction(_ index: Int) {
+        guard module.productions.indices.contains(index), productions[index] == nil else { return }
         let model = ExamProductionViewModel(
             production: module.productions[index],
             sessionId: module.sessionId,
@@ -196,7 +200,6 @@ public final class ExamModuleViewModel {
         model.onCreated = { [weak self] id in self?.remember(id) }
         model.onDone = { [weak self] id in self?.productionDone(id) }
         productions[index] = model
-        return model
     }
 
     private func remember(_ id: UUID) {
