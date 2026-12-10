@@ -19,6 +19,7 @@ struct EvaluationFollower {
         var current = submission
         let started = now()
         while current.currentVersion?.status.isChecking == true, !Task.isCancelled {
+            let round = now()
             do {
                 try await repository.nextEvaluationEvent(submissionId: current.id)
             } catch {
@@ -31,6 +32,10 @@ struct EvaluationFollower {
             }
             if now().timeIntervalSince(started) > 60 {
                 slow()
+            }
+            // A stream that ends at once (a proxy closing it, an event on connect) waits like the poll.
+            if current.currentVersion?.status.isChecking == true, now().timeIntervalSince(round) < 3 {
+                try? await sleep(.seconds(3))
             }
         }
     }
