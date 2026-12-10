@@ -250,6 +250,33 @@ struct VocabularyTests {
         #expect(try await fixture.vocabulary.entries(EntryFilter()).total == 5)
     }
 
+    @Test("docs/07 §5.14 a word's examples: the newest contexts first, no sentence twice, two lines at most")
+    func wordExamples() async throws {
+        let fixture = LearningFixture()
+        let list = try await fixture.vocabulary.entries(EntryFilter(query: "sustain"))
+        let id = try #require(list.entries.first?.id)
+        let model = WordDetailViewModel(entryId: id, repository: fixture.vocabulary)
+        await model.load()
+        // The dictionary example is the sentence the word was saved from: it shows once, with its source.
+        let saved = WordDetailViewModel.Example(
+            sentence: "Cities need parks to sustain cool air.",
+            source: "Urban heat islands",
+        )
+        #expect(model.examples == [saved])
+        var entry = try #require(model.entry)
+        entry.contexts = [
+            EntryContext(sentence: "Old sentence.", sourceLabel: "Unit 1"),
+            EntryContext(sentence: "New sentence.", sourceLabel: "Unit 2"),
+        ]
+        entry.data.example = "Another example."
+        #expect(WordDetailViewModel.examples(of: entry).map(\.sentence) == ["New sentence.", "Old sentence."])
+        entry.contexts = [EntryContext(sentence: "Seen once. ", sourceLabel: "Unit 1")]
+        entry.data.example = "seen once."
+        #expect(WordDetailViewModel.examples(of: entry) == [.init(sentence: "Seen once. ", source: "Unit 1")])
+        entry.contexts = []
+        #expect(WordDetailViewModel.examples(of: entry) == [.init(sentence: "seen once.", source: nil)])
+    }
+
     @Test("AC-15.04.1 AC-15.04.2 a Collins unit: the table of its words and adding the missing ones")
     func ac15041Unit() async throws {
         let fixture = LearningFixture()
