@@ -50,6 +50,7 @@ public final class ExamModuleViewModel {
     private var submissionIds: [UUID] = []
     private var finishing = false
     private var retryIn = ExamModuleViewModel.retrySeconds
+    private var goneReported = false
 
     init(
         module: ExamModule,
@@ -100,7 +101,7 @@ public final class ExamModuleViewModel {
                     moduleId: moduleId,
                     sessionId: sessionId,
                     exams: repository,
-                    onGone: { [weak self] _ in Task { @MainActor in self?.onGone?() } },
+                    onGone: { [weak self] _ in Task { @MainActor in self?.reportGone() } },
                 ),
                 store: answers,
                 now: now,
@@ -216,6 +217,13 @@ public final class ExamModuleViewModel {
         } else {
             next()
         }
+    }
+
+    /// The server closed the module: the runner reads the session once, however many answers came back refused.
+    func reportGone() {
+        guard !goneReported else { return }
+        goneReported = true
+        onGone?()
     }
 
     // MARK: Time
