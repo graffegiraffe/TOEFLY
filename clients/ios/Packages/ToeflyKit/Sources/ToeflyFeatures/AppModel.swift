@@ -62,6 +62,8 @@ public enum AppPhase: Equatable, Sendable {
     case signedOut
     case onboarding
     case main
+    /// A tutor account: the workspace instead of the student's tabs (docs/07-ux-ui.md §4.3, phase 12e).
+    case tutor
 }
 
 /// Root state of the app: which flow is on screen and the models of its screens.
@@ -75,6 +77,9 @@ public final class AppModel {
     public private(set) var today: TodayViewModel?
     public private(set) var weeks: WeeksViewModel?
     public var homePath: [AppRoute] = []
+    /// The tutor workspace (phase 12e): the dashboard and the screens pushed from it.
+    public private(set) var tutorDashboard: TutorDashboardViewModel?
+    public var tutorPath: [TutorRoute] = []
     public var todayPath: [AppRoute] = []
     public var weeksPath: [AppRoute] = []
     public var libraryPath: [AppRoute] = []
@@ -108,6 +113,8 @@ public final class AppModel {
     private let now: @Sendable () -> Date
     /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c); without them those tasks open later.
     public let learning: LearningServices?
+    /// The tutor workspace (phase 12e); without it a tutor sees the student's tabs.
+    public let tutor: TutorServices?
 
     public init(
         configuration: AppConfiguration,
@@ -118,6 +125,7 @@ public final class AppModel {
         pendingAnswers: any PendingAnswerStore = InMemoryPendingAnswerStore(),
         notifications: any NotificationPermissionRequesting = NoNotificationPermission(),
         learning: LearningServices? = nil,
+        tutor: TutorServices? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.configuration = configuration
@@ -128,6 +136,7 @@ public final class AppModel {
         self.pendingAnswers = pendingAnswers
         self.notifications = notifications
         self.learning = learning
+        self.tutor = tutor
         self.now = now
         signIn = SignInViewModel(session: session, appleSignInEnabled: configuration.appleSignInEnabled)
         signIn.onSignedIn = { [weak self] in await self?.routeSignedInUser() }
@@ -150,7 +159,9 @@ public final class AppModel {
             let profile = try await profiles.me()
             self.profile = profile
             notice = nil
-            if profile.needsOnboarding {
+            if profile.roles.contains(.tutor), let tutor {
+                showTutor(tutor)
+            } else if profile.needsOnboarding {
                 let model = OnboardingViewModel(profiles: profiles, notifications: notifications, now: now)
                 model.onCompleted = { [weak self] in await self?.onboardingCompleted() }
                 onboarding = model
@@ -189,6 +200,13 @@ public final class AppModel {
             self.tabToRestore = nil
         }
         phase = .main
+    }
+
+    /// A tutor opens the workspace: the students dashboard is the root (docs/07-ux-ui.md §4.3).
+    private func showTutor(_ services: TutorServices) {
+        tutorDashboard = TutorDashboardViewModel(services: services, now: now)
+        tutorPath = []
+        phase = .tutor
     }
 
     /// Opens Today from the Home block (US-05.02).
@@ -230,6 +248,8 @@ public final class AppModel {
         libraryPath = []
         examRunner = nil
         screenContext = nil
+        tutorDashboard = nil
+        tutorPath = []
         weekModels = [:]
         reviews = [:]
     }
@@ -478,5 +498,45 @@ public final class AppModel {
 
     public func keyWordsModel(itemSetId: UUID, label: String?) -> KeyWordsViewModel? {
         learning?.vocabulary.map { KeyWordsViewModel(itemSetId: itemSetId, label: label, repository: $0) }
+    }
+}
+
+// MARK: The tutor workspace (phase 12e)
+
+public extension AppModel {
+    func tutorStudentModel(_ studentId: UUID) -> TutorStudentViewModel? {
+        guard let tutor else { return nil }
+        let model = TutorStudentViewModel(studentId: studentId, services: tutor, now: now)
+        model.onRemoved = { [weak self] in
+            guard let self else { return }
+            tutorPath = []
+            Task { await self.tutorDashboard?.load() }
+        }
+        return model
+    }
+
+    func tutorWeekModel(weekId: UUID, studentName: String) -> TutorWeekViewModel? {
+        guard let tutor else { return nil }
+        let model = TutorWeekViewModel(weekId: weekId, studentName: studentName, services: tutor, now: now)
+        model.onApproved = { [weak self] in
+            Task { await self?.tutorDashboard?.load() }
+        }
+        return model
+    }
+
+    func tutorSubmissionModel(submissionId: UUID, studentId: UUID) -> TutorSubmissionViewModel? {
+        guard let tutor, let learning else { return nil }
+        return TutorSubmissionViewModel(
+            submissionId: submissionId,
+            studentId: studentId,
+            assessment: learning.assessment,
+            content: learning.content,
+            classroom: tutor.classroom,
+            now: now,
+        )
+    }
+
+    func invitationsModel() -> InvitationsViewModel? {
+        tutor.map { InvitationsViewModel(classroom: $0.classroom) }
     }
 }

@@ -45,7 +45,7 @@ struct RootView: View {
                 if let onboarding = app.onboarding {
                     OnboardingView(model: onboarding)
                 }
-            case .main:
+            case .main, .tutor:
                 MainTabView(app: app)
             }
         }

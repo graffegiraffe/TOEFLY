@@ -16,6 +16,9 @@ public enum FixtureScenario: String, Sendable, CaseIterable {
     case behind
     /// Week 3 with a mock exam left in Listening three minutes ago: the runner opens by itself (AC-12.02.4).
     case examInProgress = "exam-in-progress"
+    /// The tutor Anna Kowalska with two students and a draft week waiting for her (phase 12e). Like every account she
+    /// also has the realm's default role STUDENT and never did the onboarding.
+    case tutor
 }
 
 /// The profile-service and planning-service operations the app calls, answered from memory through the generated
@@ -25,10 +28,18 @@ public actor FixtureBackend {
     private var onboarding: [String: Any]
     private var consents: [String: Bool] = [:]
     private var hasPlan: Bool
-    private var study: FixtureStudy
+    var study: FixtureStudy
     private var open = FixtureOpenTasks()
     private var exam: FixtureExam
     private var vocabulary: FixtureVocabulary
+    var classroom: FixtureClassroom
+    /// Week 4 of Maria waits for the tutor until she approves it (AC-23.02.2).
+    var draftApproved = false
+    var isTutor: Bool {
+        (profile["roles"] as? [String])?.contains("TUTOR") == true
+    }
+
+    let now: @Sendable () -> Date
     public private(set) var savedRequests: [String] = []
 
     /// Heartbeats the time tracker sent, in order (AC-16.01.1).
@@ -38,8 +49,10 @@ public actor FixtureBackend {
 
     /// `now` is the clock of the exam deadlines (the device clock in the app, a test clock in unit tests).
     public init(scenario: FixtureScenario, now: @escaping @Sendable () -> Date = Date.init) {
-        let completed = scenario != .newStudent && scenario != .midOnboarding
-        profile = [
+        let completed = scenario != .newStudent && scenario != .midOnboarding && scenario != .tutor
+        self.now = now
+        classroom = FixtureClassroom(now: now)
+        profile = scenario == .tutor ? Self.tutorProfile : [
             "id": Self.userId,
             "email": "maria.petrova@example.com",
             "displayName": "Maria Petrova",
@@ -92,7 +105,7 @@ public actor FixtureBackend {
     }
 
     /// The request of an operation of phase 12c: its JSON body, its path parts and its query.
-    private struct OpenTaskRequest {
+    struct OpenTaskRequest {
         let json: [String: Any]
         let parts: [String]
         let components: URLComponents?
@@ -119,6 +132,7 @@ public actor FixtureBackend {
         )
         let reply = respondAssessment(operationID, request) ?? respondTutor(operationID, request)
             ?? respondExam(operationID, request) ?? respondVocabulary(operationID, request)
+            ?? respondClassroom(operationID, request) ?? respondTutorPlanning(operationID, request)
         guard var reply, reply.status >= 400, reply.body == nil else { return reply }
         reply.body = try? JSONSerialization.data(withJSONObject: problem(reply.status, "Request failed"))
         return reply
@@ -128,7 +142,11 @@ public actor FixtureBackend {
         let submissionId = request.after("submissions")
         let recordingId = request.after("recordings")
         switch operationID {
-        case "listSubmissions": return FixtureReply(open.listSubmissions(weekTaskId: request.query("weekTaskId")))
+        case "listSubmissions":
+            return FixtureReply(open.listSubmissions(
+                weekTaskId: request.query("weekTaskId"),
+                studentId: request.query("studentId"),
+            ))
         case "createSubmission": return FixtureReply(open.createSubmission(request.json))
         case "getSubmission": return FixtureReply(open.submission(submissionId))
         case "saveDraft": return open.saveDraft(submissionId, ifMatch: request.ifMatch, body: request.json)
@@ -279,7 +297,13 @@ public actor FixtureBackend {
         let itemId = parts.last ?? ""
         switch operationID {
         case "getWeek":
-            guard hasPlan, parts.last == FixtureStudy.weekId else { return (404, problem(404, "Week not found")) }
+            if parts.last == Self.draftWeekId {
+                return (200, draftWeek())
+            }
+            // The tutor reads Maria's weeks too (phase 12e).
+            guard hasPlan || isTutor, parts.last == FixtureStudy.weekId else {
+                return (404, problem(404, "Week not found"))
+            }
             return (200, study.week())
         case "startAttempt":
             return study.startAttempt(json)
@@ -332,7 +356,7 @@ public actor FixtureBackend {
         ])
     }
 
-    private func week(_ number: Int) -> [String: Any] {
+    func week(_ number: Int) -> [String: Any] {
         let status: String = number < 3 ? "COMPLETED" : (number == 3 ? "IN_PROGRESS" : "DRAFT")
         let progress: Double = number < 3 ? (number == 1 ? 100 : 86) : (number == 3 ? study.progressPercent : 0)
         var week: [String: Any] = ["weekNo": number, "status": status, "progressPercent": progress]

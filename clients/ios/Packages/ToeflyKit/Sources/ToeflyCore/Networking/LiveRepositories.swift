@@ -161,8 +161,8 @@ public struct LiveProfileRepository: ProfileRepository {
 }
 
 public struct LivePlanningRepository: PlanningRepository {
-    private let client: PlanningAPI.Client
-    private let timeZone: @Sendable () -> TimeZone
+    let client: PlanningAPI.Client
+    let timeZone: @Sendable () -> TimeZone
 
     public init(client: PlanningAPI.Client, timeZone: @escaping @Sendable () -> TimeZone = { .current }) {
         self.client = client
@@ -231,22 +231,8 @@ public struct LivePlanningRepository: PlanningRepository {
         try await call {
             guard case let .ok(ok) = try await client.listCurrentPlanWeeks() else { throw APIError.unexpected }
             let zone = timeZone()
-            return try ok.body.json.items.compactMap { dto in
-                guard let id = UUID(uuidString: dto.weekId),
-                      let status = WeekStatus(rawValue: dto.status.rawValue),
-                      let start = LocalDateFormat.date(from: dto.startDate, timeZone: zone),
-                      let end = LocalDateFormat.date(from: dto.endDate, timeZone: zone) else { return nil }
-                return WeekSummary(
-                    id: id,
-                    weekNo: dto.weekNo,
-                    status: status,
-                    startDate: start,
-                    endDate: end,
-                    progressPercent: dto.progressPercent,
-                    mockExam: dto.mockExam,
-                    locked: dto.locked ?? false,
-                )
-            }.sorted { $0.weekNo < $1.weekNo }
+            return try ok.body.json.items.compactMap { PlanningMapping.summary($0, timeZone: zone) }
+                .sorted { $0.weekNo < $1.weekNo }
         }
     }
 
@@ -325,6 +311,23 @@ enum ProfileMapping {
 }
 
 enum PlanningMapping {
+    static func summary(_ dto: PlanningAPI.Components.Schemas.WeekSummary, timeZone zone: TimeZone) -> WeekSummary? {
+        guard let id = UUID(uuidString: dto.weekId),
+              let status = WeekStatus(rawValue: dto.status.rawValue),
+              let start = LocalDateFormat.date(from: dto.startDate, timeZone: zone),
+              let end = LocalDateFormat.date(from: dto.endDate, timeZone: zone) else { return nil }
+        return WeekSummary(
+            id: id,
+            weekNo: dto.weekNo,
+            status: status,
+            startDate: start,
+            endDate: end,
+            progressPercent: dto.progressPercent,
+            mockExam: dto.mockExam,
+            locked: dto.locked ?? false,
+        )
+    }
+
     static func task(_ dto: PlanningAPI.Components.Schemas.WeekTask, timeZone _: TimeZone = .current) -> WeekTask? {
         guard let id = UUID(uuidString: dto.taskId),
               let section = WeekSection(rawValue: dto.section.rawValue) else { return nil }
