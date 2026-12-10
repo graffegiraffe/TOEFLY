@@ -364,6 +364,15 @@ public final class AppModel {
         homePath = [.examIntro(kind: .diagnostic, weekTaskId: nil)]
     }
 
+    /// "Go to your plan" after the diagnostic: the weeks once the plan is built, Home while it is on its way.
+    public func openPlan() async {
+        homePath = []
+        libraryPath = []
+        let plan = try? await planning.currentPlan()
+        selectedTab = plan == nil ? .home : .weeks
+        await home?.load()
+    }
+
     /// The runner covers the tabs and Toefly Tutor (AC-03.01.7, AC-06.02.5).
     public func openExam(sessionId: UUID, kind: ExamKind) {
         guard let learning, let exams = learning.exams, examRunner?.sessionId != sessionId else { return }
