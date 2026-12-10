@@ -294,6 +294,31 @@ struct WritingTests {
         #expect(review.selected?.status == .evaluated)
     }
 
+    @Test("A stream that ends at once while the check runs waits 3 s before the next round")
+    func quietStreamWaits() async throws {
+        let fixture = LearningFixture()
+        let flaky = FlakyAssessment(fixture.assessment)
+        let (open, editor) = try await editor(fixture, assessment: flaky)
+        editor.text = emailText
+        await editor.submit()
+        guard case .writingReview = open.stage else {
+            Issue.record("no review")
+            return
+        }
+        let slept = Recorder<Duration>()
+        flaky.quietStreams = 2
+        let review = WritingReviewViewModel(
+            submission: editor.submission,
+            itemSet: nil,
+            repository: flaky,
+            sleep: { slept.append($0) },
+            now: TestClock().closure,
+        )
+        await review.follow()
+        #expect(slept.values == [.seconds(3), .seconds(3)])
+        #expect(review.selected?.status == .evaluated)
+    }
+
     @Test("Inline comments: ranges, the quote fallback and overlapping segments")
     func inlineComments() {
         let text = "People lives longer now."

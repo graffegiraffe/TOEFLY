@@ -79,6 +79,7 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     private var _staleSaves = 0
     private var _failedStreams = 0
     private var _failedSaves = 0
+    private var _quietStreams = 0
     private var _failSubmit = false
 
     init(_ inner: any AssessmentRepository) {
@@ -93,6 +94,12 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     var failedStreams: Int {
         get { lock.withLock { _failedStreams } }
         set { lock.withLock { _failedStreams = newValue } }
+    }
+
+    /// Event streams that end at once without an event.
+    var quietStreams: Int {
+        get { lock.withLock { _quietStreams } }
+        set { lock.withLock { _quietStreams = newValue } }
     }
 
     /// Draft saves that fail as offline.
@@ -174,6 +181,9 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     func nextEvaluationEvent(submissionId: UUID) async throws(APIError) {
         if take(\._failedStreams) {
             throw .offline
+        }
+        if take(\._quietStreams) {
+            return
         }
         try await inner.nextEvaluationEvent(submissionId: submissionId)
     }
