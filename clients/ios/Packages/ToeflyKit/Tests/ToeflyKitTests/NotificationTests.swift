@@ -452,3 +452,30 @@ struct PushSignOutTests {
         #expect(await fixture.backend.pushDevices.isEmpty, "no pushes of this account reach the signed-out device")
     }
 }
+
+@Suite("The APNs token answer")
+struct TokenWaiterTests {
+    @Test("A wait gets the token, its own time limit, or the answer that came before it")
+    func answers() async {
+        let waiter = TokenWaiter()
+        #expect(await waiter.next(timeout: .milliseconds(50)) == nil, "no answer within the limit")
+        waiter.resolve(Data([7]))
+        try? await Task.sleep(for: .milliseconds(50))
+        #expect(await waiter.next(timeout: .seconds(5)) == Data([7]), "an early answer is kept")
+    }
+
+    @Test("The time limit of an earlier wait does not answer a later wait with no token")
+    func staleLimit() async {
+        let waiter = TokenWaiter()
+        async let first = waiter.next(timeout: .milliseconds(300))
+        try? await Task.sleep(for: .milliseconds(50))
+        waiter.resolve(Data([1]))
+        #expect(await first == Data([1]))
+        try? await Task.sleep(for: .milliseconds(150))
+        async let second = waiter.next(timeout: .seconds(5))
+        // The first wait's limit passes here; the second wait must keep waiting for its token.
+        try? await Task.sleep(for: .milliseconds(300))
+        waiter.resolve(Data([2]))
+        #expect(await second == Data([2]), "a real device would register the demo token instead")
+    }
+}

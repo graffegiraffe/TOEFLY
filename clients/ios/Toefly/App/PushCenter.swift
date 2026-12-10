@@ -82,45 +82,6 @@ struct SystemPush: PushRegistering {
     }
 }
 
-/// The answer of `registerForRemoteNotifications`, waited for with a time limit; an answer that comes before anyone
-/// waits is kept for the next one.
-actor TokenWaiter {
-    private var waiting: [CheckedContinuation<Data?, Never>] = []
-    private var early: Data??
-
-    func next(timeout: Duration) async -> Data? {
-        if let early {
-            self.early = nil
-            return early
-        }
-        return await withCheckedContinuation { continuation in
-            waiting.append(continuation)
-            Task {
-                try? await Task.sleep(for: timeout)
-                self.answer(nil, timedOut: true)
-            }
-        }
-    }
-
-    nonisolated func resolve(_ token: Data?) {
-        Task { await answer(token, timedOut: false) }
-    }
-
-    private func answer(_ token: Data?, timedOut: Bool) {
-        guard !waiting.isEmpty else {
-            if !timedOut {
-                early = .some(token)
-            }
-            return
-        }
-        let continuations = waiting
-        waiting = []
-        for continuation in continuations {
-            continuation.resume(returning: token)
-        }
-    }
-}
-
 /// The daily reminder of the demo mode as local notifications (05 §6.13 note 3).
 struct SystemLocalNotifications: LocalNotificationScheduling {
     private static let prefix = "toefly.reminder."
