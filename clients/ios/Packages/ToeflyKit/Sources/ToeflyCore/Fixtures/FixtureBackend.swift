@@ -33,6 +33,7 @@ public actor FixtureBackend {
     private var exam: FixtureExam
     private var vocabulary: FixtureVocabulary
     var classroom: FixtureClassroom
+    var billing: FixtureBilling
     /// Week 4 of Maria waits for the tutor until she approves it (AC-23.02.2).
     var draftApproved = false
     var isTutor: Bool {
@@ -52,6 +53,11 @@ public actor FixtureBackend {
         let completed = scenario != .newStudent && scenario != .midOnboarding && scenario != .tutor
         self.now = now
         classroom = FixtureClassroom(now: now)
+        billing = FixtureBilling(
+            tutor: scenario == .tutor,
+            userId: scenario == .tutor ? FixtureClassroom.tutorId : Self.userId,
+            now: now,
+        )
         profile = scenario == .tutor ? Self.tutorProfile : [
             "id": Self.userId,
             "email": "maria.petrova@example.com",
@@ -133,6 +139,7 @@ public actor FixtureBackend {
         let reply = respondAssessment(operationID, request) ?? respondTutor(operationID, request)
             ?? respondExam(operationID, request) ?? respondVocabulary(operationID, request)
             ?? respondClassroom(operationID, request) ?? respondTutorPlanning(operationID, request)
+            ?? respondBilling(operationID, request)
         guard var reply, reply.status >= 400, reply.body == nil else { return reply }
         reply.body = try? JSONSerialization.data(withJSONObject: problem(reply.status, "Request failed"))
         return reply
@@ -326,7 +333,7 @@ public actor FixtureBackend {
         }
     }
 
-    private static let userId = "0193a5b0-7c1e-7a10-9d2e-6f4b8c1a2e01"
+    static let userId = "0193a5b0-7c1e-7a10-9d2e-6f4b8c1a2e01"
 
     private static var plan: [String: Any] {
         [

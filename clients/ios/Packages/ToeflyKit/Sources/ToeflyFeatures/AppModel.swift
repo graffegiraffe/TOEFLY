@@ -110,11 +110,16 @@ public final class AppModel {
     private var weekModels: [UUID: WeekViewModel] = [:]
     private var reviews: [UUID: AttemptReview] = [:]
     private let notifications: any NotificationPermissionRequesting
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
     /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c); without them those tasks open later.
     public let learning: LearningServices?
     /// The tutor workspace (phase 12e); without it a tutor sees the student's tabs.
     public let tutor: TutorServices?
+    /// Plans, the App Store and billing (phase 12e).
+    public let billing: BillingServices?
+    /// The paywall of a missing right (docs/07-ux-ui.md §3.21).
+    public var paywall: PaywallRequest?
+    var transactions: TransactionObserver?
 
     public init(
         configuration: AppConfiguration,
@@ -126,6 +131,7 @@ public final class AppModel {
         notifications: any NotificationPermissionRequesting = NoNotificationPermission(),
         learning: LearningServices? = nil,
         tutor: TutorServices? = nil,
+        billing: BillingServices? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.configuration = configuration
@@ -137,6 +143,7 @@ public final class AppModel {
         self.notifications = notifications
         self.learning = learning
         self.tutor = tutor
+        self.billing = billing
         self.now = now
         signIn = SignInViewModel(session: session, appleSignInEnabled: configuration.appleSignInEnabled)
         signIn.onSignedIn = { [weak self] in await self?.routeSignedInUser() }
@@ -159,6 +166,7 @@ public final class AppModel {
             let profile = try await profiles.me()
             self.profile = profile
             notice = nil
+            observeTransactions()
             if profile.roles.contains(.tutor), let tutor {
                 showTutor(tutor)
             } else if profile.needsOnboarding {
@@ -237,6 +245,9 @@ public final class AppModel {
     }
 
     private func reset() {
+        transactions?.stop()
+        transactions = nil
+        paywall = nil
         profile = nil
         onboarding = nil
         home = nil
@@ -498,45 +509,5 @@ public final class AppModel {
 
     public func keyWordsModel(itemSetId: UUID, label: String?) -> KeyWordsViewModel? {
         learning?.vocabulary.map { KeyWordsViewModel(itemSetId: itemSetId, label: label, repository: $0) }
-    }
-}
-
-// MARK: The tutor workspace (phase 12e)
-
-public extension AppModel {
-    func tutorStudentModel(_ studentId: UUID) -> TutorStudentViewModel? {
-        guard let tutor else { return nil }
-        let model = TutorStudentViewModel(studentId: studentId, services: tutor, now: now)
-        model.onRemoved = { [weak self] in
-            guard let self else { return }
-            tutorPath = []
-            Task { await self.tutorDashboard?.load() }
-        }
-        return model
-    }
-
-    func tutorWeekModel(weekId: UUID, studentName: String) -> TutorWeekViewModel? {
-        guard let tutor else { return nil }
-        let model = TutorWeekViewModel(weekId: weekId, studentName: studentName, services: tutor, now: now)
-        model.onApproved = { [weak self] in
-            Task { await self?.tutorDashboard?.load() }
-        }
-        return model
-    }
-
-    func tutorSubmissionModel(submissionId: UUID, studentId: UUID) -> TutorSubmissionViewModel? {
-        guard let tutor, let learning else { return nil }
-        return TutorSubmissionViewModel(
-            submissionId: submissionId,
-            studentId: studentId,
-            assessment: learning.assessment,
-            content: learning.content,
-            classroom: tutor.classroom,
-            now: now,
-        )
-    }
-
-    func invitationsModel() -> InvitationsViewModel? {
-        tutor.map { InvitationsViewModel(classroom: $0.classroom) }
     }
 }
