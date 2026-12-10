@@ -49,6 +49,25 @@ public struct LiveAssessmentRepository: AssessmentRepository {
         }
     }
 
+    public func createExamSubmission(
+        itemSetId: UUID,
+        examSessionId: UUID,
+        idempotencyKey: String,
+    ) async throws(APIError) -> Submission {
+        try await call {
+            let output = try await client.createSubmission(
+                headers: .init(idempotencyKey: idempotencyKey),
+                body: .json(.init(
+                    itemSetId: itemSetId.lowercased,
+                    examSessionId: examSessionId.lowercased,
+                    mode: .exam,
+                )),
+            )
+            guard case let .created(created) = output else { throw APIError.unexpected }
+            return try AssessmentMapping.submission(created.body.json)
+        }
+    }
+
     public func submission(id: UUID) async throws(APIError) -> Submission {
         try await call {
             let output = try await client.getSubmission(path: .init(submissionId: id.lowercased))

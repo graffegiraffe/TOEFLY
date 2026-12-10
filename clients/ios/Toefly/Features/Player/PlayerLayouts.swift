@@ -442,6 +442,7 @@ struct ListeningPlayer: View {
                 onFinished: model.audioFinished,
                 onReplay: model.countReplay,
                 onPlayingChange: model.setAudioPlaying,
+                replayable: !model.isExam,
             )
             .id(model.audioURL)
             if model.questionsVisible {

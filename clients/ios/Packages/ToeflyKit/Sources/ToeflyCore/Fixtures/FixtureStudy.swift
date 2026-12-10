@@ -105,6 +105,8 @@ struct FixtureStudy {
         json["itemSetId"] = ItemSet.all.first { $0.taskType == task.taskType }?.id ?? NSNull()
         json["lastAttemptId"] = task.lastAttemptId ?? NSNull()
         json["resourceUrl"] = task.resourceUrl ?? NSNull()
+        // Collins Vocabulary Unit 3 is the word set of the vocabulary fixtures (phase 12d).
+        json["unitId"] = task.kind == "VOCABULARY_UNIT" ? FixtureVocabulary.unitThreeId : NSNull()
         return json
     }
 

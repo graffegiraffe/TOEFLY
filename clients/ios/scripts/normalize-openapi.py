@@ -31,6 +31,8 @@ TARGETS = {
     "SpeechAPI": REPO / "services/speech-service/src/main/openapi/speech-service.yaml",
     "TutorAPI": REPO / "services/tutor-agent-service/src/main/openapi/tutor-agent-service.yaml",
     "ContentAPI": REPO / "services/content-service/src/main/openapi/content-service.yaml",
+    "MockexamAPI": REPO / "services/mockexam-service/src/main/openapi/mockexam-service.yaml",
+    "VocabularyAPI": REPO / "services/vocabulary-service/src/main/openapi/vocabulary-service.yaml",
 }
 
 NULLABLE = re.compile(

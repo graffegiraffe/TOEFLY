@@ -9,6 +9,8 @@ struct HomeView: View {
     let profileTapped: () -> Void
     let openToday: () -> Void
     var openReview: (WeeklyReview) -> Void = { _ in }
+    /// The diagnostic intro (phase 12d); nil while the exam services are missing.
+    var openDiagnostic: (() -> Void)?
 
     var body: some View {
         ZStack {
@@ -80,14 +82,15 @@ struct HomeView: View {
                 IconBox(systemImage: "stethoscope", size: 44)
                 VStack(alignment: .leading, spacing: Space.s1) {
                     Text("Take your 25-minute diagnostic").font(.toeflyTitle3).foregroundStyle(Color.toefly.ink)
-                    Text("Your plan starts after the diagnostic. It opens in the next update of TOEFLY.")
+                    Text("About 25 minutes. Your plan starts from your level.")
                         .font(.toeflyBody)
                         .foregroundStyle(Color.toefly.inkMuted)
                 }
             }
-            Button("Start diagnostic") {}
+            Button("Start diagnostic") { openDiagnostic?() }
                 .buttonStyle(.toefly(.primary, block: true))
-                .disabled(true)
+                .disabled(openDiagnostic == nil)
+                .accessibilityIdentifier("home-start-diagnostic")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-diagnostic")

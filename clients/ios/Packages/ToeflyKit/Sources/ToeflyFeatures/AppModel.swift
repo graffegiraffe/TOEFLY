@@ -45,6 +45,16 @@ public enum AppRoute: Hashable, Sendable {
     case review(attemptId: UUID)
     /// The week report of Toefly Tutor (docs/07-ux-ui.md §5.11).
     case weeklyReview(weekId: UUID, weekNo: Int)
+    /// Library → Mock exams: the unfinished session, the start and the results (phase 12d).
+    case mockExams
+    /// The diagnostic or mock exam intro; the runner then covers the tabs.
+    case examIntro(kind: ExamKind, weekTaskId: UUID?)
+    case examResult(sessionId: UUID)
+    /// Library → Vocabulary: the dictionary, its words, the Collins units and the review (phase 12d).
+    case vocabulary
+    case word(UUID)
+    case wordSet(UUID)
+    case vocabularyReview(weekTaskId: UUID?)
 }
 
 public enum AppPhase: Equatable, Sendable {
@@ -67,6 +77,11 @@ public final class AppModel {
     public var homePath: [AppRoute] = []
     public var todayPath: [AppRoute] = []
     public var weeksPath: [AppRoute] = []
+    public var libraryPath: [AppRoute] = []
+    /// The diagnostic or mock exam runner over the tabs (`fullScreenCover`, docs/07-ux-ui.md §4.3).
+    public var examRunner: ExamRunnerViewModel?
+    /// The tab the exam was started from: its result opens there.
+    private var examTab: AppTab = .library
     /// The context chip the tutor chat opens with: the screen on top of the stack (AC-17.01.2).
     public var screenContext: ChatContext?
     public let signIn: SignInViewModel
@@ -143,6 +158,7 @@ public final class AppModel {
                 await model.load()
             } else {
                 showMain()
+                await resumeExam()
             }
         } catch .sessionExpired {
             sessionExpired()
@@ -166,7 +182,7 @@ public final class AppModel {
             tutor: learning?.tutor,
             now: now,
         )
-        today = TodayViewModel(planning: planning, now: now)
+        today = TodayViewModel(planning: planning, vocabulary: learning?.vocabulary, now: now)
         weeks = WeeksViewModel(planning: planning)
         if let tabToRestore {
             selectedTab = tabToRestore
@@ -211,6 +227,8 @@ public final class AppModel {
         homePath = []
         todayPath = []
         weeksPath = []
+        libraryPath = []
+        examRunner = nil
         screenContext = nil
         weekModels = [:]
         reviews = [:]
@@ -246,10 +264,18 @@ public final class AppModel {
 
     /// The route a task opens in its tab (AC-05.01.4).
     public func route(for task: WeekTask) -> AppRoute {
-        if case let .review(attemptId) = TaskDestination.of(task) {
-            return .review(attemptId: attemptId)
+        switch TaskDestination.of(task) {
+        case let .review(attemptId):
+            .review(attemptId: attemptId)
+        case .exam where learning?.exams != nil:
+            .examIntro(kind: .mockExam, weekTaskId: task.id)
+        case .vocabularyReview where learning?.vocabulary != nil:
+            .vocabularyReview(weekTaskId: task.id)
+        case let .wordSet(id) where learning?.vocabulary != nil:
+            .wordSet(id)
+        default:
+            .task(task)
         }
-        return .task(task)
     }
 
     /// AC-06.01.6: after the submission the review takes the place of the player.
@@ -309,5 +335,148 @@ public final class AppModel {
     public func openWeeklyReview(_ review: WeeklyReview) {
         home?.markReviewSeen()
         homePath = [.weeklyReview(weekId: review.weekId, weekNo: review.weekNo)]
+    }
+
+    // MARK: The diagnostic and the mock exam (phase 12d)
+
+    public func examIntroModel(kind: ExamKind, weekTaskId: UUID?) -> ExamIntroViewModel? {
+        guard let learning, let exams = learning.exams else { return nil }
+        let model = ExamIntroViewModel(
+            kind: kind,
+            weekTaskId: weekTaskId,
+            repository: exams,
+            devices: learning.speakingDevices,
+        )
+        model.onStart = { [weak self] sessionId, kind in self?.openExam(sessionId: sessionId, kind: kind) }
+        return model
+    }
+
+    public func examListModel() -> ExamListViewModel? {
+        learning?.exams.map { ExamListViewModel(repository: $0) }
+    }
+
+    public func examResultModel(_ sessionId: UUID) -> ExamResultViewModel? {
+        learning?.exams.map { ExamResultViewModel(sessionId: sessionId, repository: $0) }
+    }
+
+    /// "Take your 25-minute diagnostic" on Home (AC-02.04.4).
+    public func openDiagnostic() {
+        homePath = [.examIntro(kind: .diagnostic, weekTaskId: nil)]
+    }
+
+    /// "Go to your plan" after the diagnostic: the weeks once the plan is built, Home while it is on its way.
+    public func openPlan() async {
+        homePath = []
+        libraryPath = []
+        let plan = try? await planning.currentPlan()
+        selectedTab = plan == nil ? .home : .weeks
+        await home?.load()
+    }
+
+    /// The runner covers the tabs and Toefly Tutor (AC-03.01.7, AC-06.02.5).
+    public func openExam(sessionId: UUID, kind: ExamKind) {
+        guard let learning, let exams = learning.exams, examRunner?.sessionId != sessionId else { return }
+        examTab = selectedTab
+        isTutorPresented = false
+        let runner = ExamRunnerViewModel(
+            sessionId: sessionId,
+            kind: kind,
+            repository: exams,
+            services: learning,
+            profiles: profiles,
+            memory: learning.examMemory,
+            answers: pendingAnswers,
+            now: now,
+        )
+        runner.onFinished = { [weak self] sessionId, _ in self?.examEnded(result: sessionId) }
+        runner.onClosed = { [weak self] _ in self?.examEnded(result: nil) }
+        examRunner = runner
+    }
+
+    /// At launch an exam in progress opens again with its current module (AC-03.01.5, AC-12.02.4).
+    public func resumeExam() async {
+        guard examRunner == nil, let exams = learning?.exams,
+              let active = try? await exams.activeSession() else { return }
+        openExam(sessionId: active.id, kind: active.kind)
+    }
+
+    /// The runner closes; the result takes the place of the intro in the tab the exam was started from.
+    private func examEnded(result sessionId: UUID?) {
+        examRunner = nil
+        var path = path(of: examTab)
+        if case .examIntro = path.last {
+            path.removeLast()
+        }
+        if let sessionId {
+            path.append(.examResult(sessionId: sessionId))
+        }
+        setPath(path, of: examTab)
+        Task {
+            await home?.load()
+            await today?.load()
+            for model in weekModels.values {
+                await model.load()
+            }
+        }
+    }
+
+    private func path(of tab: AppTab) -> [AppRoute] {
+        switch tab {
+        case .home: homePath
+        case .today: todayPath
+        case .weeks: weeksPath
+        case .library, .progress: libraryPath
+        }
+    }
+
+    private func setPath(_ path: [AppRoute], of tab: AppTab) {
+        switch tab {
+        case .home: homePath = path
+        case .today: todayPath = path
+        case .weeks: weeksPath = path
+        case .library, .progress:
+            libraryPath = path
+            selectedTab = .library
+        }
+    }
+
+    // MARK: Vocabulary (phase 12d)
+
+    public func vocabularyListModel() -> VocabularyListViewModel? {
+        learning?.vocabulary.map { VocabularyListViewModel(repository: $0) }
+    }
+
+    public func wordDetailModel(_ entryId: UUID) -> WordDetailViewModel? {
+        learning?.vocabulary.map { WordDetailViewModel(entryId: entryId, repository: $0) }
+    }
+
+    public func wordSetModel(_ wordSetId: UUID) -> WordSetViewModel? {
+        learning?.vocabulary.map { WordSetViewModel(wordSetId: wordSetId, repository: $0) }
+    }
+
+    /// The review closes the `VOCABULARY_REVIEW` task of the day; Today and the weeks read it again (AC-15.03.4).
+    public func reviewSessionModel(weekTaskId: UUID?) -> ReviewSessionViewModel? {
+        guard let vocabulary = learning?.vocabulary else { return nil }
+        let model = ReviewSessionViewModel(weekTaskId: weekTaskId, repository: vocabulary, now: now)
+        model.onCompleted = { [weak self] in
+            guard let self else { return }
+            Task {
+                await self.today?.load()
+                for week in self.weekModels.values {
+                    await week.load()
+                }
+            }
+        }
+        return model
+    }
+
+    /// The card of a word tapped in a reading text (AC-15.01.1); never during an exam (AC-15.01.4).
+    public func wordLookupModel(term: String, context: String?, source: WordSource) -> WordLookupViewModel? {
+        guard examRunner == nil, let vocabulary = learning?.vocabulary else { return nil }
+        return WordLookupViewModel(term: term, context: context, source: source, repository: vocabulary)
+    }
+
+    public func keyWordsModel(itemSetId: UUID, label: String?) -> KeyWordsViewModel? {
+        learning?.vocabulary.map { KeyWordsViewModel(itemSetId: itemSetId, label: label, repository: $0) }
     }
 }

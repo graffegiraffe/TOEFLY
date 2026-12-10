@@ -18,7 +18,8 @@ struct MainTabView: View {
         }
         .overlay(alignment: .bottomTrailing) {
             // The player has its own "Ask Toefly Tutor" in the toolbar and needs the bottom edge for its footer.
-            if !app.isPlayerOpen {
+            // Under the exam runner it would stay in the tree of a covered screen (AC-03.01.7).
+            if !app.isPlayerOpen, app.examRunner == nil {
                 TutorFab { app.isTutorPresented = true }
                     .padding(.trailing, Space.s4)
                     .padding(.bottom, 72)
@@ -34,6 +35,31 @@ struct MainTabView: View {
                 ProfileView(app: app)
             }
         }
+        // The diagnostic and mock exam runner covers the tabs and Toefly Tutor (docs/07-ux-ui.md §4.3, AC-03.01.7).
+        .fullScreenCover(isPresented: examPresented) {
+            if let runner = app.examRunner {
+                ExamRunnerView(runner: runner)
+            }
+        }
+    }
+
+    private var examPresented: Binding<Bool> {
+        let app = app
+        return Binding<Bool>(
+            get: { app.examRunner != nil },
+            set: { presented in
+                if !presented {
+                    app.examRunner = nil
+                }
+            },
+        )
+    }
+
+    /// The diagnostic intro from Home (phase 12d); nil while the exam services are missing.
+    private var openDiagnostic: (() -> Void)? {
+        guard app.learning?.exams != nil else { return nil }
+        let app = app
+        return { app.openDiagnostic() }
     }
 
     @ViewBuilder private func stack(for tab: AppTab) -> some View {
@@ -57,6 +83,11 @@ struct MainTabView: View {
                 screen(for: tab)
                     .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .home) }
             }
+        case .library where app.learning?.exams != nil || app.learning?.vocabulary != nil:
+            NavigationStack(path: $app.libraryPath) {
+                LibraryView()
+                    .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .library) }
+            }
         default:
             NavigationStack {
                 screen(for: tab)
@@ -73,6 +104,7 @@ struct MainTabView: View {
                     profileTapped: { app.isProfilePresented = true },
                     openToday: app.openToday,
                     openReview: app.openWeeklyReview,
+                    openDiagnostic: openDiagnostic,
                 )
             }
         case .today, .weeks, .library, .progress:
@@ -182,6 +214,10 @@ struct RouteView: View {
             ReviewScreen(app: app, attemptId: attemptId)
         case let .weeklyReview(weekId, weekNo):
             WeeklyReviewScreen(app: app, weekId: weekId, weekNo: weekNo)
+        case .mockExams, .examIntro, .examResult:
+            ExamRouteView(app: app, route: route)
+        case .vocabulary, .word, .wordSet, .vocabularyReview:
+            VocabularyRouteView(app: app, route: route)
         }
     }
 }
@@ -193,14 +229,29 @@ private struct ReviewScreen: View {
     let attemptId: UUID
     @State private var model: ReviewViewModel
 
+    @State private var keyWords: KeyWordsViewModel?
+
     init(app: AppModel, attemptId: UUID) {
         self.app = app
         self.attemptId = attemptId
         _model = State(initialValue: app.reviewModel(attemptId))
     }
 
+    /// The card of a tapped word of the text (phase 12d); nil without the vocabulary services.
+    private var lookup: ((TappedWord) -> WordLookupViewModel?)? {
+        guard app.learning?.vocabulary != nil else { return nil }
+        let app = app
+        let source = WordSource(itemSetId: model.attempt?.itemSetId, label: model.sourceTitle)
+        return { word in app.wordLookupModel(term: word.term, context: word.sentence, source: source) }
+    }
+
     var body: some View {
-        ReviewView(model: model) { app.isTutorPresented = true }
+        ReviewView(model: model, askTutor: { app.isTutorPresented = true }, lookup: lookup, keyWords: keyWords)
+            .onChange(of: model.keyWordsItemSetId, initial: true) { _, itemSetId in
+                if keyWords == nil, let itemSetId {
+                    keyWords = app.keyWordsModel(itemSetId: itemSetId, label: model.sourceTitle)
+                }
+            }
             .onAppear {
                 app.screenContext = ChatContext(type: .attemptReview, ref: attemptId, label: "Your answers")
             }

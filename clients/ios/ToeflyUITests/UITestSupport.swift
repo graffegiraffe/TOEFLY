@@ -9,6 +9,8 @@ enum Launcher {
         case onboarded
         case withPlan = "with-plan"
         case behind
+        /// A mock exam left in Listening three minutes ago (phase 12d).
+        case examInProgress = "exam-in-progress"
     }
 
     /// The silent microphone and prompts of the simulator with shorter recording windows (phase 12c).

@@ -130,7 +130,8 @@ final class AudioController {
 }
 
 /// `AudioPlayer` (docs/07-ux-ui.md §3.7) on `surface-task`: the first play starts by itself and cannot be paused or
-/// sought, as on the exam; then Replay, seeking and the speed open, and every replay is counted.
+/// sought, as on the exam; then Replay, seeking and the speed open, and every replay is counted. In Exam mode the
+/// audio plays once: after it there is nothing to replay (US-06.02).
 struct AudioPlayerView: View {
     let url: URL?
     let autoplay: Bool
@@ -138,6 +139,7 @@ struct AudioPlayerView: View {
     let onFinished: () -> Void
     let onReplay: () -> Void
     let onPlayingChange: (Bool) -> Void
+    var replayable = true
 
     @State private var audio = AudioController()
 
@@ -148,6 +150,11 @@ struct AudioPlayerView: View {
                     .font(.toeflyBody)
                     .foregroundStyle(Color.toefly.danger)
                     .accessibilityIdentifier("audio-unavailable")
+            } else if !replayable, audio.heardOnce, audio.phase != .playing {
+                Label("The audio has played", systemImage: "checkmark.circle")
+                    .font(.toeflyBody)
+                    .foregroundStyle(Color.toefly.inkMuted)
+                    .accessibilityIdentifier("audio-played")
             } else {
                 HStack(spacing: Space.s3) {
                     playButton

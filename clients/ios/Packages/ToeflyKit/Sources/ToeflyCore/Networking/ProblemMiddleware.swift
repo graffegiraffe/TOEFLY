@@ -2,8 +2,9 @@ import Foundation
 import HTTPTypes
 import OpenAPIRuntime
 
-/// Turns every 4xx/5xx response into `APIError.server` with the RFC 9457 `title` and `traceId`
-/// (docs/05-api-contracts.md §3), so repositories only handle the success of each operation.
+/// Turns every 4xx/5xx response into `ProblemError` with the RFC 9457 `title`, `traceId` and code
+/// (docs/05-api-contracts.md §3); `APIError.from` makes it `APIError.server`, so repositories only handle the success
+/// of each operation, and the few that tell problems apart read the code.
 public struct ProblemMiddleware: ClientMiddleware {
     public init() {}
 
@@ -16,16 +17,33 @@ public struct ProblemMiddleware: ClientMiddleware {
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let (response, responseBody) = try await next(request, body, baseURL)
         guard response.status.code >= 400 else { return (response, responseBody) }
-        var problem: Problem?
-        if let responseBody {
-            let data = try? await Data(collecting: responseBody, upTo: 64 * 1024)
-            problem = data.flatMap { try? JSONDecoder().decode(Problem.self, from: $0) }
+        var object: [String: Any] = [:]
+        if let responseBody, let data = try? await Data(collecting: responseBody, upTo: 64 * 1024) {
+            object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
         }
-        throw APIError.server(status: response.status.code, title: problem?.title, traceId: problem?.traceId)
+        throw Self.problem(status: response.status.code, object: object)
     }
 
-    private struct Problem: Decodable {
-        let title: String?
-        let traceId: String?
+    static func problem(status: Int, object: [String: Any]) -> ProblemError {
+        var extensions: [String: String] = [:]
+        for (key, value) in object {
+            if let text = value as? String {
+                extensions[key] = text
+            }
+        }
+        return ProblemError(
+            status: status,
+            title: object["title"] as? String,
+            traceId: object["traceId"] as? String,
+            code: code(object),
+            extensions: extensions,
+        )
+    }
+
+    private static func code(_ object: [String: Any]) -> String? {
+        if let code = object["code"] as? String, !code.isEmpty {
+            return code.lowercased().replacingOccurrences(of: "_", with: "-")
+        }
+        return (object["type"] as? String)?.split(separator: "/").last.map(String.init)
     }
 }

@@ -26,6 +26,37 @@ export function nextInLabel(seconds: number): string {
   return days === 1 ? '1 day' : `${days} days`;
 }
 
+export interface WordExample {
+  text: string;
+  source: string | null;
+}
+
+/**
+ * docs/07 §5.14: the examples of a word, the newest sentences it was saved from first, then the dictionary example,
+ * two at most; a sentence that repeats one above is left out.
+ */
+export function wordExamples(
+  contexts: readonly { sentence: string; sourceLabel?: string | null }[],
+  exampleEn?: string | null,
+): WordExample[] {
+  const lines: WordExample[] = [
+    ...contexts
+      .slice()
+      .reverse()
+      .map((context) => ({ text: context.sentence, source: context.sourceLabel ?? null })),
+    ...(exampleEn ? [{ text: exampleEn, source: null }] : []),
+  ];
+  const seen = new Set<string>();
+  return lines
+    .filter((line) => {
+      const key = line.text.trim().toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 2);
+}
+
 /** 0–4 dots of the list row: New 0, Learning 1, Review by stability, Mastered (S ≥ 90) 4. */
 export function stabilityLevel(status: string, stability: number): number {
   if (status === 'NEW') return 0;

@@ -125,13 +125,18 @@ struct MiddlewareTests {
         #expect(sent.headerFields[.acceptLanguage] == "en%2Dus", "other headers stay as they are")
     }
 
-    @Test("docs/05 §3 problems become APIError with title and trace id")
+    @Test("docs/05 §3 problems carry title, trace id and code; APIError.from keeps title and trace id")
     func docs053ProblemsBecomeApierror() async throws {
         let next = RecordingNext(
             statuses: [422],
             body: #"{"title":"Fill every step first","status":422,"traceId":"t-1"}"#,
         )
-        await #expect(throws: APIError.server(status: 422, title: "Fill every step first", traceId: "t-1")) {
+        await #expect(throws: ProblemError(
+            status: 422,
+            title: "Fill every step first",
+            traceId: "t-1",
+            extensions: ["title": "Fill every step first", "traceId": "t-1"],
+        )) {
             _ = try await ProblemMiddleware().intercept(
                 HTTPRequest(method: .get, scheme: nil, authority: nil, path: "/x"),
                 body: nil,
@@ -305,6 +310,7 @@ struct OneReply: ClientTransport {
 actor ScriptedTransport: ClientTransport {
     private var replies: [(Int, String?)]
     private(set) var authorizations: [String] = []
+    private(set) var paths: [String] = []
 
     init(replies: [(Int, String?)]) {
         self.replies = replies
@@ -313,6 +319,7 @@ actor ScriptedTransport: ClientTransport {
     func send(_ request: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String) async throws
         -> (HTTPResponse, HTTPBody?) {
         authorizations.append(request.headerFields[.authorization] ?? "")
+        paths.append(request.path ?? "")
         let (status, json) = replies.isEmpty ? (200, nil) : replies.removeFirst()
         var response = HTTPResponse(status: .init(code: status))
         response.headerFields[.contentType] = "application/json"
