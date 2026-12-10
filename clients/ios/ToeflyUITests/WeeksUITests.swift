@@ -62,9 +62,11 @@ final class WeeksUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["today-caption"].label.hasSuffix("Week 3, day 4"))
         XCTAssertTrue(app.buttons["today-task-Complete the Words: Coral reefs"].label.contains("Reading · 3 min"))
         XCTAssertFalse(app.otherElements["today-overdue"].exists)
-        let vocabulary = app.descendants(matching: .any)["today-vocabulary"]
-        vocabulary.scrollIntoView(in: app)
-        XCTAssertTrue(vocabulary.label.contains("12 words to review"))
+        // Since 12d the card reads the queue of vocabulary-service and opens the review (docs/07 §5.14).
+        let review = app.buttons["today-vocabulary-review"]
+        review.scrollIntoView(in: app)
+        XCTAssertEqual(review.label, "Review 3 words")
+        XCTAssertTrue(app.element(containing: "2 to review · 1 new").exists)
         XCTAssertTrue(app.buttons["today-start"].exists)
     }
 
@@ -82,7 +84,7 @@ final class WeeksUITests: XCTestCase {
         task.scrollIntoView(in: app)
         task.tap()
         app.otherElements["task-later"].waitToAppear()
-        XCTAssertTrue(app.staticTexts["Grammar and vocabulary units open in the next update of TOEFLY."].exists)
+        XCTAssertTrue(app.staticTexts["Grammar units open in the next update of TOEFLY."].exists)
     }
 
     func test_AC_11_01_1_aDoneTaskOpensItsReview() {
