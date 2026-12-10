@@ -12,6 +12,8 @@ on:
       - "services/speech-service/src/main/openapi/**"
       - "services/tutor-agent-service/src/main/openapi/**"
       - "services/content-service/src/main/openapi/**"
+      - "services/mockexam-service/src/main/openapi/**"
+      - "services/vocabulary-service/src/main/openapi/**"
       - ".github/workflows/ci-ios.yml"
   push:
     # feat/12* also run on push: the iOS phases are built without a Mac, so the app and its UI tests are checked
@@ -26,6 +28,8 @@ on:
       - "services/speech-service/src/main/openapi/**"
       - "services/tutor-agent-service/src/main/openapi/**"
       - "services/content-service/src/main/openapi/**"
+      - "services/mockexam-service/src/main/openapi/**"
+      - "services/vocabulary-service/src/main/openapi/**"
       - ".github/workflows/ci-ios.yml"
 
 permissions: {}
