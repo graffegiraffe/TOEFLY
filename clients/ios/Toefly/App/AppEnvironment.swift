@@ -30,10 +30,11 @@ enum AppEnvironment {
             transport: APIClients.urlSessionTransport(),
             tokens: session,
         )
+        let profiles = LiveProfileRepository(client: clients.profile)
         return AppModel(
             configuration: configuration,
             session: session,
-            profiles: LiveProfileRepository(client: clients.profile),
+            profiles: profiles,
             planning: LivePlanningRepository(client: clients.planning),
             practice: LivePracticeRepository(client: clients.practice),
             pendingAnswers: FilePendingAnswerStore(),
@@ -46,7 +47,27 @@ enum AppEnvironment {
             ) {
                 speakingDevices(arguments: arguments)
             },
+            tutor: tutor(clients),
+            billing: billing(clients, arguments: arguments),
+            account: profiles,
+            values: DefaultsValueStore(),
         )
+    }
+
+    /// The tutor workspace and My tutor (phase 12e).
+    private static func tutor(_ clients: APIClients) -> TutorServices {
+        TutorServices(
+            classroom: LiveClassroomRepository(client: clients.classroom),
+            planning: LivePlanningRepository(client: clients.planning),
+            submissions: LiveAssessmentRepository(client: clients.assessment),
+        )
+    }
+
+    /// StoreKit 2; `-stubStore` swaps it for an App Store that buys without StoreKit (UI tests that run without the
+    /// StoreKit test session, phase 12e).
+    private static func billing(_ clients: APIClients, arguments: [String]) -> BillingServices {
+        let store: any AppStorePurchasing = arguments.contains("-stubStore") ? StubAppStore() : AppStoreService()
+        return BillingServices(billing: LiveBillingRepository(client: clients.billing), store: store)
     }
 
     /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c); the exams and the vocabulary (phase 12d).
@@ -117,10 +138,11 @@ enum AppEnvironment {
             tokens: session,
         )
         let speakingStore = InMemorySpeakingResponseStore(seed: FixtureBackend.seededSpeakingResponses)
+        let profiles = LiveProfileRepository(client: clients.profile)
         return AppModel(
             configuration: configuration,
             session: session,
-            profiles: LiveProfileRepository(client: clients.profile),
+            profiles: profiles,
             planning: LivePlanningRepository(client: clients.planning),
             practice: LivePracticeRepository(client: clients.practice),
             learning: learning(
@@ -131,6 +153,9 @@ enum AppEnvironment {
             ) {
                 speakingDevices(arguments: arguments)
             },
+            tutor: tutor(clients),
+            billing: billing(clients, arguments: arguments),
+            account: profiles,
         )
     }
 

@@ -25,16 +25,20 @@ struct MainTabView: View {
                     .padding(.bottom, 72)
             }
         }
-        .sheet(isPresented: $app.isTutorPresented) {
-            // The full chat opens as a large sheet (docs/07-ux-ui.md §5.17).
-            TutorHost(app: app)
-                .presentationDetents([.large])
-        }
+        // The full chat opens as a large sheet (docs/07-ux-ui.md §5.17); a paywall it asked for follows it.
+        .sheet(
+            isPresented: $app.isTutorPresented,
+            onDismiss: { app.tutorChatDismissed() },
+            content: { TutorHost(app: app).presentationDetents([.large]) },
+        )
         .sheet(isPresented: $app.isProfilePresented) {
             NavigationStack {
                 ProfileView(app: app)
             }
         }
+        // The paywall of a missing right with the App Store purchase (docs/07-ux-ui.md §3.21, phase 12e).
+        .sheet(item: $app.paywall) { PaywallHost(app: app, request: $0) }
+        .environment(\.openPaywall, openPaywall)
         // The diagnostic and mock exam runner covers the tabs and Toefly Tutor (docs/07-ux-ui.md §4.3, AC-03.01.7).
         .fullScreenCover(isPresented: examPresented) {
             if let runner = app.examRunner {
@@ -53,6 +57,13 @@ struct MainTabView: View {
                 }
             },
         )
+    }
+
+    /// The paywall from a locked week, an exam or the chat (phase 12e); nil without the billing services.
+    private var openPaywall: (@MainActor (Entitlement) -> Void)? {
+        guard app.billing != nil else { return nil }
+        let app = app
+        return { app.openPaywall($0) }
     }
 
     /// The diagnostic intro from Home (phase 12d); nil while the exam services are missing.

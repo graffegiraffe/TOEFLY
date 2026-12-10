@@ -233,6 +233,24 @@ struct BillingTests {
         #expect(Entitlement.allCases.allSatisfy { !$0.paywallTitle.isEmpty && !$0.label.isEmpty })
     }
 
+    @Test("AC-27.04.2 after the purchase the week of Pro opens")
+    func lockedWeekOpens() async throws {
+        let fixture = BillingFixture()
+        let clients = APIClients(
+            configuration: .local,
+            transport: FixtureTransport(backend: fixture.backend),
+            tokens: StaticTokens(),
+        )
+        let planning = LivePlanningRepository(client: clients.planning, timeZone: { minsk })
+        #expect(try await planning.weeks().first { $0.weekNo == 8 }?.locked == true)
+        _ = try await fixture.billing.submitAppStoreTransaction(StubAppStore.transaction(
+            id: "7",
+            productId: FixtureBilling.proProductId,
+            appAccountToken: mariaUser,
+        ))
+        #expect(try await planning.weeks().first { $0.weekNo == 8 }?.locked == false)
+    }
+
     @Test("Prices read like the web")
     func money() {
         #expect(Money.text(minor: 1200, currency: "EUR") == "€12")
@@ -263,14 +281,23 @@ struct BillingAppTests {
         await app.start()
         app.isTutorPresented = true
         app.openPaywall(.aiTutorChat)
-        #expect(app.paywall == PaywallRequest(reason: .aiTutorChat))
         #expect(!app.isTutorPresented)
+        #expect(app.paywall == nil, "the chat closes first")
+        app.tutorChatDismissed()
+        #expect(app.paywall == PaywallRequest(reason: .aiTutorChat))
+        app.tutorChatDismissed()
+        #expect(app.paywall == PaywallRequest(reason: .aiTutorChat))
+        app.paywall = nil
+        app.openPaywall(.mockExam)
+        #expect(app.paywall == PaywallRequest(reason: .mockExam), "without the chat it opens at once")
         let request = try #require(app.paywall)
         let paywall = try #require(app.paywallModel(request))
-        #expect(paywall.title == "Chat with Toefly Tutor on Pro")
+        #expect(paywall.title == "Mock exams are part of Pro")
         let billing = try #require(app.billingModel())
         #expect(!billing.isTutor)
         await billing.load()
+        let weeks = try await fixture.planning.weeks()
+        #expect(weeks.first { $0.weekNo == 8 }?.locked == true, "week 8 needs Pro on Student Free")
         let pro = try #require(billing.visibleTiers.last)
         await billing.buy(pro)
         guard case .succeeded = billing.purchase.state else {

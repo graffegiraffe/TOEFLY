@@ -36,6 +36,10 @@ struct FixtureBilling {
         }
     }
 
+    var isFree: Bool {
+        plan["planTierCode"] as? String == "STUDENT_FREE"
+    }
+
     func planTiers() -> (Int, Any?) {
         let student = ["UNLIMITED_WEEKS", "AI_WRITING_CHECK", "AI_SPEAKING_CHECK", "SPEAKING", "MOCK_EXAM"]
             + ["AI_TUTOR_CHAT", "WEEKLY_REVIEW"]

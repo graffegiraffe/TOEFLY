@@ -121,6 +121,7 @@ public final class AppModel {
     public let billing: BillingServices?
     /// The paywall of a missing right (docs/07-ux-ui.md §3.21).
     public var paywall: PaywallRequest?
+    var pendingPaywall: PaywallRequest?
     /// Settings: profile, goal, consents, export, deletion and sessions (phase 12e).
     public let account: (any AccountRepository)?
     /// Small values kept on the device: the theme, the last export.
@@ -272,6 +273,7 @@ public final class AppModel {
         transactions?.stop()
         transactions = nil
         paywall = nil
+        pendingPaywall = nil
         profile = nil
         onboarding = nil
         home = nil

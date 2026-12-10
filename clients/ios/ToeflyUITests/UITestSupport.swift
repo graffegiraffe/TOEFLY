@@ -11,7 +11,12 @@ enum Launcher {
         case behind
         /// A mock exam left in Listening three minutes ago (phase 12d).
         case examInProgress = "exam-in-progress"
+        /// The tutor Anna Kowalska with two students and a draft week (phase 12e).
+        case tutor
     }
+
+    /// The App Store without StoreKit: purchases succeed at once (phase 12e).
+    static let stubStore = ["-stubStore"]
 
     /// The silent microphone and prompts of the simulator with shorter recording windows (phase 12c).
     static func speech(scale: Double = 0.02) -> [String] {

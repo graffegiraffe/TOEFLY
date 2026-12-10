@@ -378,6 +378,8 @@ public actor FixtureBackend {
         week["startDate"] = LocalDateFormat.string(from: start, timeZone: .gmt)
         week["endDate"] = LocalDateFormat.string(from: start.addingTimeInterval(6 * 86400), timeZone: .gmt)
         week["mockExam"] = number == 4 || number == 8
+        // Week 8 needs Pro on Student Free: its card opens the paywall (phase 12e).
+        week["locked"] = number == 8 && billing.isFree
         return week
     }
 

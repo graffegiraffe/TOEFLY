@@ -26,7 +26,7 @@ stack, add launch arguments in the scheme:
 
 | Argument | Effect |
 |---|---|
-| `-fixtures new-student` · `mid-onboarding` · `onboarded` · `with-plan` · `exam-in-progress` | In-memory backend and identity provider (`exam-in-progress`: a mock exam left in Listening, the runner opens at launch) |
+| `-fixtures new-student` · `mid-onboarding` · `onboarded` · `with-plan` · `exam-in-progress` · `tutor` | In-memory backend and identity provider (`exam-in-progress`: a mock exam left in Listening, the runner opens at launch; `tutor`: the tutor workspace with two students and a draft week) |
 | `-signedIn` | Start with a stored session |
 | `-authOutcome cancel` | The sign-in sheet is cancelled |
 | `-expireSession` | The refresh token is rejected right after launch |
@@ -34,6 +34,7 @@ stack, add launch arguments in the scheme:
 | `-stubSpeech` | Silent microphone and prompts instead of AVFoundation (UI tests: the simulator has no microphone) |
 | `-speechTimeScale 0.1` | Shorter Speaking recording windows (UI tests) |
 | `-appearance dark` | Dark or light theme regardless of the simulator (UI test screenshots) |
+| `-stubStore` | An App Store that buys without StoreKit (UI tests that run without the StoreKit test session) |
 
 ## Test
 
@@ -49,6 +50,9 @@ ToeflyKit also builds and tests on Linux with Swift 6.4 ([swiftly](https://www.s
 Keychain store and CryptoKit stay Apple-only behind `#if canImport`, and Linux uses `FoundationNetworking` and a small
 SHA-256 for PKCE. The app and the UI tests need Xcode; `ci-ios.yml` also runs on pushes of `feat/12*` branches and
 keeps the UI test screenshots as the `ios-screenshots` artifact (`gh run download <run> -n ios-screenshots`).
+
+StoreKit 2 runs on the local `StoreKit/Products.storekit` (product `app.toefly.pro.monthly`), set in the Run action of
+the scheme; billing-service checks the JWS against the StoreKit Testing certificate (`APP_STORE_ROOT_CERTIFICATE`).
 
 After changing `project.yml`, run `xcodegen generate`; after changing a color token, run
 `python3 scripts/generate-color-assets.py`. `swiftformat .` and `swiftlint --strict` run in the pre-commit hook and CI.

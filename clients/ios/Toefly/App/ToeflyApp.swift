@@ -18,10 +18,19 @@ struct ToeflyApp: App {
         }
     }()
 
+    /// Settings → Appearance (phase 12e); System leaves it to iOS.
+    private static func scheme(of choice: AppearanceChoice) -> ColorScheme? {
+        switch choice {
+        case .system: nil
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView(app: app)
-                .preferredColorScheme(Self.forcedScheme)
+                .preferredColorScheme(Self.forcedScheme ?? Self.scheme(of: app.appearance))
                 .tint(Color.toefly.link)
                 // Layouts are checked up to AX3 (docs/12-implementation-plan.md, phase 12 DoD).
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)
@@ -45,8 +54,10 @@ struct RootView: View {
                 if let onboarding = app.onboarding {
                     OnboardingView(model: onboarding)
                 }
-            case .main, .tutor:
+            case .main:
                 MainTabView(app: app)
+            case .tutor:
+                TutorRootView(app: app)
             }
         }
         .animation(Motion.base, value: app.phase)

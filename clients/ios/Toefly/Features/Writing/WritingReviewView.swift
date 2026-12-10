@@ -8,6 +8,10 @@ import ToeflyFeatures
 struct WritingReviewView: View {
     @Bindable var model: WritingReviewViewModel
     let askTutor: () -> Void
+    /// The tutor reads the review of a student without the student's actions (phase 12e).
+    var readOnly = false
+    /// Shown under the review: the comment threads of the tutor (phase 12e).
+    var footer: AnyView?
 
     @State private var showsModel = false
 
@@ -33,7 +37,12 @@ struct WritingReviewView: View {
                         comments
                     }
                     modelAnswer
-                    actions
+                    if !readOnly {
+                        actions
+                    }
+                    if let footer {
+                        footer
+                    }
                 }
                 .padding(.horizontal, Space.s4)
                 .padding(.bottom, 96)

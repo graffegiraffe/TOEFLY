@@ -58,11 +58,24 @@ public extension AppModel {
         return model
     }
 
-    /// The paywall of a missing right; without the billing services nothing opens.
+    /// The paywall of a missing right; without the billing services nothing opens. Over the tutor chat the chat closes
+    /// first and the paywall follows once it is gone (one sheet at a time).
     func openPaywall(_ reason: Entitlement) {
         guard billing != nil else { return }
-        isTutorPresented = false
-        paywall = PaywallRequest(reason: reason)
+        if isTutorPresented {
+            pendingPaywall = PaywallRequest(reason: reason)
+            isTutorPresented = false
+        } else {
+            paywall = PaywallRequest(reason: reason)
+        }
+    }
+
+    /// The tutor chat is gone: a paywall it asked for opens now.
+    func tutorChatDismissed() {
+        if let pendingPaywall {
+            paywall = pendingPaywall
+            self.pendingPaywall = nil
+        }
     }
 
     func paywallModel(_ request: PaywallRequest) -> PaywallViewModel? {

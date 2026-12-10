@@ -50,6 +50,9 @@ targets:
     platform: iOS
     sources:
       - path: ToeflyUITests
+      # The products of the App Store in the simulator: the purchase UI test opens an SKTestSession with it (phase 12e).
+      - path: StoreKit/Products.storekit
+        buildPhase: resources
     dependencies:
       - target: Toefly
     settings:
@@ -76,3 +79,5 @@ schemes:
         - package: ToeflyKit/ToeflyKitTests
     run:
       config: Debug
+      # StoreKit 2 in the simulator without an App Store account (docs/12 phase 12e, AC-27.04.1).
+      storeKitConfiguration: StoreKit/Products.storekit
