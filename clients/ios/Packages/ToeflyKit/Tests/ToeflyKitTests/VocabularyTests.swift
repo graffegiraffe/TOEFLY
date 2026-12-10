@@ -58,6 +58,15 @@ struct VocabularyLogicTests {
         #expect(queue.current(now: testNow) == nil)
     }
 
+    @Test("AC-15.01.1 every word of a reading text has a link that gives the word back, accents included")
+    func ac15011Links() throws {
+        for word in ["café", "naïve", "don't", "well-known", "Zürich", "gym"] {
+            let url = try #require(WordLookupViewModel.link(word), "\(word) has a link")
+            #expect(WordLookupViewModel.term(from: url) == word)
+        }
+        #expect(try WordLookupViewModel.term(from: #require(URL(string: "https://toefly.app/?term=x"))) == nil)
+    }
+
     @Test("AC-15.01.1 a tap selects a word; the sentence around it becomes the context")
     func ac15011Term() {
         #expect(WordLookupViewModel.term("“heat,") == "heat")
