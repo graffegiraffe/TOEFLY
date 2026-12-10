@@ -78,12 +78,10 @@ final class ExamUITests: XCTestCase {
         let app = Launcher.launch(.examInProgress, signedIn: true)
         app.staticTexts["exam-title"].waitToAppear(timeout: 15).waitForLabel("Mock exam · Listening")
         XCTAssertEqual(app.staticTexts["exam-question"].label, "Question 2", "the first item was answered before")
-        let timer = app.descendants(matching: .any)["exam-timer"]
-        let left = NSPredicate(format: "value BEGINSWITH '5:' OR value BEGINSWITH '6:'")
-        XCTAssertEqual(
-            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: left, object: timer)], timeout: 5),
-            .completed,
-            "about six minutes left: three of nine went while the app was closed",
+        let left = app.staticTexts["exam-timer"].waitToAppear().value as? String ?? ""
+        XCTAssertTrue(
+            left.hasPrefix("5:") || left.hasPrefix("6:"),
+            "about six minutes left: three of nine went while the app was closed (\(left))",
         )
         attachScreenshot(app, named: "exam-resumed")
     }
