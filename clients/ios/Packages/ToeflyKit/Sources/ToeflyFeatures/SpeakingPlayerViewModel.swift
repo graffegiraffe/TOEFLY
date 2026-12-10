@@ -73,6 +73,8 @@ public final class SpeakingPlayerViewModel {
     private let submitKey: String
     private var etag: Int
     private var pending: RecordedAudio?
+    /// The recording of `pending` once uploaded, so a failed attach does not upload it again.
+    private var pendingRecordingId: UUID?
     /// Set when the screen goes away: the set stops at the next step instead of recording on in the background.
     private var isLeft = false
 
@@ -270,10 +272,17 @@ public final class SpeakingPlayerViewModel {
         stage = .uploading
         for attempt in 0 ..< 3 {
             do {
-                let recordingId = try await speech.upload(audio)
+                let recordingId: UUID
+                if let pendingRecordingId {
+                    recordingId = pendingRecordingId
+                } else {
+                    recordingId = try await speech.upload(audio)
+                    pendingRecordingId = recordingId
+                }
                 try await attach(recordingId, itemId: step.itemId)
                 store.save(itemId: step.itemId, recordingId: recordingId, submissionId: submission.id)
                 pending = nil
+                pendingRecordingId = nil
                 return true
             } catch {
                 self.error = error

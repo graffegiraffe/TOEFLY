@@ -210,6 +210,32 @@ struct SpeakingTests {
         #expect(model.stage == .prompt)
     }
 
+    @Test("A failed attach retries without uploading the recording again")
+    func attachRetryKeepsTheUpload() async throws {
+        let fixture = LearningFixture(seeded: false)
+        let flaky = FlakyAssessment(fixture.assessment)
+        let speech = FlakySpeech(fixture.speech, failures: 0)
+        let set = try await fixture.itemSet(.listenAndRepeat)
+        let submission = try await flaky.createSubmission(itemSetId: set.id, weekTaskId: nil, interviewSessionId: nil)
+        let player = SpeakingPlayerViewModel(
+            submission: submission, itemSet: set, interview: nil, assessment: flaky, speech: speech,
+            profiles: fixture.profiles,
+            devices: SpeakingDevices(
+                recorder: StubAudioRecorder(sleep: noSleep), prompts: StubPromptPlayer(sleep: noSleep),
+                microphone: StubMicrophone(), timeScale: 0.01,
+            ),
+            store: fixture.store, sleep: noSleep,
+        )
+        await player.prepare()
+        player.consentGiven = true
+        flaky.failedAttaches = 2
+        var submitted = false
+        player.onSubmitted = { _ in submitted = true }
+        await player.start()
+        #expect(submitted)
+        #expect(speech.uploads == 7, "one upload per sentence")
+    }
+
     @Test("A failed hand-in offers Try again")
     func failedHandIn() async throws {
         let fixture = LearningFixture(seeded: false)
