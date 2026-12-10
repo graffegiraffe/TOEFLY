@@ -79,6 +79,8 @@ struct ExamModuleView: View {
     let exitTitle: String
     let exit: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -104,8 +106,8 @@ struct ExamModuleView: View {
         }
     }
 
-    /// The section and the exit on the first line, the question and the timer on the second; both lines wrap at the
-    /// largest text sizes instead of cutting the title.
+    /// The section and the exit on the first line, the question and the timer on the second. The exit keeps its own
+    /// width and the title wraps in the rest; at the accessibility sizes the exit is its icon, named for VoiceOver.
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.s1) {
             HStack(alignment: .center, spacing: Space.s2) {
@@ -114,18 +116,24 @@ struct ExamModuleView: View {
                     .foregroundStyle(Color.toefly.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .layoutPriority(1)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("exam-title")
                 Button(action: exit) {
-                    Label(exitTitle, systemImage: "rectangle.portrait.and.arrow.right")
-                        .font(.toeflyCaption.weight(.semibold))
-                        .padding(.horizontal, Space.s2)
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(.rect)
+                    HStack(spacing: Space.s1) {
+                        Image(systemName: "rectangle.portrait.and.arrow.right")
+                        if !dynamicTypeSize.isAccessibilitySize {
+                            Text(exitTitle)
+                        }
+                    }
+                    .font(.toeflyCaption.weight(.semibold))
+                    .fixedSize()
+                    .padding(.horizontal, Space.s2)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.toefly.inkMuted)
+                .accessibilityLabel(exitTitle)
                 .accessibilityIdentifier("exam-exit")
             }
             HStack(alignment: .center, spacing: Space.s2) {
