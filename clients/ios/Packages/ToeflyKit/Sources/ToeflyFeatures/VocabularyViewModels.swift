@@ -317,6 +317,22 @@ public final class WordLookupViewModel {
         return trimmed
     }
 
+    /// The link of a word of a reading text; the word rides in the query, so letters of any alphabet survive.
+    public nonisolated static func link(_ word: String) -> URL? {
+        var components = URLComponents()
+        components.scheme = "toefly-word"
+        components.host = "lookup"
+        components.queryItems = [URLQueryItem(name: "term", value: word)]
+        return components.url
+    }
+
+    /// The word of a link made by `link(_:)`.
+    public nonisolated static func term(from url: URL) -> String? {
+        guard url.scheme == "toefly-word" else { return nil }
+        return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+            .first { $0.name == "term" }?.value.flatMap(term)
+    }
+
     /// The sentence of `text` with the word, at most 300 characters (the context of the entry).
     public nonisolated static func sentence(in text: String, around term: String) -> String? {
         // Sentence ends: ".", "!" or "?" before a space (swift-corelibs-foundation has no sentence enumeration).

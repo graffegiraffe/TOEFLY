@@ -27,8 +27,7 @@ struct TappableReadingText: View {
                     .tint(Color.toefly.ink)
                     .fixedSize(horizontal: false, vertical: true)
                     .environment(\.openURL, OpenURLAction { url in
-                        let term = url.host(percentEncoded: false) ?? ""
-                        if let word = WordLookupViewModel.term(term) {
+                        if let word = WordLookupViewModel.term(from: url) {
                             onTap(TappedWord(
                                 term: word,
                                 sentence: WordLookupViewModel.sentence(in: paragraph, around: word),
@@ -41,15 +40,14 @@ struct TappableReadingText: View {
         .accessibilityIdentifier("reading-text")
     }
 
-    /// Every word becomes a `toefly-word://<word>` link; spaces and punctuation stay plain.
+    /// Every word becomes a `toefly-word://lookup?term=<word>` link; spaces and punctuation stay plain.
     static func linked(_ text: String) -> AttributedString {
         var result = AttributedString()
         var word = ""
         func flush() {
             guard !word.isEmpty else { return }
             var part = AttributedString(word)
-            let encoded = word.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? word
-            part.link = URL(string: "toefly-word://\(encoded)")
+            part.link = WordLookupViewModel.link(word)
             result += part
             word = ""
         }
