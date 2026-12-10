@@ -112,10 +112,12 @@ struct TutorSheet: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
-                Text("The tutor chat opens in the next update. "
-                    + "It will see that you are on \(tab.title) and answer about it.")
-                    .font(.toeflyBody)
-                    .foregroundStyle(Color.toefly.inkMuted)
+                Text(
+                    "The tutor chat opens in the next update. "
+                        + "It will see that you are on \(tab.title) and answer about it.",
+                )
+                .font(.toeflyBody)
+                .foregroundStyle(Color.toefly.inkMuted)
                 Spacer()
             }
             .padding(Space.s5)

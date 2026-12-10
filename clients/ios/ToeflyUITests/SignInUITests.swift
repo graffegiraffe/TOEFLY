@@ -61,8 +61,10 @@ final class SignInUITests: XCTestCase {
 
     func test_AC_01_05_5_expiredSessionReturnsToSignInAndSigningInContinues() {
         let app = Launcher.launch(.onboarded, signedIn: true, arguments: ["-expireSession"])
-        XCTAssertTrue(app.staticTexts["Your session has ended. Sign in again to continue."]
-            .waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            app.staticTexts["Your session has ended. Sign in again to continue."]
+                .waitForExistence(timeout: 5),
+        )
         app.buttons["sign-in-email"].tap()
         app.staticTexts["home-greeting"].waitToAppear()
     }
