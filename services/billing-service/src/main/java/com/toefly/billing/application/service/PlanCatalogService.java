@@ -3,6 +3,7 @@ package com.toefly.billing.application.service;
 import com.toefly.billing.application.port.in.PlanCatalogUseCase;
 import com.toefly.billing.application.port.out.PlanTierRepository;
 import com.toefly.billing.domain.plan.PlanTierCode;
+import com.toefly.billing.domain.subscription.PaymentProviderCode;
 import java.util.Map;
 import java.util.TreeMap;
 import org.springframework.stereotype.Service;
@@ -35,9 +36,15 @@ public class PlanCatalogService implements PlanCatalogUseCase {
                 appStoreProducts());
     }
 
-    /** The same map the App Store transactions are checked with, turned around; the first product id wins. */
+    /**
+     * The same map the App Store transactions are checked with, turned around; the first product id wins. Without the
+     * APP_STORE provider nothing is sold in the app (docs/05 §6.12 note 6).
+     */
     private Map<PlanTierCode, String> appStoreProducts() {
         Map<PlanTierCode, String> products = new TreeMap<>();
+        if (providers.find(PaymentProviderCode.APP_STORE).isEmpty()) {
+            return products;
+        }
         new TreeMap<>(policy.appStoreProducts()).forEach((product, tier) -> products.putIfAbsent(tier, product));
         return products;
     }
