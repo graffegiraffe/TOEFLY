@@ -310,6 +310,7 @@ struct OneReply: ClientTransport {
 actor ScriptedTransport: ClientTransport {
     private var replies: [(Int, String?)]
     private(set) var authorizations: [String] = []
+    private(set) var paths: [String] = []
 
     init(replies: [(Int, String?)]) {
         self.replies = replies
@@ -318,6 +319,7 @@ actor ScriptedTransport: ClientTransport {
     func send(_ request: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String) async throws
         -> (HTTPResponse, HTTPBody?) {
         authorizations.append(request.headerFields[.authorization] ?? "")
+        paths.append(request.path ?? "")
         let (status, json) = replies.isEmpty ? (200, nil) : replies.removeFirst()
         var response = HTTPResponse(status: .init(code: status))
         response.headerFields[.contentType] = "application/json"

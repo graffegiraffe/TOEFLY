@@ -65,21 +65,35 @@ public struct LiveVocabularyRepository: VocabularyRepository {
         }
     }
 
+    /// Every page of the filter: the list shows the whole dictionary, not its first hundred words.
     public func entries(_ filter: EntryFilter) async throws(APIError) -> EntryPage {
         try await call {
-            let output = try await client.listVocabularyEntries(query: .init(
-                q: filter.query,
-                status: filter.status.flatMap { Schemas.VocabularyStatus(rawValue: $0.rawValue) },
-                origin: filter.origin.flatMap { Schemas.EntryOrigin(rawValue: $0.rawValue) },
-                wordSetId: filter.wordSetId?.lowercased,
-                due: filter.due ? true : nil,
-                limit: 100,
-            ))
-            guard case let .ok(ok) = output else { throw APIError.unexpected }
-            let page = try ok.body.json
-            return try EntryPage(entries: page.items.map(VocabularyMapping.entry), total: page.total)
+            var entries: [VocabularyEntry] = []
+            var total = 0
+            var cursor: String?
+            for _ in 0 ..< Self.maxPages {
+                let output = try await client.listVocabularyEntries(query: .init(
+                    q: filter.query,
+                    status: filter.status.flatMap { Schemas.VocabularyStatus(rawValue: $0.rawValue) },
+                    origin: filter.origin.flatMap { Schemas.EntryOrigin(rawValue: $0.rawValue) },
+                    wordSetId: filter.wordSetId?.lowercased,
+                    due: filter.due ? true : nil,
+                    limit: 100,
+                    cursor: cursor,
+                ))
+                guard case let .ok(ok) = output else { throw APIError.unexpected }
+                let page = try ok.body.json
+                entries += try page.items.map(VocabularyMapping.entry)
+                total = page.total
+                guard page.page.hasMore, let next = page.page.nextCursor else { break }
+                cursor = next
+            }
+            return EntryPage(entries: entries, total: total)
         }
     }
+
+    /// 2000 words; a dictionary beyond that is searched rather than scrolled.
+    static let maxPages = 20
 
     public func entry(id: UUID) async throws(APIError) -> VocabularyEntry {
         try await call {

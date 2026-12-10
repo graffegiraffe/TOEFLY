@@ -185,6 +185,28 @@ struct VocabularyTests {
         #expect(failing.emptyTitle == "Your dictionary is empty")
     }
 
+    @Test("AC-15.06.1 the dictionary reads every page, not only the first hundred words")
+    func ac15061Pages() async throws {
+        let entry = { (lemma: String) in
+            #"{"id":""# + UUID().uuidString.lowercased() + #"","lemma":""# + lemma + #"","data":{},"contexts":[],"#
+                + #""origin":"TAP","enriched":true,"status":"NEW","card":{"id":""# + UUID().uuidString.lowercased()
+                + #"","state":"NEW","due":"2026-11-18T12:02:22.5Z","stability":0,"difficulty":5,"reps":0,"lapses":0,"#
+                + #""suspended":false},"createdAt":"2026-11-18T12:02:22Z","updatedAt":"2026-11-18T12:02:22Z","#
+                + #""version":1}"#
+        }
+        let first = #"{"items":["# + entry("abate")
+            + #"],"page":{"hasMore":true,"limit":100,"nextCursor":"c2"},"total":2}"#
+        let second = #"{"items":["# + entry("zeal") + #"],"page":{"hasMore":false,"limit":100},"total":2}"#
+        let transport = ScriptedTransport(replies: [(200, first), (200, second)])
+        let clients = APIClients(configuration: .local, transport: transport, tokens: StaticTokens())
+        let page = try await LiveVocabularyRepository(client: clients.vocabulary).entries(EntryFilter())
+        #expect(page.entries.map(\.lemma) == ["abate", "zeal"])
+        #expect(page.total == 2)
+        let paths = await transport.paths
+        #expect(paths.count == 2)
+        #expect(paths.last?.contains("cursor=c2") == true)
+    }
+
     @Test("AC-15.06.2 a word: translation and note, Suspend and Resume, Delete with a confirmation")
     func ac15062Word() async throws {
         let fixture = LearningFixture()
