@@ -80,6 +80,7 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     private var _failedStreams = 0
     private var _failedSaves = 0
     private var _quietStreams = 0
+    private var _failedAttaches = 0
     private var _failSubmit = false
 
     init(_ inner: any AssessmentRepository) {
@@ -106,6 +107,12 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     var failedSaves: Int {
         get { lock.withLock { _failedSaves } }
         set { lock.withLock { _failedSaves = newValue } }
+    }
+
+    /// Recording attaches that fail as offline.
+    var failedAttaches: Int {
+        get { lock.withLock { _failedAttaches } }
+        set { lock.withLock { _failedAttaches = newValue } }
     }
 
     var failSubmit: Bool {
@@ -159,7 +166,10 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
         recordingId: UUID,
         version: Int,
     ) async throws(APIError) -> Int {
-        try await inner.attachRecording(
+        if take(\._failedAttaches) {
+            throw .offline
+        }
+        return try await inner.attachRecording(
             submissionId: submissionId,
             itemId: itemId,
             recordingId: recordingId,
