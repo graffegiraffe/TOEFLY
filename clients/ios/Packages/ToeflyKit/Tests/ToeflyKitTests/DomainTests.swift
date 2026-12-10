@@ -108,6 +108,15 @@ struct ProfileModelTests {
             .needsOnboarding)
     }
 
+    @Test("AC-02.04.3 a tutor or admin account also has the realm's default role STUDENT and skips the onboarding")
+    func ac02043TutorsWithTheDefaultRole() {
+        let id = UUID()
+        for roles: [Role] in [[.student, .tutor], [.student, .admin]] {
+            #expect(!UserProfile(id: id, email: "a@b.c", displayName: nil, roles: roles, onboardingStatus: .notStarted)
+                .needsOnboarding)
+        }
+    }
+
     @Test("Initials and first name for the avatar and the greeting")
     func initialsAndFirstNameForThe() {
         let named = UserProfile(
