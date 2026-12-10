@@ -203,8 +203,11 @@ public final class TutorChatViewModel {
             if current.title == "New chat", let named = try? await repository.threads().first(where: {
                 $0.id == current.id
             }) {
-                thread = named
                 threads = threads.map { $0.id == named.id ? named : $0 }
+                // The student may have opened another thread meanwhile.
+                if thread?.id == named.id {
+                    thread = named
+                }
             }
         } catch {
             refuse(error)
@@ -234,46 +237,65 @@ public final class TutorChatViewModel {
         }
     }
 
-    /// Reads the stream; a dropped connection is resumed with Last-Event-ID for up to 30 s (AC-17.01.4).
+    /// Reads the stream; a dropped connection is resumed with Last-Event-ID for up to 30 s (AC-17.01.4). The turn is
+    /// found by its id: New chat or another thread clears the turns while the cancelled task still finishes.
     private func consume(_ stream: AsyncThrowingStream<ChatStreamItem, any Error>, threadId: UUID) async {
-        guard let turn = turns.indices.last else { return }
+        guard let turnId = turns.last?.id else { return }
         let task = Task { [weak self] in
             guard let self else { return }
-            var dropped = await read(stream, turn: turn)
+            var dropped = await read(stream, turnId: turnId)
             let deadline = now().addingTimeInterval(resumeWindow)
             var pause = 1
-            while dropped, !Task.isCancelled, now() < deadline, let messageId = turns[turn].reply.messageId {
-                turns[turn].reply.status = .reconnecting
+            while dropped, !Task.isCancelled, now() < deadline, let messageId = reply(turnId)?.messageId {
+                update(turnId) { $0.status = .reconnecting }
                 try? await sleep(.seconds(pause))
                 pause = min(pause * 2, 4)
                 guard !Task.isCancelled else { return }
                 guard let resumed = try? await repository.resume(
-                    threadId: threadId, messageId: messageId, lastEventId: turns[turn].reply.lastEventId,
+                    threadId: threadId, messageId: messageId, lastEventId: reply(turnId)?.lastEventId,
                 ) else { continue }
-                dropped = await read(resumed, turn: turn)
+                dropped = await read(resumed, turnId: turnId)
             }
-            if dropped, !Task.isCancelled, !turns[turn].reply.isFinal {
-                turns[turn].reply.status = .interrupted
+            if dropped, !Task.isCancelled {
+                update(turnId) { reply in
+                    if !reply.isFinal {
+                        reply.status = .interrupted
+                    }
+                }
             }
         }
         streaming = task
         await task.value
-        streaming = nil
+        // A send after New chat may own `streaming` by now.
+        if streaming == task {
+            streaming = nil
+        }
     }
 
     /// Applies the events of one response body; true when it ended without `done`, `error` or `retract`.
-    private func read(_ stream: AsyncThrowingStream<ChatStreamItem, any Error>, turn: Int) async -> Bool {
+    private func read(_ stream: AsyncThrowingStream<ChatStreamItem, any Error>, turnId: UUID) async -> Bool {
         do {
             for try await item in stream {
-                turns[turn].reply.apply(item)
-                if turns[turn].reply.status == .reconnecting {
-                    turns[turn].reply.status = turns[turn].reply.text.isEmpty ? .thinking : .streaming
+                update(turnId) { reply in
+                    reply.apply(item)
+                    if reply.status == .reconnecting {
+                        reply.status = reply.text.isEmpty ? .thinking : .streaming
+                    }
                 }
             }
         } catch {
-            return !turns[turn].reply.isFinal
+            return reply(turnId).map { !$0.isFinal } ?? false
         }
-        return !turns[turn].reply.isFinal
+        return reply(turnId).map { !$0.isFinal } ?? false
+    }
+
+    private func reply(_ turnId: UUID) -> ChatReply? {
+        turns.first { $0.id == turnId }?.reply
+    }
+
+    private func update(_ turnId: UUID, _ change: (inout ChatReply) -> Void) {
+        guard let index = turns.firstIndex(where: { $0.id == turnId }) else { return }
+        change(&turns[index].reply)
     }
 
     /// Stop: the partial text stays; the service keeps it as `INTERRUPTED`.
