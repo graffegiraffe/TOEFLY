@@ -98,6 +98,9 @@ public final class CommentThreadsViewModel {
     public private(set) var threads: [CommentThread] = []
     public var newThread = ""
     public var replies: [UUID: String] = [:]
+    /// A learner starts threads only with a tutor; without one the threads of a former tutor are only read
+    /// (AC-25.01.5, AC-26.02.3).
+    public var canStart = true
     public private(set) var sending = false
     public private(set) var error: APIError?
 
@@ -137,9 +140,14 @@ public final class CommentThreadsViewModel {
         }
     }
 
+    /// The panel is shown when a thread can be started or one exists.
+    public var isVisible: Bool {
+        canStart || !threads.isEmpty
+    }
+
     public func startThread() async {
         let text = newThread.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard canSend(text) else { return }
+        guard canStart, canSend(text) else { return }
         await send { () async throws(APIError) in
             let thread = try await self.classroom.startThread(on: self.target, body: text)
             self.threads.append(thread)
@@ -183,8 +191,8 @@ public final class CommentThreadsViewModel {
     }
 }
 
-/// A Writing submission of a student for the tutor (docs/07-ux-ui.md §5.26): the review of phase 12c without the
-/// student's actions, and the comment threads on the work.
+/// A Writing submission for the tutor (docs/07-ux-ui.md §5.26), or for the learner from a notification: the review of
+/// phase 12c without the actions of the editor, and the comment threads on the work (the tutor names the student).
 @MainActor
 @Observable
 public final class TutorSubmissionViewModel {
@@ -197,13 +205,15 @@ public final class TutorSubmissionViewModel {
     public let submissionId: UUID
     public let comments: CommentThreadsViewModel
     public private(set) var stage: Stage = .loading
+    /// For a learner: whether a new thread can be started (a tutor is there, AC-25.01.5); nil for the tutor.
+    public var canStartThreads: (@MainActor () async -> Bool)?
 
     private let assessment: any AssessmentRepository
     private let content: any ContentRepository
 
     public init(
         submissionId: UUID,
-        studentId: UUID,
+        studentId: UUID?,
         assessment: any AssessmentRepository,
         content: any ContentRepository,
         classroom: any ClassroomRepository,
@@ -233,6 +243,9 @@ public final class TutorSubmissionViewModel {
             stage = .review(review)
         } catch {
             stage = .failed(error)
+        }
+        if let canStartThreads {
+            comments.canStart = await canStartThreads()
         }
         await comments.load()
     }

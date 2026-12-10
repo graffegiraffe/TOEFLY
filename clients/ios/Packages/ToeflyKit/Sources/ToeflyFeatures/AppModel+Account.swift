@@ -36,6 +36,38 @@ public extension AppModel {
         )
     }
 
+    /// A Writing submission of the learner from a notification, with its comment threads (phase 12e).
+    func submissionReviewModel(_ submissionId: UUID) -> TutorSubmissionViewModel? {
+        guard let tutor, let learning else { return nil }
+        let model = TutorSubmissionViewModel(
+            submissionId: submissionId,
+            studentId: nil,
+            assessment: learning.assessment,
+            content: learning.content,
+            classroom: tutor.classroom,
+            now: now,
+        )
+        let classroom = tutor.classroom
+        model.canStartThreads = {
+            await (try? classroom.enrollments())?.contains { $0.status == .active } == true
+        }
+        return model
+    }
+
+    /// The comment threads of the learner's own Writing submission (AC-25.01.1); a new thread needs a tutor
+    /// (AC-25.01.5).
+    func studentCommentsModel(_ submissionId: UUID) async -> CommentThreadsViewModel? {
+        guard let classroom = tutor?.classroom else { return nil }
+        let model = CommentThreadsViewModel(
+            target: CommentTarget(type: .submissionVersion, id: submissionId, studentId: nil),
+            classroom: classroom,
+            now: now,
+        )
+        model.canStart = await (try? classroom.enrollments())?.contains { $0.status == .active } == true
+        await model.load()
+        return model
+    }
+
     func invitationsModel() -> InvitationsViewModel? {
         tutor.map { InvitationsViewModel(classroom: $0.classroom) }
     }
@@ -108,7 +140,7 @@ public extension AppModel {
 
 public extension AppModel {
     var settingsPages: [SettingsPage] {
-        SettingsPage.pages(for: profile, notifications: false)
+        SettingsPage.pages(for: profile, notifications: notificationServices != nil)
     }
 
     func profileSettingsModel() -> ProfileSettingsViewModel? {

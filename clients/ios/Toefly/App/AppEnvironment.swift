@@ -51,6 +51,16 @@ enum AppEnvironment {
             billing: billing(clients, arguments: arguments),
             account: profiles,
             values: DefaultsValueStore(),
+            notificationServices: notificationServices(clients),
+        )
+    }
+
+    /// The feed, push and the local reminders (phase 12e).
+    private static func notificationServices(_ clients: APIClients) -> NotificationServices {
+        NotificationServices(
+            repository: LiveNotificationRepository(client: clients.notification),
+            push: SystemPush(),
+            local: SystemLocalNotifications(),
         )
     }
 
@@ -139,12 +149,16 @@ enum AppEnvironment {
         )
         let speakingStore = InMemorySpeakingResponseStore(seed: FixtureBackend.seededSpeakingResponses)
         let profiles = LiveProfileRepository(client: clients.profile)
+        // `-systemNotifications` lets the push UI test ask iOS for permission; other tests never see the alert.
+        let permission: any NotificationPermissionRequesting = arguments.contains("-systemNotifications")
+            ? SystemNotificationPermission() : NoNotificationPermission()
         return AppModel(
             configuration: configuration,
             session: session,
             profiles: profiles,
             planning: LivePlanningRepository(client: clients.planning),
             practice: LivePracticeRepository(client: clients.practice),
+            notifications: permission,
             learning: learning(
                 clients,
                 uploader: FixtureUploader(),
@@ -156,6 +170,7 @@ enum AppEnvironment {
             tutor: tutor(clients),
             billing: billing(clients, arguments: arguments),
             account: profiles,
+            notificationServices: notificationServices(clients),
         )
     }
 

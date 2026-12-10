@@ -20,9 +20,15 @@ struct TutorRootView: View {
                 ProfileView(app: app)
             }
         }
+        .sheet(isPresented: $app.isNotificationsPresented) { NotificationsHost(app: app) }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+        if app.notificationServices != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                NotificationBell(app: app)
+            }
+        }
         ToolbarItem(placement: .topBarTrailing) {
             NavigationLink(value: TutorRoute.invitations) {
                 Label("Invite students", systemImage: "person.badge.plus")

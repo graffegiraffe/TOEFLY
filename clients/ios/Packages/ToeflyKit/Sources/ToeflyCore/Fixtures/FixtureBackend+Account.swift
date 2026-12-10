@@ -15,6 +15,26 @@ extension FixtureBackend {
         }
     }
 
+    /// The push tokens registered with `POST /devices` (phase 12e).
+    public var pushDevices: [String] {
+        notifications.devices
+    }
+
+    /// The feed, the channels and the push devices (notification-service, phase 12e).
+    func respondNotifications(_ operationID: String, _ request: OpenTaskRequest) -> FixtureReply? {
+        switch operationID {
+        case "listNotifications": FixtureReply(notifications.feed())
+        case "markNotificationRead": FixtureReply(notifications.markRead(request.after("notifications")))
+        case "markAllNotificationsRead": FixtureReply(notifications.markAllRead())
+        case "getNotificationPreferences":
+            FixtureReply(status: 200, json: notifications.preferences, etag: notifications.etag)
+        case "putNotificationPreferences": notifications.save(request.json, ifMatch: request.ifMatch)
+        case "registerDevice": FixtureReply(notifications.register(request.json))
+        case "deleteDevice": FixtureReply(notifications.remove(request.after("devices")))
+        default: nil
+        }
+    }
+
     /// Settings with `ETag` and `If-Match`, the export and the deletion (profile-service, phase 12e).
     func respondAccount(_ operationID: String, _ request: OpenTaskRequest) -> FixtureReply? {
         switch operationID {

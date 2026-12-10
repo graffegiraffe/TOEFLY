@@ -38,6 +38,8 @@ struct MainTabView: View {
         }
         // The paywall of a missing right with the App Store purchase (docs/07-ux-ui.md §3.21, phase 12e).
         .sheet(item: $app.paywall) { PaywallHost(app: app, request: $0) }
+        // The notifications center from the bell of Today (docs/07-ux-ui.md §4.3, phase 12e).
+        .sheet(isPresented: $app.isNotificationsPresented) { NotificationsHost(app: app) }
         .environment(\.openPaywall, openPaywall)
         // The diagnostic and mock exam runner covers the tabs and Toefly Tutor (docs/07-ux-ui.md §4.3, AC-03.01.7).
         .fullScreenCover(isPresented: examPresented) {
@@ -57,6 +59,14 @@ struct MainTabView: View {
                 }
             },
         )
+    }
+
+    @ToolbarContentBuilder private var bell: some ToolbarContent {
+        if app.notificationServices != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                NotificationBell(app: app)
+            }
+        }
     }
 
     /// The paywall from a locked week, an exam or the chat (phase 12e); nil without the billing services.
@@ -80,6 +90,7 @@ struct MainTabView: View {
                 if let today = app.today {
                     TodayView(model: today, route: app.route(for:))
                         .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .today) }
+                        .toolbar { bell }
                 }
             }
         case .weeks:
@@ -229,6 +240,8 @@ struct RouteView: View {
             ExamRouteView(app: app, route: route)
         case .vocabulary, .word, .wordSet, .vocabularyReview:
             VocabularyRouteView(app: app, route: route)
+        case let .submission(id):
+            SubmissionReviewScreen(app: app, submissionId: id)
         }
     }
 }

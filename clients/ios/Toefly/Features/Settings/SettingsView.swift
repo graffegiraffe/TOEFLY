@@ -42,7 +42,7 @@ struct SettingsPageView: View {
         switch page {
         case .profile: ProfileSettingsScreen(app: app)
         case .goal: GoalSettingsScreen(app: app)
-        case .notifications: EmptyView()
+        case .notifications: NotificationSettingsScreen(app: app)
         case .myTutor: MyTutorScreen(app: app)
         case .appearance: AppearanceSettingsScreen(app: app)
         case .privacy: PrivacySettingsScreen(app: app)

@@ -99,6 +99,7 @@ final class AccessibilityAccountUITests: XCTestCase {
             ("settings-privacy", "settings-export", "settings-privacy"),
             ("settings-account", "settings-sign-out-everywhere", "settings-account"),
             ("settings-appearance", "settings-theme", "settings-appearance"),
+            ("settings-notifications", "settings-reminder-time", "settings-notifications"),
         ] {
             let button = app.buttons[row]
             button.scrollIntoView(in: app)
@@ -143,6 +144,12 @@ final class AccessibilityAccountUITests: XCTestCase {
         code.typeText("K7F29QXA")
         app.buttons["my-tutor-continue"].tap(until: app.buttons["my-tutor-join"])
         capture(app, "my-tutor-consent", run)
+
+        let center = Launcher.launch(.withPlan, signedIn: true, contentSize: run.contentSize)
+        center.openTab("Today")
+        center.buttons["notifications-bell"].waitToAppear(timeout: 15)
+            .tap(until: center.buttons["notification-WEEK_PUBLISHED"])
+        capture(center, "notifications", run)
 
         let weeks = Launcher.launch(
             .withPlan,

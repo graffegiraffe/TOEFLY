@@ -524,3 +524,37 @@ struct StaticClassroom: ClassroomRepository, TutorPlanningRepository, TutorSubmi
         []
     }
 }
+
+@MainActor
+@Suite("The learner's comment threads")
+struct StudentCommentsTests {
+    @Test("AC-25.01.1 AC-25.01.5 a learner reads the threads of the work and starts one only with a tutor")
+    func ac25011Student() async throws {
+        let fixture = TutorFixture(.withPlan)
+        let app = AppModel(
+            configuration: .local,
+            session: FakeSession(restoreResult: true),
+            profiles: fixture.learning.profiles,
+            planning: fixture.learning.planning,
+            practice: fixtureRepositories(.withPlan).practice,
+            learning: fixture.learning.services(),
+            tutor: fixture.services,
+        )
+        let writing = try #require(UUID(uuidString: FixtureOpenTasks.seededWritingId))
+        let alone = try #require(await app.studentCommentsModel(writing))
+        #expect(!alone.canStart)
+        #expect(alone.isVisible, "the threads of a former tutor stay readable")
+        alone.newThread = "A question"
+        await alone.startThread()
+        #expect(alone.threads.count == 1, "no new thread without a tutor")
+        let joined = MyTutorViewModel(classroom: fixture.classroom)
+        await joined.load()
+        joined.code = FixtureClassroom.validCode
+        await joined.lookUp()
+        await joined.join()
+        let withTutor = try #require(await app.studentCommentsModel(writing))
+        #expect(withTutor.canStart && withTutor.isVisible)
+        let empty = try #require(await app.studentCommentsModel(UUID()))
+        #expect(empty.threads.isEmpty && empty.isVisible)
+    }
+}

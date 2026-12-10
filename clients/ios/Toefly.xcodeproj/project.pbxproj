@@ -79,6 +79,9 @@
 		D7FAF8B3A40C5A4F75F25B30 /* BillingUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9C6D2DEEA04FFA327E818B2 /* BillingUITests.swift */; };
 		1A8C4A5FE70A9DBFABD7713A /* AccessibilityAccountUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 491AE9EA265864682636311E /* AccessibilityAccountUITests.swift */; };
 		678EAB2B835654E24864F90B /* AccessibilityAudit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78C1EE413A04B33B2399418A /* AccessibilityAudit.swift */; };
+		A9EF51202387BA3A9286E85B /* PushCenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8257DDEDB347CBA8FFFC01DC /* PushCenter.swift */; };
+		EFECDBB8FF3D6A70D736B3C3 /* NotificationsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FB0216AD52B7E3F90442E8C /* NotificationsView.swift */; };
+		7465051FF518BE56DE6A9907 /* NotificationsUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6ACD4C7F946CE98C536F1301 /* NotificationsUITests.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -166,6 +169,9 @@
 		E9C6D2DEEA04FFA327E818B2 /* BillingUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BillingUITests.swift; sourceTree = "<group>"; };
 		491AE9EA265864682636311E /* AccessibilityAccountUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAccountUITests.swift; sourceTree = "<group>"; };
 		78C1EE413A04B33B2399418A /* AccessibilityAudit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AccessibilityAudit.swift; sourceTree = "<group>"; };
+		8257DDEDB347CBA8FFFC01DC /* PushCenter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushCenter.swift; sourceTree = "<group>"; };
+		5FB0216AD52B7E3F90442E8C /* NotificationsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsView.swift; sourceTree = "<group>"; };
+		6ACD4C7F946CE98C536F1301 /* NotificationsUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationsUITests.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -258,6 +264,7 @@
 				753DFB09CA75532929378CD6 /* AppEnvironment.swift */,
 				13AE5CA7DA7C7CA90931CA25 /* ToeflyApp.swift */,
 				E91EDA95C8B214F7D5168057 /* WebAuthenticationSessionAuthenticator.swift */,
+				8257DDEDB347CBA8FFFC01DC /* PushCenter.swift */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -306,6 +313,7 @@
 				1EB21C176DB2A4C4589AAC24 /* Writing */,
 				177E25A94315184B5E65FF70 /* Billing */,
 				E2181DC1780C7A2B7F3AACF4 /* Settings */,
+				F554B65CC83B3BB6998C6FB9 /* Notifications */,
 			);
 			path = Features;
 			sourceTree = "<group>";
@@ -415,6 +423,7 @@
 				E9C6D2DEEA04FFA327E818B2 /* BillingUITests.swift */,
 				491AE9EA265864682636311E /* AccessibilityAccountUITests.swift */,
 				78C1EE413A04B33B2399418A /* AccessibilityAudit.swift */,
+				6ACD4C7F946CE98C536F1301 /* NotificationsUITests.swift */,
 			);
 			path = ToeflyUITests;
 			sourceTree = "<group>";
@@ -483,6 +492,14 @@
 				9291BC67CC63BFDFFA0B5A02 /* Products.storekit */,
 			);
 			path = StoreKit;
+			sourceTree = "<group>";
+		};
+		F554B65CC83B3BB6998C6FB9 /* Notifications */ = {
+			isa = PBXGroup;
+			children = (
+				5FB0216AD52B7E3F90442E8C /* NotificationsView.swift */,
+			);
+			path = Notifications;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -646,6 +663,8 @@
 				11042AF40CE31ADC0E57FED6 /* TutorWeekView.swift in Sources */,
 				F352FF40CD2257E9C4751CD3 /* TutorSubmissionView.swift in Sources */,
 				42925F327F25FFB6315F8961 /* InvitationsView.swift in Sources */,
+				A9EF51202387BA3A9286E85B /* PushCenter.swift in Sources */,
+				EFECDBB8FF3D6A70D736B3C3 /* NotificationsView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -668,6 +687,7 @@
 				D7FAF8B3A40C5A4F75F25B30 /* BillingUITests.swift in Sources */,
 				1A8C4A5FE70A9DBFABD7713A /* AccessibilityAccountUITests.swift in Sources */,
 				678EAB2B835654E24864F90B /* AccessibilityAudit.swift in Sources */,
+				7465051FF518BE56DE6A9907 /* NotificationsUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

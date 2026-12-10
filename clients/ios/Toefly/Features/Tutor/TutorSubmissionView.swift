@@ -58,7 +58,9 @@ struct CommentThreadsView: View {
                 ForEach(model.ordered) { thread in
                     ThreadCard(model: model, thread: thread)
                 }
-                newThread
+                if model.canStart {
+                    newThread
+                }
             }
             if let error = model.error {
                 Text(error.message).font(.toeflyCaption).foregroundStyle(Color.toefly.danger)

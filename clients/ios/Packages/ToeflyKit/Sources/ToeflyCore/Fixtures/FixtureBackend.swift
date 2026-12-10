@@ -36,6 +36,8 @@ public actor FixtureBackend {
     var billing: FixtureBilling
     /// Versions, the export and the deletion of Settings (phase 12e).
     var account = FixtureAccount()
+    /// The feed, the channels and the push devices (phase 12e).
+    var notifications: FixtureNotifications
     /// Week 4 of Maria waits for the tutor until she approves it (AC-23.02.2).
     var draftApproved = false
     var isTutor: Bool {
@@ -55,6 +57,7 @@ public actor FixtureBackend {
         let completed = scenario != .newStudent && scenario != .midOnboarding && scenario != .tutor
         self.now = now
         classroom = FixtureClassroom(now: now)
+        notifications = FixtureNotifications(tutor: scenario == .tutor, now: now())
         billing = FixtureBilling(
             tutor: scenario == .tutor,
             userId: scenario == .tutor ? FixtureClassroom.tutorId : Self.userId,
@@ -142,6 +145,7 @@ public actor FixtureBackend {
             ?? respondExam(operationID, request) ?? respondVocabulary(operationID, request)
             ?? respondClassroom(operationID, request) ?? respondTutorPlanning(operationID, request)
             ?? respondBilling(operationID, request) ?? respondAccount(operationID, request)
+            ?? respondNotifications(operationID, request)
         guard var reply, reply.status >= 400, reply.body == nil else { return reply }
         reply.body = try? JSONSerialization.data(withJSONObject: problem(reply.status, "Request failed"))
         return reply

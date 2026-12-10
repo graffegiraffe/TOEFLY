@@ -35,6 +35,7 @@ stack, add launch arguments in the scheme:
 | `-speechTimeScale 0.1` | Shorter Speaking recording windows (UI tests) |
 | `-appearance dark` | Dark or light theme regardless of the simulator (UI test screenshots) |
 | `-stubStore` | An App Store that buys without StoreKit (UI tests that run without the StoreKit test session) |
+| `-systemNotifications` | Ask iOS for the notification permission in fixtures (the push UI test); other fixture runs never show the alert |
 
 ## Test
 
@@ -50,6 +51,11 @@ ToeflyKit also builds and tests on Linux with Swift 6.4 ([swiftly](https://www.s
 Keychain store and CryptoKit stay Apple-only behind `#if canImport`, and Linux uses `FoundationNetworking` and a small
 SHA-256 for PKCE. The app and the UI tests need Xcode; `ci-ios.yml` also runs on pushes of `feat/12*` branches and
 keeps the UI test screenshots as the `ios-screenshots` artifact (`gh run download <run> -n ios-screenshots`).
+
+Push without an APNs key: the simulator gets no APNs token, so the app registers a demo token `simulator-<hex>` with
+`POST /devices`; notification-service then writes `.apns` files that `xcrun simctl push booted app.toefly.ios <file>`
+shows. Links of notifications also open from `xcrun simctl openurl booted toefly://weeks/3`. The push UI test needs
+`python3 scripts/push-relay.py` running on the Mac (ci-ios starts it).
 
 StoreKit 2 runs on the local `StoreKit/Products.storekit` (product `app.toefly.pro.monthly`), set in the Run action of
 the scheme; billing-service checks the JWS against the StoreKit Testing certificate (`APP_STORE_ROOT_CERTIFICATE`).

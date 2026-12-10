@@ -87,6 +87,11 @@ jobs:
         with:
           path: clients/ios/Packages/ToeflyKit/.build
           key: ${{ steps.swiftpm-cache.outputs.cache-primary-key }}
+      # The push UI test writes an .apns file; this relay hands it to `xcrun simctl push` (docs/12 phase 12e).
+      - name: Start the simctl push relay
+        run: |
+          mkdir -p build
+          nohup python3 scripts/push-relay.py /tmp/toefly-push > build/push-relay.log 2>&1 &
       - name: Build and test on the simulator
         run: >-
           xcodebuild test -project Toefly.xcodeproj -scheme Toefly
@@ -95,6 +100,9 @@ jobs:
           -test-timeouts-enabled YES -default-test-execution-time-allowance 300 -maximum-test-execution-time-allowance 600
           -resultBundlePath build/Toefly.xcresult
           CODE_SIGNING_ALLOWED=NO
+      - name: Show the push relay log
+        if: always()
+        run: cat build/push-relay.log || true
       - name: Keep the test results and screenshots
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
