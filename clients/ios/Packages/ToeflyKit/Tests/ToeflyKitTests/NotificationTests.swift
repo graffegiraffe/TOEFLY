@@ -419,3 +419,36 @@ struct LinkSheetsTests {
         #expect(app.isTutorPresented, "with no sheet on screen the chat opens at once")
     }
 }
+
+@MainActor
+@Suite("The push token at sign-out")
+struct PushSignOutTests {
+    @Test("docs/10 §4.3 Sign out of all devices removes the push token while the access token still works")
+    func signOutEverywhere() async throws {
+        let fixture = NotificationFixture(.withPlan)
+        let clients = APIClients(
+            configuration: .local,
+            transport: FixtureTransport(backend: fixture.backend),
+            tokens: StaticTokens(),
+        )
+        let profiles = LiveProfileRepository(client: clients.profile, timeZone: { minsk })
+        let app = AppModel(
+            configuration: .local,
+            session: FakeSession(restoreResult: true),
+            profiles: profiles,
+            planning: LivePlanningRepository(client: clients.planning, timeZone: { minsk }),
+            practice: LivePracticeRepository(client: clients.practice, timeZone: { minsk }),
+            account: profiles,
+            notificationServices: fixture.services,
+            now: { testNow },
+        )
+        await app.start()
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(await fixture.backend.pushDevices.count == 1)
+        let model = try #require(app.accountSettingsModel())
+        await model.signOutEverywhere()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(app.phase == .signedOut)
+        #expect(await fixture.backend.pushDevices.isEmpty, "no pushes of this account reach the signed-out device")
+    }
+}

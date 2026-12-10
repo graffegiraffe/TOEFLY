@@ -387,6 +387,10 @@ public final class AccountSettingsViewModel {
     public private(set) var message: String?
     public let consoleURL: URL
     public var onSignedOutEverywhere: (() -> Void)?
+    /// Runs while the access token still works: the push token of this device goes first (docs/10 §4.3).
+    public var beforeSignOut: (@MainActor () async -> Void)?
+    /// The sessions stayed: what `beforeSignOut` removed comes back.
+    public var signOutFailed: (@MainActor () async -> Void)?
 
     private let account: any AccountRepository
 
@@ -400,11 +404,13 @@ public final class AccountSettingsViewModel {
         guard !working else { return }
         working = true
         defer { working = false }
+        await beforeSignOut?()
         do {
             try await account.signOutEverywhere()
             onSignedOutEverywhere?()
         } catch {
             message = error.message
+            await signOutFailed?()
         }
     }
 }

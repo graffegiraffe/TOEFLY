@@ -30,6 +30,8 @@ extension FixtureBackend {
             FixtureReply(status: 200, json: notifications.preferences, etag: notifications.etag)
         case "putNotificationPreferences": notifications.save(request.json, ifMatch: request.ifMatch)
         case "registerDevice": FixtureReply(notifications.register(request.json))
+        // After "Sign out of all devices" the access token is revoked: the device can no longer be removed.
+        case "deleteDevice" where account.signedOutEverywhere: FixtureReply(status: 401, json: nil)
         case "deleteDevice": FixtureReply(notifications.remove(request.after("devices")))
         default: nil
         }

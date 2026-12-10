@@ -180,6 +180,9 @@ public extension AppModel {
     func accountSettingsModel() -> AccountSettingsViewModel? {
         guard let account else { return nil }
         let model = AccountSettingsViewModel(account: account, issuer: configuration.oidc.issuer)
+        // Every session ends, this one's access token too: the push token goes before (docs/10 §4.3).
+        model.beforeSignOut = { [weak self] in await self?.pushSync?.unregister() }
+        model.signOutFailed = { [weak self] in await self?.syncPush() }
         model.onSignedOutEverywhere = { [weak self] in
             Task { await self?.signOut(notice: "You signed out of all devices.") }
         }
