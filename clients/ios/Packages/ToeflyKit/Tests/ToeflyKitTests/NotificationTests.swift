@@ -279,7 +279,11 @@ struct NotificationAppTests {
         await app.open(.billing)
         #expect(app.isProfilePresented)
         await app.open(.chat)
+        #expect(!app.isProfilePresented && !app.isTutorPresented, "the chat waits until the profile is gone")
+        app.sheetDismissed()
         #expect(app.isTutorPresented)
+        app.isTutorPresented = false
+        app.sheetDismissed()
         await app.open(.week(weekNo: 42))
         #expect(app.selectedTab == .today && app.todayPath.isEmpty, "an unknown week opens Today")
         await app.open(.task(UUID()))
@@ -389,5 +393,29 @@ struct LinkSheetsTests {
         await app.open(.today)
         #expect(!app.isProfilePresented && !app.isTutorPresented && !app.isNotificationsPresented)
         #expect(app.selectedTab == .today)
+    }
+
+    @Test("AC-19.05.3 a chat or billing notification in the center opens its sheet once the center is gone")
+    func sheetAfterCenter() async {
+        let fixture = fixtureRepositories(.withPlan)
+        let app = AppModel(
+            configuration: .local,
+            session: FakeSession(restoreResult: true),
+            profiles: fixture.profiles,
+            planning: fixture.planning,
+            practice: fixture.practice,
+        )
+        await app.start()
+        app.isNotificationsPresented = true
+        await app.open(.billing)
+        #expect(!app.isNotificationsPresented)
+        #expect(!app.isProfilePresented, "no second sheet while the center is dismissing")
+        app.sheetDismissed()
+        #expect(app.isProfilePresented)
+        app.isProfilePresented = false
+        app.sheetDismissed()
+        #expect(!app.isProfilePresented, "the sheet opens once")
+        await app.open(.chat)
+        #expect(app.isTutorPresented, "with no sheet on screen the chat opens at once")
     }
 }

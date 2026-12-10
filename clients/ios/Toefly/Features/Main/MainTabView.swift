@@ -25,21 +25,30 @@ struct MainTabView: View {
                     .padding(.bottom, 72)
             }
         }
-        // The full chat opens as a large sheet (docs/07-ux-ui.md §5.17); a paywall it asked for follows it.
+        // The full chat opens as a large sheet (docs/07-ux-ui.md §5.17); a paywall it asked for follows it. Every
+        // sheet hands over to the one a link or the chat asked for once it is gone (`sheetDismissed`).
         .sheet(
             isPresented: $app.isTutorPresented,
-            onDismiss: { app.tutorChatDismissed() },
+            onDismiss: { app.sheetDismissed() },
             content: { TutorHost(app: app).presentationDetents([.large]) },
         )
-        .sheet(isPresented: $app.isProfilePresented) {
-            NavigationStack {
-                ProfileView(app: app)
-            }
-        }
+        .sheet(
+            isPresented: $app.isProfilePresented,
+            onDismiss: { app.sheetDismissed() },
+            content: { NavigationStack { ProfileView(app: app) } },
+        )
         // The paywall of a missing right with the App Store purchase (docs/07-ux-ui.md §3.21, phase 12e).
-        .sheet(item: $app.paywall) { PaywallHost(app: app, request: $0) }
+        .sheet(
+            item: $app.paywall,
+            onDismiss: { app.sheetDismissed() },
+            content: { PaywallHost(app: app, request: $0) },
+        )
         // The notifications center from the bell of Today (docs/07-ux-ui.md §4.3, phase 12e).
-        .sheet(isPresented: $app.isNotificationsPresented) { NotificationsHost(app: app) }
+        .sheet(
+            isPresented: $app.isNotificationsPresented,
+            onDismiss: { app.sheetDismissed() },
+            content: { NotificationsHost(app: app) },
+        )
         .environment(\.openPaywall, openPaywall)
         // The diagnostic and mock exam runner covers the tabs and Toefly Tutor (docs/07-ux-ui.md §4.3, AC-03.01.7).
         .fullScreenCover(isPresented: examPresented) {

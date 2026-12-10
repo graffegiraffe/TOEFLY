@@ -8,10 +8,9 @@ public extension AppModel {
         guard let notifications = notificationServices else { return nil }
         let model = NotificationsViewModel(repository: notifications.repository, now: now)
         model.onUnreadChange = { [weak self] count in self?.unreadCount = count }
+        // `open` closes the center; a sheet of the link follows once the center is gone.
         model.onOpen = { [weak self] link in
-            guard let self else { return }
-            isNotificationsPresented = false
-            Task { await self.open(link ?? .today) }
+            Task { await self?.open(link ?? .today) }
         }
         return model
     }
@@ -49,13 +48,16 @@ public extension AppModel {
 
     /// The screen of a link in its tab, with the stack of that tab rebuilt (docs/07-ux-ui.md §4.3).
     func open(_ link: DeepLink) async {
-        // The screen of the link comes to the front: the sheets over the tabs close.
+        // The screen of the link comes to the front: the sheets over the tabs close. A sheet of the link (the chat,
+        // the profile) waits until they are gone: SwiftUI drops a sheet presented while another one is dismissing.
+        let covered = isNotificationsPresented || isProfilePresented || isTutorPresented || paywall != nil
         isNotificationsPresented = false
         isProfilePresented = false
         isTutorPresented = false
+        pendingSheet = nil
         switch phase {
-        case .main: await openStudent(link)
-        case .tutor: await openTutor(link)
+        case .main: await openStudent(link, covered: covered)
+        case .tutor: await openTutor(link, covered: covered)
         case .launching, .signedOut, .onboarding: pendingLink = link
         }
     }
@@ -68,7 +70,28 @@ public extension AppModel {
     }
 }
 
+/// A sheet a link opens over the tabs.
+enum LinkSheet: Equatable {
+    case profile, tutorChat
+}
+
 extension AppModel {
+    func present(_ sheet: LinkSheet) {
+        switch sheet {
+        case .profile: isProfilePresented = true
+        case .tutorChat: isTutorPresented = true
+        }
+    }
+
+    /// Now, or after the sheet on screen is gone (`sheetDismissed`).
+    private func show(_ sheet: LinkSheet, covered: Bool) {
+        if covered {
+            pendingSheet = sheet
+        } else {
+            present(sheet)
+        }
+    }
+
     /// After sign-in: the push token, the bell, then a link that came early.
     func signedInForNotifications() {
         guard let notifications = notificationServices else { return }
@@ -94,7 +117,7 @@ extension AppModel {
         await pushSync.refreshReminders(todayDone: done, now: now(), calendar: .current)
     }
 
-    private func openStudent(_ link: DeepLink) async {
+    private func openStudent(_ link: DeepLink, covered: Bool) async {
         switch link {
         case let .week(weekNo):
             guard let id = await weekId(weekNo) else { return showToday() }
@@ -112,9 +135,9 @@ extension AppModel {
             selectedTab = .home
             homePath = [.submission(id)]
         case .billing:
-            isProfilePresented = true
+            show(.profile, covered: covered)
         case .chat:
-            isTutorPresented = true
+            show(.tutorChat, covered: covered)
         case .today, .students, .student, .studentWeek, .studentSubmission:
             showToday()
         }
@@ -125,7 +148,7 @@ extension AppModel {
         todayPath = []
     }
 
-    private func openTutor(_ link: DeepLink) async {
+    private func openTutor(_ link: DeepLink, covered: Bool) async {
         switch link {
         case let .student(id):
             tutorPath = [.student(id)]
@@ -140,7 +163,7 @@ extension AppModel {
             let name = tutorDashboard?.rows.first { $0.student.id == studentId }?.student.displayName ?? "Student"
             tutorPath = [.student(studentId), .week(weekId: week.id, studentId: studentId, studentName: name)]
         case .billing:
-            isProfilePresented = true
+            show(.profile, covered: covered)
         default:
             tutorPath = []
         }

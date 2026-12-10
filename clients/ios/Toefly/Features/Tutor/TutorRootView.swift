@@ -15,12 +15,17 @@ struct TutorRootView: View {
                     .navigationDestination(for: TutorRoute.self) { TutorRouteView(app: app, route: $0) }
             }
         }
-        .sheet(isPresented: $app.isProfilePresented) {
-            NavigationStack {
-                ProfileView(app: app)
-            }
-        }
-        .sheet(isPresented: $app.isNotificationsPresented) { NotificationsHost(app: app) }
+        // The profile a link asked for opens once the center is gone (`sheetDismissed`).
+        .sheet(
+            isPresented: $app.isProfilePresented,
+            onDismiss: { app.sheetDismissed() },
+            content: { NavigationStack { ProfileView(app: app) } },
+        )
+        .sheet(
+            isPresented: $app.isNotificationsPresented,
+            onDismiss: { app.sheetDismissed() },
+            content: { NotificationsHost(app: app) },
+        )
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {

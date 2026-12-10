@@ -137,6 +137,8 @@ public final class AppModel {
     public var isNotificationsPresented = false
     /// A link that came before the screens were ready (a push that launched the app).
     var pendingLink: DeepLink?
+    /// A sheet a link asked for while another sheet was on screen: it opens once that one is gone (one at a time).
+    var pendingSheet: LinkSheet?
     var pushSync: PushTokenSync?
     var transactions: TransactionObserver?
 
@@ -304,6 +306,7 @@ public final class AppModel {
         tutorDashboard = nil
         tutorPath = []
         pushSync = nil
+        pendingSheet = nil
         unreadCount = 0
         isNotificationsPresented = false
         weekModels = [:]

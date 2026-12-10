@@ -294,9 +294,9 @@ struct BillingAppTests {
         app.openPaywall(.aiTutorChat)
         #expect(!app.isTutorPresented)
         #expect(app.paywall == nil, "the chat closes first")
-        app.tutorChatDismissed()
+        app.sheetDismissed()
         #expect(app.paywall == PaywallRequest(reason: .aiTutorChat))
-        app.tutorChatDismissed()
+        app.sheetDismissed()
         #expect(app.paywall == PaywallRequest(reason: .aiTutorChat))
         app.paywall = nil
         app.openPaywall(.mockExam)

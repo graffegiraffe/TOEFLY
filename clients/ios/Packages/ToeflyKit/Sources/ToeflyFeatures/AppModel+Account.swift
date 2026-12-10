@@ -102,11 +102,14 @@ public extension AppModel {
         }
     }
 
-    /// The tutor chat is gone: a paywall it asked for opens now.
-    func tutorChatDismissed() {
+    /// A sheet is gone: the paywall the tutor chat asked for, or the sheet of a link, opens now.
+    func sheetDismissed() {
         if let pendingPaywall {
             paywall = pendingPaywall
             self.pendingPaywall = nil
+        } else if let pendingSheet {
+            self.pendingSheet = nil
+            present(pendingSheet)
         }
     }
 
