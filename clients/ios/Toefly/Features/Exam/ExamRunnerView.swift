@@ -90,12 +90,15 @@ struct ExamModuleView: View {
                     .padding(.vertical, Space.s2)
                     .accessibilityIdentifier("exam-warning")
             }
+            // The footer sits in the bottom inset, as in the player of 12b: the task scrolls under it.
             stepContent
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color.toefly.surfaceTask)
-            if case .items = model.step {
-                footer
-            }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if case .items = model.step {
+                        footer
+                    }
+                }
         }
         .alert("Finish this part?", isPresented: $model.isConfirmingFinish) {
             Button("Keep working", role: .cancel) {}
@@ -215,6 +218,7 @@ struct ExamModuleView: View {
                 Text("Exam mode: you can't go back")
                     .font(.toeflyCaption)
                     .foregroundStyle(Color.toefly.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: Space.s2)
                 if model.isLastStep {
                     Button {
