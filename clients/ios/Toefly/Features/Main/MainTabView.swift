@@ -149,8 +149,24 @@ struct RouteView: View {
         case let .task(task):
             TaskScreen(app: app, task: task, tab: tab)
         case let .review(attemptId):
-            ReviewView(model: app.reviewModel(attemptId)) { app.isTutorPresented = true }
+            ReviewScreen(app: app, attemptId: attemptId)
         }
+    }
+}
+
+/// The review of a closed task. The model lives in `@State`: a model made in `body` was replaced by a fresh, never
+/// loaded one whenever the stack redrew, and the review stayed a skeleton.
+private struct ReviewScreen: View {
+    let app: AppModel
+    @State private var model: ReviewViewModel
+
+    init(app: AppModel, attemptId: UUID) {
+        self.app = app
+        _model = State(initialValue: app.reviewModel(attemptId))
+    }
+
+    var body: some View {
+        ReviewView(model: model) { app.isTutorPresented = true }
     }
 }
 
