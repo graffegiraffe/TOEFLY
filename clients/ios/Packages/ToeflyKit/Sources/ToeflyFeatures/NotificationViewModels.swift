@@ -50,11 +50,22 @@ public final class PushTokenSync {
     }
 
     public func register() async {
-        guard await services.push.isAuthorized() else { return }
+        let registered = token ?? values.string(PushToken.key)
+        guard await services.push.isAuthorized() else {
+            // Notifications are off in iOS: nothing would show, so the device leaves the server too.
+            if registered != nil {
+                await unregister()
+            }
+            return
+        }
         let apns = await services.push.deviceToken().map(PushToken.hex)
         let token = apns ?? PushToken.demo(values)
         isDemo = apns == nil
         guard await (try? services.repository.registerDevice(token: token)) != nil else { return }
+        // A new token (APNs rotated it, or the demo token gave way to APNs) replaces the old one.
+        if let registered, registered != token {
+            try? await services.repository.removeDevice(token: registered)
+        }
         self.token = token
         values.set(token, for: PushToken.key)
     }

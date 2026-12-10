@@ -23,6 +23,11 @@ struct NotificationFixture {
     }
 
     var services: NotificationServices {
+        services(push: push)
+    }
+
+    /// The same backend with another device: a new APNs token, or notifications off in iOS.
+    func services(push: StubPush) -> NotificationServices {
         NotificationServices(repository: repository, push: push, local: local)
     }
 }
@@ -233,6 +238,22 @@ struct NotificationTests {
         await nothing.register()
         #expect(nothing.token == nil)
         #expect(await refused.backend.pushDevices.isEmpty)
+    }
+
+    @Test("05 §6.13 note 3 a new token replaces the old one; with notifications off in iOS the device goes")
+    func tokenChanges() async {
+        let fixture = NotificationFixture()
+        let values = InMemoryValueStore()
+        await PushTokenSync(services: fixture.services, values: values).register()
+        #expect(await fixture.backend.pushDevices.first?.hasPrefix("simulator-") == true)
+        let apns = Data(repeating: 0xCD, count: 32)
+        let device = fixture.services(push: StubPush(token: apns))
+        await PushTokenSync(services: device, values: values).register()
+        #expect(await fixture.backend.pushDevices == [PushToken.hex(apns)], "the demo token is gone")
+        let off = fixture.services(push: StubPush(authorized: false))
+        await PushTokenSync(services: off, values: values).register()
+        #expect(await fixture.backend.pushDevices.isEmpty)
+        #expect(values.string(PushToken.key) == nil)
     }
 }
 
