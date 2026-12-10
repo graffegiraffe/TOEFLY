@@ -28,6 +28,7 @@ public actor FixtureBackend {
     private var study: FixtureStudy
     private var open = FixtureOpenTasks()
     private var exam: FixtureExam
+    private var vocabulary: FixtureVocabulary
     public private(set) var savedRequests: [String] = []
 
     /// Heartbeats the time tracker sent, in order (AC-16.01.1).
@@ -57,6 +58,7 @@ public actor FixtureBackend {
         ]
         hasPlan = scenario == .withPlan || scenario == .behind || scenario == .examInProgress
         exam = FixtureExam(scenario: scenario, now: now)
+        vocabulary = FixtureVocabulary(now: now)
         study = FixtureStudy(behind: scenario == .behind)
         if scenario == .midOnboarding {
             onboarding["status"] = "IN_PROGRESS"
@@ -116,7 +118,7 @@ public actor FixtureBackend {
             ifMatch: ifMatch,
         )
         let reply = respondAssessment(operationID, request) ?? respondTutor(operationID, request)
-            ?? respondExam(operationID, request)
+            ?? respondExam(operationID, request) ?? respondVocabulary(operationID, request)
         guard var reply, reply.status >= 400, reply.body == nil else { return reply }
         reply.body = try? JSONSerialization.data(withJSONObject: problem(reply.status, "Request failed"))
         return reply
@@ -197,6 +199,30 @@ public actor FixtureBackend {
         case "getExamResult": return FixtureReply(exam.result(sessionId))
         case "listExamResults": return FixtureReply(exam.results(kind: request.query("kind")))
         default: return nil
+        }
+    }
+
+    /// vocabulary-service (phase 12d).
+    private func respondVocabulary(_ operationID: String, _ request: OpenTaskRequest) -> FixtureReply? {
+        switch operationID {
+        case "lookupWord": FixtureReply(vocabulary.lookup(term: request.query("term")))
+        case "addVocabularyEntry": FixtureReply(vocabulary.add(request.json))
+        case "addVocabularyEntries": FixtureReply(vocabulary.addAll(request.json))
+        case "listVocabularyEntries": FixtureReply(vocabulary.list { request.query($0) })
+        case "getVocabularyEntry": FixtureReply(vocabulary.get(request.after("vocabulary-entries")))
+        case "updateVocabularyEntry":
+            vocabulary.update(request.after("vocabulary-entries"), ifMatch: request.ifMatch, body: request.json)
+        case "deleteVocabularyEntry": FixtureReply(vocabulary.delete(request.after("vocabulary-entries")))
+        case "listDueReviewCards": FixtureReply(vocabulary.due())
+        case "startReviewSession": FixtureReply(vocabulary.startSession())
+        case "getReviewSession": FixtureReply(vocabulary.session(request.after("review-sessions")))
+        case "reviewCard": FixtureReply(vocabulary.grade(cardId: request.after("review-cards"), body: request.json))
+        case "completeReviewSession": FixtureReply(vocabulary.complete(request.after("review-sessions")))
+        case "listWordSets": FixtureReply(vocabulary.wordSets())
+        case "getWordSet": FixtureReply(vocabulary.wordSet(request.after("word-sets")))
+        case "enrollWordSet": FixtureReply(vocabulary.enroll(request.after("word-sets")))
+        case "suggestWords": FixtureReply(vocabulary.suggestions())
+        default: nil
         }
     }
 

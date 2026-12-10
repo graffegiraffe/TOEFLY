@@ -226,7 +226,9 @@ struct WeeksTests {
         #expect(TaskDestination.of(task("Listen and repeat: Campus gym")) == .openTask)
         #expect(TaskDestination
             .of(task("Round-Up Unit 4: Past simple")) ==
-            .later("Grammar and vocabulary units open in the next update of TOEFLY."))
+            .later("Grammar units open in the next update of TOEFLY."))
+        #expect(try TaskDestination.of(task("Collins Vocabulary Unit 3: Life Science")) ==
+            .wordSet(#require(UUID(uuidString: FixtureVocabulary.unitThreeId))))
         #expect(try TaskDestination
             .of(task("TOEFL Resources: Reading tips")) ==
             .external(#require(URL(string: "https://www.toeflresources.com/reading-section/"))))
@@ -240,7 +242,8 @@ struct WeeksTests {
                 estimatedMinutes: 1,
             ))
         }
-        #expect(other(.vocabularyReview) == .later("Vocabulary review opens in the next update of TOEFLY."))
+        #expect(other(.vocabularyReview) == .vocabularyReview)
+        #expect(other(.vocabularyUnit) == .later("This unit is not available."), "a unit task without its unit")
         #expect(other(.mockExam) == .exam)
         #expect(other(.tutorMaterial) == .later("Materials from your tutor open in the next update of TOEFLY."))
         #expect(other(.externalResource) == .later("This link is not available."))

@@ -16,6 +16,8 @@ public struct LearningServices {
     public var exams: (any MockExamRepository)?
     /// The screen of each exam module and its Writing and Speaking submissions between launches.
     public var examMemory: any ExamRunnerStore
+    /// The dictionary and the FSRS reviews (phase 12d).
+    public var vocabulary: (any VocabularyRepository)?
 
     public init(
         assessment: any AssessmentRepository,
@@ -27,6 +29,7 @@ public struct LearningServices {
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         exams: (any MockExamRepository)? = nil,
         examMemory: any ExamRunnerStore = ExamRunnerMemory.volatile(),
+        vocabulary: (any VocabularyRepository)? = nil,
     ) {
         self.assessment = assessment
         self.speech = speech
@@ -37,6 +40,7 @@ public struct LearningServices {
         self.sleep = sleep
         self.exams = exams
         self.examMemory = examMemory
+        self.vocabulary = vocabulary
     }
 }
 
