@@ -293,6 +293,23 @@ struct VocabularyTests {
         #expect(unavailable.unavailable && unavailable.words.isEmpty)
     }
 
+    @Test("AC-15.01.1 AC-15.02.1 the review of a Reading set shows its text for word cards and its key words")
+    func ac15011ReviewText() async throws {
+        let fixture = fixtureRepositories(.withPlan)
+        let week = try await fixture.planning.week(id: weekThree)
+        let done = try #require(week.tasks.first { $0.title == "Daily life: Campus Gym Email" })
+        let model = try ReviewViewModel(attemptId: #require(done.lastAttemptId), repository: fixture.practice)
+        await model.load()
+        #expect(model.readingText.first == "Starting Monday, the campus gym will open at 6 am instead of 7 am.")
+        #expect(model.readingText.count == 3)
+        #expect(model.sourceTitle != nil)
+        #expect(model.keyWordsItemSetId == done.itemSetId)
+        let words = try #require(week.tasks.first { $0.title == "Build a sentence: Practice 3" })
+        let writing = try ReviewViewModel(attemptId: #require(words.lastAttemptId), repository: fixture.practice)
+        await writing.load()
+        #expect(writing.readingText.isEmpty && writing.keyWordsItemSetId == nil)
+    }
+
     @Test("docs/07 §5.14 Today shows the vocabulary review from vocabulary-service")
     func todayCard() async {
         let fixture = LearningFixture()

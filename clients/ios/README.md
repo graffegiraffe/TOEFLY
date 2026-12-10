@@ -26,7 +26,7 @@ stack, add launch arguments in the scheme:
 
 | Argument | Effect |
 |---|---|
-| `-fixtures new-student` · `mid-onboarding` · `onboarded` · `with-plan` | In-memory backend and identity provider |
+| `-fixtures new-student` · `mid-onboarding` · `onboarded` · `with-plan` · `exam-in-progress` | In-memory backend and identity provider (`exam-in-progress`: a mock exam left in Listening, the runner opens at launch) |
 | `-signedIn` | Start with a stored session |
 | `-authOutcome cancel` | The sign-in sheet is cancelled |
 | `-expireSession` | The refresh token is rejected right after launch |
