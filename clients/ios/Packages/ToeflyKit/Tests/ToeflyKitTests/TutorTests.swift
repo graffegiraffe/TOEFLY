@@ -206,6 +206,27 @@ struct TutorTests {
         tutor.continuation?.finish()
     }
 
+    @Test("New chat while the answer streams stops it and clears the chat")
+    func newChatWhileStreaming() async {
+        let tutor = ScriptedTutor()
+        tutor.holdOpen = true
+        tutor.firstStream = [
+            ChatStreamItem(id: "1", event: .meta(messageId: messageId)),
+            ChatStreamItem(id: "2", event: .token("Half an ")),
+        ]
+        let chat = TutorChatViewModel(repository: tutor, sleep: noSleep)
+        let sending = Task { await chat.send("Explain") }
+        while chat.turns.last?.reply.text.isEmpty ?? true {
+            await Task.yield()
+        }
+        chat.newChat()
+        await sending.value
+        #expect(chat.turns.isEmpty)
+        #expect(chat.thread == nil)
+        #expect(!chat.isStreaming)
+        tutor.continuation?.finish()
+    }
+
     @Test("AC-17.01.5 AC-17.04.4 AC-17.05.2 refusals before the answer")
     func ac17015Refusals() async {
         let tutor = ScriptedTutor()
