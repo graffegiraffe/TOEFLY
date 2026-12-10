@@ -63,12 +63,7 @@ private struct ExamResultScreen: View {
 
     var body: some View {
         if let model {
-            ExamResultView(model: model) {
-                // "Go to your plan": the weeks of the plan the diagnostic started.
-                app.homePath = []
-                app.libraryPath = []
-                app.selectedTab = .weeks
-            }
+            ExamResultView(model: model) { Task { await app.openPlan() } }
         }
     }
 }

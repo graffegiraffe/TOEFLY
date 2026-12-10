@@ -353,6 +353,28 @@ struct ExamScreensTests {
         #expect(app.examListModel() != nil)
     }
 
+    @Test("AC-03.02.2 Go to your plan: the weeks once the plan exists, Home while it is being built")
+    func ac03022GoToPlan() async {
+        for (scenario, tab) in [(FixtureScenario.onboarded, AppTab.home), (.withPlan, .weeks)] {
+            let fixture = LearningFixture(scenario)
+            let app = AppModel(
+                configuration: .local,
+                session: FakeSession(restoreResult: true),
+                profiles: fixture.profiles,
+                planning: fixture.planning,
+                practice: fixtureRepositories(scenario).practice,
+                learning: fixture.services(),
+            )
+            await app.start()
+            app.selectedTab = .library
+            app.homePath = [.examResult(sessionId: UUID())]
+            app.libraryPath = [.mockExams]
+            await app.openPlan()
+            #expect(app.selectedTab == tab)
+            #expect(app.homePath.isEmpty && app.libraryPath.isEmpty)
+        }
+    }
+
     @Test("AC-12.01.1 a MOCK_EXAM task opens the intro with its week task; Home opens the diagnostic")
     func ac12011Routes() async {
         let fixture = LearningFixture()
