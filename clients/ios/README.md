@@ -10,7 +10,7 @@ Glass only on the chrome, the simulator only (no paid Apple developer account).
 | `Toefly/` | App target: composition root, screens, design system (`DesignSystem/Tokens.swift`, `Components/`), assets |
 | `ToeflyUITests/` | XCUITest per story (`test_AC_…`), accessibility audits and light/dark/AX3 screenshots |
 | `Packages/ToeflyKit/` | Swift package: generated API clients, authentication, networking, view models and their tests |
-| `Packages/ToeflyKit/Sources/<Service>API` | `swift-openapi-generator` clients of profile, planning, practice, assessment, speech, tutor-agent, content, mockexam, vocabulary, classroom and billing; `openapi.yaml` is a link to (profile) or a normalized copy of `services/<svc>/src/main/openapi/` |
+| `Packages/ToeflyKit/Sources/<Service>API` | `swift-openapi-generator` clients of profile, planning, practice, assessment, speech, tutor-agent, content, mockexam, vocabulary, classroom, billing and notification; `openapi.yaml` is a link to (profile) or a normalized copy of `services/<svc>/src/main/openapi/` |
 | `project.yml` | XcodeGen spec; `Toefly.xcodeproj` is generated from it and committed |
 | `scripts/generate-color-assets.py` | Writes the color sets (light and dark) from the design tokens of docs/07 §2.1–2.3 |
 

@@ -16,6 +16,7 @@ on:
       - "services/vocabulary-service/src/main/openapi/**"
       - "services/classroom-service/src/main/openapi/**"
       - "services/billing-service/src/main/openapi/**"
+      - "services/notification-service/src/main/openapi/**"
       - ".github/workflows/ci-ios.yml"
   push:
     # feat/12* also run on push: the iOS phases are built without a Mac, so the app and its UI tests are checked
@@ -34,6 +35,7 @@ on:
       - "services/vocabulary-service/src/main/openapi/**"
       - "services/classroom-service/src/main/openapi/**"
       - "services/billing-service/src/main/openapi/**"
+      - "services/notification-service/src/main/openapi/**"
       - ".github/workflows/ci-ios.yml"
 
 permissions: {}

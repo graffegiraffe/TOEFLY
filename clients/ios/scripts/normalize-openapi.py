@@ -35,6 +35,7 @@ TARGETS = {
     "VocabularyAPI": REPO / "services/vocabulary-service/src/main/openapi/vocabulary-service.yaml",
     "ClassroomAPI": REPO / "services/classroom-service/src/main/openapi/classroom-service.yaml",
     "BillingAPI": REPO / "services/billing-service/src/main/openapi/billing-service.yaml",
+    "NotificationAPI": REPO / "services/notification-service/src/main/openapi/notification-service.yaml",
 }
 
 NULLABLE = re.compile(
