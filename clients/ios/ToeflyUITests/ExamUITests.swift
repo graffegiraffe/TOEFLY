@@ -30,6 +30,10 @@ final class ExamUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["exam-timer"].exists)
         XCTAssertFalse(app.tabBars.firstMatch.isHittable, "the runner covers the tab bar")
         XCTAssertFalse(app.buttons["tutor-fab"].exists, "no Toefly Tutor during an exam (AC-03.01.7)")
+        let exit = app.buttons["exam-exit"]
+        XCTAssertEqual(exit.label, "Exit")
+        XCTAssertLessThan(exit.frame.height, 60, "the exit stays one line next to the title")
+        XCTAssertGreaterThan(exit.frame.width, exit.frame.height, "the word Exit is not squeezed under the icon")
         attachScreenshot(app, named: "exam-runner")
     }
 
