@@ -104,40 +104,49 @@ struct ExamModuleView: View {
         }
     }
 
+    /// The section and the exit on the first line, the question and the timer on the second; both lines wrap at the
+    /// largest text sizes instead of cutting the title.
     private var header: some View {
         VStack(alignment: .leading, spacing: Space.s1) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            HStack(alignment: .center, spacing: Space.s2) {
                 Text(model.title)
                     .font(.toeflyBodyStrong)
                     .foregroundStyle(Color.toefly.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .layoutPriority(1)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("exam-title")
-                Spacer(minLength: Space.s2)
                 Button(action: exit) {
                     Label(exitTitle, systemImage: "rectangle.portrait.and.arrow.right")
                         .font(.toeflyCaption.weight(.semibold))
+                        .padding(.horizontal, Space.s2)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(Color.toefly.inkMuted)
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("exam-exit")
             }
-            HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            HStack(alignment: .center, spacing: Space.s2) {
                 if model.step != nil {
                     Text(model.questionText)
                         .font(.toeflyCaption)
                         .foregroundStyle(Color.toefly.inkMuted)
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("exam-question")
                 }
                 Spacer(minLength: Space.s2)
                 Label(model.clockText, systemImage: "timer")
                     .font(.toeflyBody.monospacedDigit().weight(.semibold))
                     .foregroundStyle(model.secondsLeft <= 60 ? Color.toefly.danger : Color.toefly.ink)
+                    .fixedSize()
                     .accessibilityLabel("Time left in this part")
                     .accessibilityValue(model.clockText)
                     .accessibilityIdentifier("exam-timer")
             }
         }
+        .fixedSize(horizontal: false, vertical: true)
         .padding(.horizontal, Space.s4)
         .padding(.vertical, Space.s2)
         .background(Color.toefly.surface)
