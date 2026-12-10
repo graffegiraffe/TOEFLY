@@ -48,6 +48,19 @@ struct TutorWorkspaceTests {
         #expect(ivan.draft == nil)
     }
 
+    @Test("AC-22.05.1 a student whose weeks cannot be read keeps a row; the others stay on the dashboard")
+    func ac22051UnreadableWeeks() async throws {
+        let fixture = TutorFixture()
+        var services = fixture.services
+        services.planning = RefusingWeeks(base: fixture.learning.planning, refused: ivanId)
+        let model = TutorDashboardViewModel(services: services, now: { testNow })
+        await model.load()
+        #expect(model.loadState == .loaded)
+        let ivan = try #require(model.rows.first { $0.student.id == ivanId })
+        #expect(ivan.current == nil)
+        #expect(model.rows.first { $0.student.id == mariaId }?.current?.weekNo == 3)
+    }
+
     @Test("AC-22.05.3 the filter Awaiting approval keeps the students with a draft")
     func ac22053Filter() async {
         let model = TutorDashboardViewModel(services: TutorFixture().services, now: { testNow })
@@ -556,5 +569,30 @@ struct StudentCommentsTests {
         #expect(withTutor.canStart && withTutor.isVisible)
         let empty = try #require(await app.studentCommentsModel(UUID()))
         #expect(empty.threads.isEmpty && empty.isVisible)
+    }
+}
+
+/// planning-service refuses the weeks of one student: no plan yet, or the plan is hidden from the tutor.
+struct RefusingWeeks: TutorPlanningRepository {
+    let base: any TutorPlanningRepository
+    let refused: UUID
+
+    func studentWeeks(studentId: UUID) async throws(APIError) -> [WeekSummary] {
+        if studentId == refused {
+            throw .server(status: 403, title: "Hidden from the tutor", traceId: nil)
+        }
+        return try await base.studentWeeks(studentId: studentId)
+    }
+
+    func pendingApprovals() async throws(APIError) -> [PendingApproval] {
+        try await base.pendingApprovals()
+    }
+
+    func week(id: UUID) async throws(APIError) -> Week {
+        try await base.week(id: id)
+    }
+
+    func approve(weekId: UUID, note: String?) async throws(APIError) -> Week {
+        try await base.approve(weekId: weekId, note: note)
     }
 }

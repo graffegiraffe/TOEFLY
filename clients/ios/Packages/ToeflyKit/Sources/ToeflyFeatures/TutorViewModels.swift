@@ -122,8 +122,9 @@ public final class TutorDashboardViewModel {
             let roster = try await services.classroom.students()
             let pending = try await services.planning.pendingApprovals()
             var weeks: [UUID: [WeekSummary]] = [:]
+            // A student whose weeks cannot be read (no plan yet, or hidden from the tutor) still has a row.
             for student in roster.students {
-                weeks[student.id] = try await services.planning.studentWeeks(studentId: student.id)
+                weeks[student.id] = await (try? services.planning.studentWeeks(studentId: student.id)) ?? []
             }
             rows = roster.students.map { student in
                 Row(
