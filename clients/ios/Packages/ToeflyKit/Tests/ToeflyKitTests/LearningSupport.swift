@@ -235,3 +235,24 @@ final class FlakySpeech: SpeechRepository, @unchecked Sendable {
         try await inner.transcript(recordingId: recordingId)
     }
 }
+
+/// Prompts that leave the screen while the second one (the first sentence after the situation) plays.
+@MainActor
+final class LeavingPrompts: PromptPlaying {
+    var onSecondPlay: (() -> Void)?
+    private(set) var plays = 0
+    private(set) var beeps = 0
+
+    func play(_: URL?) async {
+        plays += 1
+        if plays == 2 {
+            onSecondPlay?()
+        }
+    }
+
+    func beep() async {
+        beeps += 1
+    }
+
+    func stop() {}
+}

@@ -10,7 +10,7 @@ struct SpeakingTests {
     private func listenAndRepeat(
         _ fixture: LearningFixture,
         recorder: StubAudioRecorder = StubAudioRecorder(sleep: noSleep),
-        prompts: StubPromptPlayer = StubPromptPlayer(sleep: noSleep),
+        prompts: any PromptPlaying = StubPromptPlayer(sleep: noSleep),
         microphone: StubMicrophone = StubMicrophone(),
         speech: (any SpeechRepository)? = nil,
     ) async throws -> SpeakingPlayerViewModel {
@@ -182,6 +182,24 @@ struct SpeakingTests {
         #expect(submitted)
         #expect(recorder.recordings == 7, "the first sentence is not recorded again")
         #expect(speech.uploads == 10)
+    }
+
+    @Test("Leaving during a prompt stops the set: nothing more is recorded or handed in")
+    func leavingStopsTheSet() async throws {
+        let fixture = LearningFixture(seeded: false)
+        let recorder = StubAudioRecorder(sleep: noSleep)
+        let prompts = LeavingPrompts()
+        let model = try await listenAndRepeat(fixture, recorder: recorder, prompts: prompts)
+        prompts.onSecondPlay = { model.cancel() }
+        await model.prepare()
+        model.consentGiven = true
+        var submitted = false
+        model.onSubmitted = { _ in submitted = true }
+        await model.start()
+        #expect(recorder.recordings == 0)
+        #expect(prompts.beeps == 0)
+        #expect(!submitted)
+        #expect(model.stage == .prompt)
     }
 
     @Test("A failed hand-in offers Try again")
