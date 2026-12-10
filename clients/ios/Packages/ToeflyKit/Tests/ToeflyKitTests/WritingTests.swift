@@ -142,6 +142,32 @@ struct WritingTests {
         #expect(open.isPlaying)
     }
 
+    @Test("An unsaved text is not handed in, and Save and exit asks before it is lost")
+    func failedSaveKeepsTheEditor() async throws {
+        let fixture = LearningFixture()
+        let flaky = FlakyAssessment(fixture.assessment)
+        let (open, editor) = try await editor(fixture, assessment: flaky)
+        editor.text = emailText
+        flaky.failedSaves = 1
+        await editor.submit()
+        #expect(editor.error == .offline)
+        #expect(open.isPlaying, "the editor stays")
+        let id = editor.submission.id
+        #expect(try await fixture.assessment.submission(id: id).currentVersion?.status == .draft)
+        editor.text = emailText + " Thanks."
+        flaky.failedSaves = 1
+        #expect(await editor.saveBeforeExit() == false)
+        #expect(editor.isConfirmingUnsavedExit)
+        #expect(await editor.saveBeforeExit())
+        #expect(try await fixture.assessment.submission(id: id).currentVersion?.text == emailText + " Thanks.")
+        await editor.submit()
+        #expect(editor.error == nil)
+        guard case .writingReview = open.stage else {
+            Issue.record("no review after a saved hand-in")
+            return
+        }
+    }
+
     @Test("AC-09.03.1 AC-09.03.3 the discussion: the professor, two students and a count against 100 words")
     func ac09031Discussion() async throws {
         let fixture = LearningFixture()

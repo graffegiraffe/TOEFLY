@@ -59,14 +59,21 @@ struct WritingEditorView: View {
             Button("Submit anyway") { Task { await model.submit() } }
                 .accessibilityIdentifier("writing-submit-anyway")
         }
+        .alert("Your latest changes aren't saved yet.", isPresented: $model.isConfirmingUnsavedExit) {
+            Button("Keep writing", role: .cancel) {}
+            Button("Leave anyway", role: .destructive) { exit() }
+        } message: {
+            Text("Check your connection. If you leave now, the text since the last save is lost.")
+        }
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             Button {
                 Task {
-                    await model.save()
-                    exit()
+                    if await model.saveBeforeExit() {
+                        exit()
+                    }
                 }
             } label: {
                 Label("Save and exit", systemImage: "chevron.backward")

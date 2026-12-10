@@ -26,6 +26,8 @@ public final class WritingEditorViewModel {
     public private(set) var saveState: SaveState = .idle
     /// AC-09.02.3: "Your response is very short. Submit anyway?".
     public var isConfirmingShort = false
+    /// "Save and exit" could not save the latest text: leave anyway or keep writing.
+    public var isConfirmingUnsavedExit = false
     public private(set) var isSubmitting = false
     public private(set) var error: APIError?
     /// The review takes the place of the editor (AC-09.02.4).
@@ -37,6 +39,10 @@ public final class WritingEditorViewModel {
     private var etag: Int
     private var secondsSinceEdit = 0
     private let submitKey: String
+    private var saving: Task<Bool, Never>?
+    private var saveError: APIError?
+    /// The version was handed in elsewhere (another device); the review has taken over.
+    private var handedIn = false
 
     public init(
         submission: Submission,
@@ -138,11 +144,31 @@ public final class WritingEditorViewModel {
         }
     }
 
-    /// Saves the draft when it changed; a stale ETag reloads the submission and repeats once.
-    public func save() async {
+    /// Saves the draft when it changed and returns whether the text of this call is saved. A save already running is
+    /// waited for first, so two saves never race with the same ETag; a stale ETag reloads the submission and repeats
+    /// once.
+    @discardableResult
+    public func save() async -> Bool {
+        while let running = saving {
+            _ = await running.value
+            if saving == running {
+                saving = nil
+            }
+        }
         let current = text
-        guard current != savedText, saveState != .saving else { return }
+        guard current != savedText else { return true }
+        let task = Task { await persist(current) }
+        saving = task
+        let saved = await task.value
+        if saving == task {
+            saving = nil
+        }
+        return saved
+    }
+
+    private func persist(_ current: String) async -> Bool {
         saveState = .saving
+        saveError = nil
         do {
             etag = try await put(current, version: etag)
         } catch .server(status: 412, _, _) {
@@ -150,20 +176,33 @@ public final class WritingEditorViewModel {
                 let fresh = try await repository.submission(id: submission.id)
                 guard fresh.currentVersion?.status == .draft else {
                     saveState = .failed
+                    handedIn = true
                     onSubmitted?(fresh)
-                    return
+                    return false
                 }
                 etag = try await put(current, version: fresh.version)
             } catch {
+                saveError = error
                 saveState = .failed
-                return
+                return false
             }
         } catch {
+            saveError = error
             saveState = .failed
-            return
+            return false
         }
         savedText = current
         saveState = text == current ? .saved : .idle
+        return true
+    }
+
+    /// "Save and exit": true when the text is saved; otherwise asks whether to leave without the latest changes.
+    public func saveBeforeExit() async -> Bool {
+        if await save() || handedIn {
+            return true
+        }
+        isConfirmingUnsavedExit = true
+        return false
     }
 
     private func put(_ value: String, version: Int) async throws(APIError) -> Int {
@@ -190,7 +229,14 @@ public final class WritingEditorViewModel {
         guard !isSubmitting else { return }
         isSubmitting = true
         error = nil
-        await save()
+        // The version is handed in as saved on the server: an unsaved text would be graded without its last changes.
+        guard await save() else {
+            if !handedIn {
+                error = saveError ?? .offline
+            }
+            isSubmitting = false
+            return
+        }
         do {
             let submitted = try await repository.submit(submissionId: submission.id, idempotencyKey: submitKey)
             submission = submitted
