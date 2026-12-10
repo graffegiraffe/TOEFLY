@@ -71,6 +71,15 @@ actor FakeSession: SessionControlling {
         }
     }
 
+    private(set) var reauthentications = 0
+
+    func reauthenticate() async throws(AuthError) {
+        reauthentications += 1
+        if let signInResult {
+            throw signInResult
+        }
+    }
+
     func restore() async -> Bool {
         restoreResult
     }

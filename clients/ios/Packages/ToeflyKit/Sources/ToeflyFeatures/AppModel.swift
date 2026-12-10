@@ -5,6 +5,8 @@ import ToeflyCore
 /// Sign-in, restore and sign-out of the session; `SessionManager` in the app.
 public protocol SessionControlling: Sendable {
     func signIn(with method: SignInMethod) async throws(AuthError)
+    /// A fresh sign-in for account deletion (AC-31.04.1).
+    func reauthenticate() async throws(AuthError)
     func restore() async -> Bool
     func signOut() async
     func onSessionExpired(_ handler: @escaping @Sendable () async -> Void) async
@@ -102,7 +104,7 @@ public final class AppModel {
     /// Tab to reopen after the person signs in again (AC-01.05.5).
     private var tabToRestore: AppTab?
 
-    private let session: any SessionControlling
+    let session: any SessionControlling
     private let profiles: any ProfileRepository
     private let planning: any PlanningRepository
     private let practice: any PracticeRepository
@@ -119,6 +121,12 @@ public final class AppModel {
     public let billing: BillingServices?
     /// The paywall of a missing right (docs/07-ux-ui.md §3.21).
     public var paywall: PaywallRequest?
+    /// Settings: profile, goal, consents, export, deletion and sessions (phase 12e).
+    public let account: (any AccountRepository)?
+    /// Small values kept on the device: the theme, the last export.
+    public let values: any ValueStore
+    /// Settings → Appearance; `-appearance` of the UI tests wins over it.
+    public var appearance: AppearanceChoice
     var transactions: TransactionObserver?
 
     public init(
@@ -132,6 +140,8 @@ public final class AppModel {
         learning: LearningServices? = nil,
         tutor: TutorServices? = nil,
         billing: BillingServices? = nil,
+        account: (any AccountRepository)? = nil,
+        values: any ValueStore = InMemoryValueStore(),
         now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.configuration = configuration
@@ -144,6 +154,9 @@ public final class AppModel {
         self.learning = learning
         self.tutor = tutor
         self.billing = billing
+        self.account = account
+        self.values = values
+        appearance = AppearanceSettingsViewModel.stored(values)
         self.now = now
         signIn = SignInViewModel(session: session, appleSignInEnabled: configuration.appleSignInEnabled)
         signIn.onSignedIn = { [weak self] in await self?.routeSignedInUser() }
@@ -217,6 +230,12 @@ public final class AppModel {
         phase = .tutor
     }
 
+    /// Settings → Profile renamed the user: the greeting and the avatar follow.
+    func profileRenamed(_ renamed: UserProfile) {
+        profile = renamed
+        Task { await home?.load() }
+    }
+
     /// Opens Today from the Home block (US-05.02).
     public func openToday() {
         selectedTab = .today
@@ -224,12 +243,17 @@ public final class AppModel {
 
     /// Sign out: revoke the refresh token, forget local tokens, return to the welcome screen (AC-01.05.3).
     public func signOut() async {
+        await signOut(notice: nil)
+    }
+
+    /// Sign out with a line for the welcome screen (after "Sign out of all devices" or the deletion).
+    public func signOut(notice: String?) async {
         isProfilePresented = false
         isTutorPresented = false
         await session.signOut()
         reset()
         selectedTab = .home
-        notice = nil
+        self.notice = notice
         phase = .signedOut
     }
 

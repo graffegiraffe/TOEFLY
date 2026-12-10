@@ -86,8 +86,8 @@ extension ClassroomAPI.Client: GeneratedClient {}
 extension BillingAPI.Client: GeneratedClient {}
 
 public struct LiveProfileRepository: ProfileRepository {
-    private let client: ProfileAPI.Client
-    private let timeZone: @Sendable () -> TimeZone
+    let client: ProfileAPI.Client
+    let timeZone: @Sendable () -> TimeZone
 
     public init(client: ProfileAPI.Client, timeZone: @escaping @Sendable () -> TimeZone = { .current }) {
         self.client = client

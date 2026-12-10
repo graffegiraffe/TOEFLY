@@ -90,3 +90,62 @@ public extension AppModel {
         }
     }
 }
+
+// MARK: Settings (phase 12e)
+
+public extension AppModel {
+    var settingsPages: [SettingsPage] {
+        SettingsPage.pages(for: profile, notifications: false)
+    }
+
+    func profileSettingsModel() -> ProfileSettingsViewModel? {
+        guard let account else { return nil }
+        let model = ProfileSettingsViewModel(account: account)
+        model.onRenamed = { [weak self] renamed in
+            self?.profileRenamed(renamed)
+        }
+        return model
+    }
+
+    func goalSettingsModel() -> GoalSettingsViewModel? {
+        account.map { GoalSettingsViewModel(account: $0, now: now()) }
+    }
+
+    func privacySettingsModel() -> PrivacySettingsViewModel? {
+        guard let account else { return nil }
+        let model = PrivacySettingsViewModel(
+            account: account,
+            session: session,
+            billing: billing?.billing,
+            values: values,
+        )
+        model.onDeleted = { [weak self] in
+            Task {
+                await self?.signOut(
+                    notice: "Your account is being deleted. It is switched off now and your data goes within 30 days.",
+                )
+            }
+        }
+        return model
+    }
+
+    func accountSettingsModel() -> AccountSettingsViewModel? {
+        guard let account else { return nil }
+        let model = AccountSettingsViewModel(account: account, issuer: configuration.oidc.issuer)
+        model.onSignedOutEverywhere = { [weak self] in
+            Task { await self?.signOut(notice: "You signed out of all devices.") }
+        }
+        return model
+    }
+
+    func appearanceSettingsModel() -> AppearanceSettingsViewModel {
+        let model = AppearanceSettingsViewModel(values: values)
+        model.onChange = { [weak self] choice in self?.appearance = choice }
+        return model
+    }
+
+    /// Settings → My tutor of a learner (US-26.01).
+    func myTutorModel() -> MyTutorViewModel? {
+        tutor.map { MyTutorViewModel(classroom: $0.classroom) }
+    }
+}

@@ -24,9 +24,9 @@ public enum FixtureScenario: String, Sendable, CaseIterable {
 /// The profile-service and planning-service operations the app calls, answered from memory through the generated
 /// clients, so the fixtures exercise the same decoding as the real API.
 public actor FixtureBackend {
-    private var profile: [String: Any]
-    private var onboarding: [String: Any]
-    private var consents: [String: Bool] = [:]
+    var profile: [String: Any]
+    var onboarding: [String: Any]
+    var consents: [String: Bool] = [:]
     private var hasPlan: Bool
     var study: FixtureStudy
     private var open = FixtureOpenTasks()
@@ -34,6 +34,8 @@ public actor FixtureBackend {
     private var vocabulary: FixtureVocabulary
     var classroom: FixtureClassroom
     var billing: FixtureBilling
+    /// Versions, the export and the deletion of Settings (phase 12e).
+    var account = FixtureAccount()
     /// Week 4 of Maria waits for the tutor until she approves it (AC-23.02.2).
     var draftApproved = false
     var isTutor: Bool {
@@ -139,7 +141,7 @@ public actor FixtureBackend {
         let reply = respondAssessment(operationID, request) ?? respondTutor(operationID, request)
             ?? respondExam(operationID, request) ?? respondVocabulary(operationID, request)
             ?? respondClassroom(operationID, request) ?? respondTutorPlanning(operationID, request)
-            ?? respondBilling(operationID, request)
+            ?? respondBilling(operationID, request) ?? respondAccount(operationID, request)
         guard var reply, reply.status >= 400, reply.body == nil else { return reply }
         reply.body = try? JSONSerialization.data(withJSONObject: problem(reply.status, "Request failed"))
         return reply
