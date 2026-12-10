@@ -50,6 +50,11 @@ public enum AppRoute: Hashable, Sendable {
     /// The diagnostic or mock exam intro; the runner then covers the tabs.
     case examIntro(kind: ExamKind, weekTaskId: UUID?)
     case examResult(sessionId: UUID)
+    /// Library → Vocabulary: the dictionary, its words, the Collins units and the review (phase 12d).
+    case vocabulary
+    case word(UUID)
+    case wordSet(UUID)
+    case vocabularyReview(weekTaskId: UUID?)
 }
 
 public enum AppPhase: Equatable, Sendable {
@@ -177,7 +182,7 @@ public final class AppModel {
             tutor: learning?.tutor,
             now: now,
         )
-        today = TodayViewModel(planning: planning, now: now)
+        today = TodayViewModel(planning: planning, vocabulary: learning?.vocabulary, now: now)
         weeks = WeeksViewModel(planning: planning)
         if let tabToRestore {
             selectedTab = tabToRestore
@@ -264,6 +269,10 @@ public final class AppModel {
             .review(attemptId: attemptId)
         case .exam where learning?.exams != nil:
             .examIntro(kind: .mockExam, weekTaskId: task.id)
+        case .vocabularyReview where learning?.vocabulary != nil:
+            .vocabularyReview(weekTaskId: task.id)
+        case let .wordSet(id) where learning?.vocabulary != nil:
+            .wordSet(id)
         default:
             .task(task)
         }
@@ -420,5 +429,45 @@ public final class AppModel {
             libraryPath = path
             selectedTab = .library
         }
+    }
+
+    // MARK: Vocabulary (phase 12d)
+
+    public func vocabularyListModel() -> VocabularyListViewModel? {
+        learning?.vocabulary.map { VocabularyListViewModel(repository: $0) }
+    }
+
+    public func wordDetailModel(_ entryId: UUID) -> WordDetailViewModel? {
+        learning?.vocabulary.map { WordDetailViewModel(entryId: entryId, repository: $0) }
+    }
+
+    public func wordSetModel(_ wordSetId: UUID) -> WordSetViewModel? {
+        learning?.vocabulary.map { WordSetViewModel(wordSetId: wordSetId, repository: $0) }
+    }
+
+    /// The review closes the `VOCABULARY_REVIEW` task of the day; Today and the weeks read it again (AC-15.03.4).
+    public func reviewSessionModel(weekTaskId: UUID?) -> ReviewSessionViewModel? {
+        guard let vocabulary = learning?.vocabulary else { return nil }
+        let model = ReviewSessionViewModel(weekTaskId: weekTaskId, repository: vocabulary, now: now)
+        model.onCompleted = { [weak self] in
+            guard let self else { return }
+            Task {
+                await self.today?.load()
+                for week in self.weekModels.values {
+                    await week.load()
+                }
+            }
+        }
+        return model
+    }
+
+    /// The card of a word tapped in a reading text (AC-15.01.1); never during an exam (AC-15.01.4).
+    public func wordLookupModel(term: String, context: String?, source: WordSource) -> WordLookupViewModel? {
+        guard examRunner == nil, let vocabulary = learning?.vocabulary else { return nil }
+        return WordLookupViewModel(term: term, context: context, source: source, repository: vocabulary)
+    }
+
+    public func keyWordsModel(itemSetId: UUID, label: String?) -> KeyWordsViewModel? {
+        learning?.vocabulary.map { KeyWordsViewModel(itemSetId: itemSetId, label: label, repository: $0) }
     }
 }

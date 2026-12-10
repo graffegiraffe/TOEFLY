@@ -337,6 +337,7 @@ enum PlanningMapping {
             itemSetId: dto.itemSetId.flatMap(UUID.init(uuidString:)),
             lastAttemptId: dto.lastAttemptId.flatMap(UUID.init(uuidString:)),
             resourceURL: dto.resourceUrl.flatMap(URL.init(string:)),
+            unitId: dto.unitId.flatMap(UUID.init(uuidString:)),
         )
     }
 

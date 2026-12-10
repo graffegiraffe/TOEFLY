@@ -111,6 +111,8 @@ public struct WeekTask: Sendable, Equatable, Identifiable, Hashable {
     public var itemSetId: UUID?
     public var lastAttemptId: UUID?
     public var resourceURL: URL?
+    /// The grammar or Collins unit of a unit task (the id of the word set of a `VOCABULARY_UNIT`).
+    public var unitId: UUID?
     /// Days behind for a task of the Overdue group (AC-04.04.1).
     public var overdueDays: Int?
 
@@ -131,6 +133,7 @@ public struct WeekTask: Sendable, Equatable, Identifiable, Hashable {
         itemSetId: UUID? = nil,
         lastAttemptId: UUID? = nil,
         resourceURL: URL? = nil,
+        unitId: UUID? = nil,
         overdueDays: Int? = nil,
     ) {
         self.id = id
@@ -149,6 +152,7 @@ public struct WeekTask: Sendable, Equatable, Identifiable, Hashable {
         self.itemSetId = itemSetId
         self.lastAttemptId = lastAttemptId
         self.resourceURL = resourceURL
+        self.unitId = unitId
         self.overdueDays = overdueDays
     }
 

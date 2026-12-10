@@ -14,6 +14,7 @@ struct LearningFixture {
     let tutor: LiveTutorRepository
     let store: InMemorySpeakingResponseStore
     let exams: LiveMockExamRepository
+    let vocabulary: LiveVocabularyRepository
 
     init(
         _ scenario: FixtureScenario = .withPlan,
@@ -34,6 +35,7 @@ struct LearningFixture {
         content = LiveContentRepository(client: clients.content)
         tutor = LiveTutorRepository(client: clients.tutor)
         exams = LiveMockExamRepository(client: clients.mockexam)
+        vocabulary = LiveVocabularyRepository(client: clients.vocabulary)
         store = InMemorySpeakingResponseStore(seed: seeded ? FixtureBackend.seededSpeakingResponses : [:])
     }
 
@@ -62,6 +64,7 @@ struct LearningFixture {
             sleep: noSleep,
             exams: exams ?? self.exams,
             examMemory: memory,
+            vocabulary: vocabulary,
         )
     }
 
