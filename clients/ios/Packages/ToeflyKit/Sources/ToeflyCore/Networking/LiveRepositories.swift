@@ -1,6 +1,7 @@
 import AssessmentAPI
 import ContentAPI
 import Foundation
+import MockexamAPI
 import OpenAPIRuntime
 import OpenAPIURLSession
 import PlanningAPI
@@ -8,6 +9,7 @@ import PracticeAPI
 import ProfileAPI
 import SpeechAPI
 import TutorAPI
+import VocabularyAPI
 #if canImport(FoundationNetworking)
     import FoundationNetworking
 #endif
@@ -21,6 +23,8 @@ public struct APIClients: Sendable {
     public let speech: SpeechAPI.Client
     public let tutor: TutorAPI.Client
     public let content: ContentAPI.Client
+    public let mockexam: MockexamAPI.Client
+    public let vocabulary: VocabularyAPI.Client
 
     public init(configuration: AppConfiguration, transport: any ClientTransport, tokens: any AccessTokenProviding) {
         // The first middleware is the outermost. Plain headers, client info and idempotency first, then problems,
@@ -44,6 +48,8 @@ public struct APIClients: Sendable {
         tutor = make(configuration.apiV1URL)
         // content-service writes `/api/v1` into its paths too.
         content = make(configuration.apiBaseURL)
+        mockexam = make(configuration.apiV1URL)
+        vocabulary = make(configuration.apiV1URL)
     }
 
     public static func urlSessionTransport() -> URLSessionTransport {
@@ -68,6 +74,8 @@ extension AssessmentAPI.Client: GeneratedClient {}
 extension SpeechAPI.Client: GeneratedClient {}
 extension TutorAPI.Client: GeneratedClient {}
 extension ContentAPI.Client: GeneratedClient {}
+extension MockexamAPI.Client: GeneratedClient {}
+extension VocabularyAPI.Client: GeneratedClient {}
 
 public struct LiveProfileRepository: ProfileRepository {
     private let client: ProfileAPI.Client

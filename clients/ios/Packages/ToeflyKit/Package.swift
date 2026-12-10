@@ -54,6 +54,16 @@ let package = Package(
             plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")],
         ),
         .target(
+            name: "MockexamAPI",
+            dependencies: [.product(name: "OpenAPIRuntime", package: "swift-openapi-runtime")],
+            plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")],
+        ),
+        .target(
+            name: "VocabularyAPI",
+            dependencies: [.product(name: "OpenAPIRuntime", package: "swift-openapi-runtime")],
+            plugins: [.plugin(name: "OpenAPIGenerator", package: "swift-openapi-generator")],
+        ),
+        .target(
             name: "ToeflyCore",
             dependencies: [
                 "ProfileAPI",
@@ -63,6 +73,8 @@ let package = Package(
                 "SpeechAPI",
                 "TutorAPI",
                 "ContentAPI",
+                "MockexamAPI",
+                "VocabularyAPI",
                 .product(name: "OpenAPIRuntime", package: "swift-openapi-runtime"),
                 .product(name: "OpenAPIURLSession", package: "swift-openapi-urlsession"),
                 .product(name: "HTTPTypes", package: "swift-http-types"),
