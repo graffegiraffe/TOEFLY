@@ -9,8 +9,8 @@ final class AccessibilityUITests: XCTestCase {
     }
 
     override func tearDown() async throws {
-        // `.unspecified` is rejected by the simulator; the other tests expect the light theme.
-        await MainActor.run { XCUIDevice.shared.appearance = .light }
+        // The other tests expect the light theme.
+        await MainActor.run { Launcher.appearance = .light }
     }
 
     /// Every button, switch and tab has a non-empty accessibility label.
@@ -31,12 +31,16 @@ final class AccessibilityUITests: XCTestCase {
     /// AX3 itself is checked for clipping by `test_dynamicTypeAX3WithoutClipping`.
     private func audit(_ app: XCUIApplication, screen: String) {
         let interactive: Set<XCUIElement.ElementType> = [.button, .switch, .toggle, .link, .textField, .slider]
+        let keyboard = app.keyboards.firstMatch
+        let keyboardFrame = keyboard.exists ? keyboard.frame : .null
         do {
             try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .textClipped]) { issue in
-                // System-drawn controls (the date picker grid, the tab bar) are Apple's; only TOEFLY views are judged.
+                // System-drawn controls (the date picker grid, the tab bar, the keyboard and its suggestions) are
+                // Apple's; only TOEFLY views are judged.
                 let element = issue.element
                 let systemOwned = element == nil || element?.elementType == .datePicker
                     || element?.elementType == .tabBar || element?.identifier.hasPrefix("_") == true
+                    || keyboardFrame.intersects(element?.frame ?? .null)
                 // Hit regions matter only for controls; progress bars and labels are not tapped.
                 let notTappable = issue.auditType == .hitRegion && !interactive.contains(element?.elementType ?? .other)
                 if systemOwned || notTappable {
@@ -51,7 +55,7 @@ final class AccessibilityUITests: XCTestCase {
     }
 
     private func screens(appearance: XCUIDevice.Appearance, contentSize: String? = nil, check: Bool) {
-        XCUIDevice.shared.appearance = appearance
+        Launcher.appearance = appearance
         let suffix = (appearance == .dark ? "dark" : "light") + (contentSize == nil ? "" : "-ax3")
 
         let welcome = Launcher.launch(.newStudent, contentSize: contentSize)
@@ -91,40 +95,42 @@ final class AccessibilityUITests: XCTestCase {
 
     /// Phase 12b: Today, Weeks, the week page, a section, the players and the review.
     private func studyScreens(contentSize: String?, suffix: String, check: Bool) {
+        // After the audits the simulator is slow and a tap during an animation can be lost: every step taps and
+        // checks the next screen (`tap(until:)`).
         let study = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
-        study.tabBars.firstMatch.buttons["Today"].waitToAppear().tap()
+        study.openTab("Today")
         study.otherElements["today-tasks"].waitToAppear()
         capture(study, "today", suffix: suffix, run: check)
-        study.tabBars.firstMatch.buttons["Weeks"].tap()
-        study.buttons["week-card-3"].waitToAppear()
+        study.openTab("Weeks")
+        let weekCard = study.buttons["week-card-3"].waitToAppear(timeout: 10)
         capture(study, "weeks", suffix: suffix, run: check)
-        study.buttons["week-card-3"].tap()
-        study.staticTexts["week-title"].waitToAppear()
+        weekCard.tap(until: study.staticTexts["week-title"])
         capture(study, "week", suffix: suffix, run: check)
         let card = study.buttons["section-card-listening"]
         card.scrollIntoView(in: study)
         attachScreenshot(study, named: "week-sections-\(suffix)")
-        card.tap()
-        _ = study.navigationBars["Listening · Week 3"].waitForExistence(timeout: 5)
+        card.tap(until: study.navigationBars["Listening · Week 3"])
         capture(study, "section", suffix: suffix, run: check)
-        study.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Academic talk: Biology")).firstMatch.tap()
-        _ = study.staticTexts["Question 2 of 3"].waitForExistence(timeout: 5)
+        let talk = study.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Academic talk: Biology"))
+            .firstMatch.waitToAppear(timeout: 10)
+        talk.scrollIntoView(in: study)
+        let exit = study.buttons["player-exit"]
+        talk.tap(until: exit)
+        _ = study.staticTexts["Question 2 of 3"].waitForExistence(timeout: 10)
         capture(study, "player-listening", suffix: suffix, run: check)
-        study.buttons["player-exit"].tap()
+        exit.tap()
 
         let review = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
-        review.tabBars.firstMatch.buttons["Weeks"].waitToAppear().tap()
-        review.buttons["week-card-3"].waitToAppear().tap()
-        let done = review.buttons["week-task-Daily life: Campus Gym Email"].waitToAppear()
+        review.openTab("Weeks")
+        let done = review.buttons["week-task-Daily life: Campus Gym Email"]
+        review.buttons["week-card-3"].waitToAppear(timeout: 10).tap(until: done)
         done.scrollIntoView(in: review)
-        done.tap()
-        review.staticTexts["review-score"].waitToAppear()
+        done.tap(until: review.staticTexts["review-score"], timeout: 15)
         capture(review, "review", suffix: suffix, run: check)
 
         let player = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
-        player.tabBars.firstMatch.buttons["Today"].waitToAppear().tap()
-        player.buttons["today-start"].waitToAppear().tap()
-        _ = player.textFields["gap-1"].waitForExistence(timeout: 5)
+        player.openTab("Today")
+        player.buttons["today-start"].waitToAppear(timeout: 10).tap(until: player.textFields["gap-1"])
         capture(player, "player-cloze", suffix: suffix, run: check)
     }
 

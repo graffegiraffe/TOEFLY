@@ -31,6 +31,7 @@ stack, add launch arguments in the scheme:
 | `-authOutcome cancel` | The sign-in sheet is cancelled |
 | `-expireSession` | The refresh token is rejected right after launch |
 | `-appleSignInEnabled` | Treat the Keycloak `apple` provider as configured |
+| `-appearance dark` | Dark or light theme regardless of the simulator (UI test screenshots) |
 
 ## Test
 
