@@ -5,9 +5,23 @@ import ToeflyFeatures
 struct ToeflyApp: App {
     @State private var app = AppEnvironment.makeAppModel()
 
+    /// `-appearance dark|light` fixes the theme of a launch (UI test screenshots); without it the system decides.
+    private static let forcedScheme: ColorScheme? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-appearance"), arguments.indices.contains(index + 1) else {
+            return nil
+        }
+        switch arguments[index + 1] {
+        case "dark": return .dark
+        case "light": return .light
+        default: return nil
+        }
+    }()
+
     var body: some Scene {
         WindowGroup {
             RootView(app: app)
+                .preferredColorScheme(Self.forcedScheme)
                 .tint(Color.toefly.link)
                 // Layouts are checked up to AX3 (docs/12-implementation-plan.md, phase 12 DoD).
                 .dynamicTypeSize(...DynamicTypeSize.accessibility3)

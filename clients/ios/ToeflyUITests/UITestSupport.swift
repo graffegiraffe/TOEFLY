@@ -11,6 +11,10 @@ enum Launcher {
         case behind
     }
 
+    /// The theme of the next launches. The app takes it from `-appearance`: `XCUIDevice.appearance` does not reach
+    /// the simulator of CI, and switching it under a running app made the next launch fail to terminate it.
+    static var appearance: XCUIDevice.Appearance = .light
+
     /// Content size categories: AX3 is the largest size the layouts are checked at (phase 12 DoD).
     static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
 
@@ -23,6 +27,7 @@ enum Launcher {
     ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-fixtures", scenario.rawValue] + (signedIn ? ["-signedIn"] : []) + arguments
+        app.launchArguments += ["-appearance", appearance == .dark ? "dark" : "light"]
         if let contentSize {
             app.launchArguments += ["-UIPreferredContentSizeCategoryName", contentSize]
         }
@@ -39,12 +44,33 @@ extension XCUIElement {
         return self
     }
 
+    /// Taps and waits for `next`; a tap lost while the app is still animating is repeated once.
+    func tap(until next: XCUIElement, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
+        tap()
+        if !next.waitForExistence(timeout: timeout), exists {
+            tap()
+        }
+        next.waitToAppear(timeout: timeout, file: file, line: line)
+    }
+
     /// Scrolls the nearest scroll view until the element is hittable.
     func scrollIntoView(in app: XCUIApplication, maxSwipes: Int = 8) {
         var swipes = 0
         while !isHittable, swipes < maxSwipes {
             app.swipeUp()
             swipes += 1
+        }
+    }
+}
+
+extension XCUIApplication {
+    /// Opens a tab and checks that it is selected: a tap during the launch animation can be lost.
+    func openTab(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let tab = tabBars.firstMatch.buttons[title].waitToAppear(file: file, line: line)
+        let selected = NSPredicate(format: "isSelected == true")
+        for _ in 0 ..< 3 where !tab.isSelected {
+            tab.tap()
+            _ = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: selected, object: tab)], timeout: 2)
         }
     }
 }
