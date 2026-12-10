@@ -10,7 +10,7 @@ Glass only on the chrome, the simulator only (no paid Apple developer account).
 | `Toefly/` | App target: composition root, screens, design system (`DesignSystem/Tokens.swift`, `Components/`), assets |
 | `ToeflyUITests/` | XCUITest per story (`test_AC_…`), accessibility audits and light/dark/AX3 screenshots |
 | `Packages/ToeflyKit/` | Swift package: generated API clients, authentication, networking, view models and their tests |
-| `Packages/ToeflyKit/Sources/ProfileAPI`, `PlanningAPI` | `swift-openapi-generator` clients; `openapi.yaml` links to `services/<svc>/src/main/openapi/` |
+| `Packages/ToeflyKit/Sources/<Service>API` | `swift-openapi-generator` clients of profile, planning, practice, assessment, speech, tutor-agent and content; `openapi.yaml` is a link to (profile) or a normalized copy of `services/<svc>/src/main/openapi/` |
 | `project.yml` | XcodeGen spec; `Toefly.xcodeproj` is generated from it and committed |
 | `scripts/generate-color-assets.py` | Writes the color sets (light and dark) from the design tokens of docs/07 §2.1–2.3 |
 
@@ -31,6 +31,8 @@ stack, add launch arguments in the scheme:
 | `-authOutcome cancel` | The sign-in sheet is cancelled |
 | `-expireSession` | The refresh token is rejected right after launch |
 | `-appleSignInEnabled` | Treat the Keycloak `apple` provider as configured |
+| `-stubSpeech` | Silent microphone and prompts instead of AVFoundation (UI tests: the simulator has no microphone) |
+| `-speechTimeScale 0.1` | Shorter Speaking recording windows (UI tests) |
 | `-appearance dark` | Dark or light theme regardless of the simulator (UI test screenshots) |
 
 ## Test
@@ -42,6 +44,11 @@ cd clients/ios/Packages/ToeflyKit && swift test --enable-code-coverage
 ```bash
 cd clients/ios && xcodebuild test -project Toefly.xcodeproj -scheme Toefly -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -skipPackagePluginValidation
 ```
+
+ToeflyKit also builds and tests on Linux with Swift 6.4 ([swiftly](https://www.swift.org/install/linux/)): the
+Keychain store and CryptoKit stay Apple-only behind `#if canImport`, and Linux uses `FoundationNetworking` and a small
+SHA-256 for PKCE. The app and the UI tests need Xcode; `ci-ios.yml` also runs on pushes of `feat/12*` branches and
+keeps the UI test screenshots as the `ios-screenshots` artifact (`gh run download <run> -n ios-screenshots`).
 
 After changing `project.yml`, run `xcodegen generate`; after changing a color token, run
 `python3 scripts/generate-color-assets.py`. `swiftformat .` and `swiftlint --strict` run in the pre-commit hook and CI.

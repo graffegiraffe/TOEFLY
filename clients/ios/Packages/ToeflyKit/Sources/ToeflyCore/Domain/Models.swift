@@ -58,6 +58,8 @@ public struct StudyGoal: Sendable, Equatable {
 
 public enum ConsentType: String, Sendable, Equatable {
     case aiProcessing = "AI_PROCESSING"
+    /// Optional, asked when Speaking opens the first time (AC-10.03.1, docs/10-security-privacy.md §12.4).
+    case voiceRecordings = "VOICE_RECORDINGS"
     case marketingEmails = "MARKETING_EMAILS"
 }
 

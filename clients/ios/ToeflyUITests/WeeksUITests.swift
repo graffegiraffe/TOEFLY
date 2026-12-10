@@ -77,11 +77,12 @@ final class WeeksUITests: XCTestCase {
     }
 
     func test_AC_05_01_4_tasksThatOpenLaterSaySo() {
-        let app = Launcher.launch(.withPlan, signedIn: true)
-        app.tabBars.firstMatch.buttons["Today"].waitToAppear().tap()
-        app.buttons["today-task-Take an interview: Remote work"].waitToAppear().tap()
+        let app = openWeekThree()
+        let task = app.buttons["week-task-Round-Up Unit 4: Past simple"]
+        task.scrollIntoView(in: app)
+        task.tap()
         app.otherElements["task-later"].waitToAppear()
-        XCTAssertTrue(app.staticTexts["Speaking tasks open in the next update of TOEFLY."].exists)
+        XCTAssertTrue(app.staticTexts["Grammar and vocabulary units open in the next update of TOEFLY."].exists)
     }
 
     func test_AC_11_01_1_aDoneTaskOpensItsReview() {

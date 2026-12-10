@@ -1,20 +1,32 @@
+import AssessmentAPI
+import ContentAPI
 import Foundation
 import OpenAPIRuntime
 import OpenAPIURLSession
 import PlanningAPI
 import PracticeAPI
 import ProfileAPI
+import SpeechAPI
+import TutorAPI
+#if canImport(FoundationNetworking)
+    import FoundationNetworking
+#endif
 
 /// Builds the generated clients over one transport and the shared middlewares.
 public struct APIClients: Sendable {
     public let profile: ProfileAPI.Client
     public let planning: PlanningAPI.Client
     public let practice: PracticeAPI.Client
+    public let assessment: AssessmentAPI.Client
+    public let speech: SpeechAPI.Client
+    public let tutor: TutorAPI.Client
+    public let content: ContentAPI.Client
 
     public init(configuration: AppConfiguration, transport: any ClientTransport, tokens: any AccessTokenProviding) {
-        // The first middleware is the outermost. Client info and idempotency first, then problems, then auth next to
-        // the transport: it must see a 401 and repeat the request before a problem is thrown.
+        // The first middleware is the outermost. Plain headers, client info and idempotency first, then problems,
+        // then auth next to the transport: it must see a 401 and repeat the request before a problem is thrown.
         let middlewares: [any ClientMiddleware] = [
+            PlainHeaderMiddleware(),
             ClientInfoMiddleware(version: configuration.clientVersion),
             IdempotencyMiddleware(),
             ProblemMiddleware(),
@@ -27,6 +39,11 @@ public struct APIClients: Sendable {
         planning = make(configuration.apiV1URL)
         // The practice-service contract writes `/api/v1` into its paths, like profile-service.
         practice = make(configuration.apiBaseURL)
+        assessment = make(configuration.apiV1URL)
+        speech = make(configuration.apiV1URL)
+        tutor = make(configuration.apiV1URL)
+        // content-service writes `/api/v1` into its paths too.
+        content = make(configuration.apiBaseURL)
     }
 
     public static func urlSessionTransport() -> URLSessionTransport {
@@ -47,6 +64,10 @@ protocol GeneratedClient {
 extension ProfileAPI.Client: GeneratedClient {}
 extension PlanningAPI.Client: GeneratedClient {}
 extension PracticeAPI.Client: GeneratedClient {}
+extension AssessmentAPI.Client: GeneratedClient {}
+extension SpeechAPI.Client: GeneratedClient {}
+extension TutorAPI.Client: GeneratedClient {}
+extension ContentAPI.Client: GeneratedClient {}
 
 public struct LiveProfileRepository: ProfileRepository {
     private let client: ProfileAPI.Client
