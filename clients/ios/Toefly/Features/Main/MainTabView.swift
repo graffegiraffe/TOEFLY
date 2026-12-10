@@ -34,6 +34,19 @@ struct MainTabView: View {
                 ProfileView(app: app)
             }
         }
+        // The diagnostic and mock exam runner covers the tabs and Toefly Tutor (docs/07-ux-ui.md §4.3, AC-03.01.7).
+        .fullScreenCover(isPresented: Binding(
+            get: { app.examRunner != nil },
+            set: { presented in
+                if !presented {
+                    app.examRunner = nil
+                }
+            },
+        )) {
+            if let runner = app.examRunner {
+                ExamRunnerView(runner: runner)
+            }
+        }
     }
 
     @ViewBuilder private func stack(for tab: AppTab) -> some View {
@@ -57,6 +70,11 @@ struct MainTabView: View {
                 screen(for: tab)
                     .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .home) }
             }
+        case .library where app.learning?.exams != nil || app.learning?.vocabulary != nil:
+            NavigationStack(path: $app.libraryPath) {
+                LibraryView()
+                    .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .library) }
+            }
         default:
             NavigationStack {
                 screen(for: tab)
@@ -73,6 +91,7 @@ struct MainTabView: View {
                     profileTapped: { app.isProfilePresented = true },
                     openToday: app.openToday,
                     openReview: app.openWeeklyReview,
+                    openDiagnostic: app.learning?.exams == nil ? nil : app.openDiagnostic,
                 )
             }
         case .today, .weeks, .library, .progress:
@@ -182,6 +201,10 @@ struct RouteView: View {
             ReviewScreen(app: app, attemptId: attemptId)
         case let .weeklyReview(weekId, weekNo):
             WeeklyReviewScreen(app: app, weekId: weekId, weekNo: weekNo)
+        case .mockExams, .examIntro, .examResult:
+            ExamRouteView(app: app, route: route)
+        case .vocabulary, .word, .wordSet, .vocabularyReview:
+            VocabularyRouteView(app: app, route: route)
         }
     }
 }
@@ -193,6 +216,8 @@ private struct ReviewScreen: View {
     let attemptId: UUID
     @State private var model: ReviewViewModel
 
+    @State private var keyWords: KeyWordsViewModel?
+
     init(app: AppModel, attemptId: UUID) {
         self.app = app
         self.attemptId = attemptId
@@ -200,10 +225,26 @@ private struct ReviewScreen: View {
     }
 
     var body: some View {
-        ReviewView(model: model) { app.isTutorPresented = true }
-            .onAppear {
-                app.screenContext = ChatContext(type: .attemptReview, ref: attemptId, label: "Your answers")
+        ReviewView(
+            model: model,
+            askTutor: { app.isTutorPresented = true },
+            lookup: app.learning?.vocabulary == nil ? nil : { word in
+                app.wordLookupModel(
+                    term: word.term,
+                    context: word.sentence,
+                    source: WordSource(itemSetId: model.attempt?.itemSetId, label: model.sourceTitle),
+                )
+            },
+            keyWords: keyWords,
+        )
+        .onChange(of: model.keyWordsItemSetId, initial: true) { _, itemSetId in
+            if keyWords == nil, let itemSetId {
+                keyWords = app.keyWordsModel(itemSetId: itemSetId, label: model.sourceTitle)
             }
+        }
+        .onAppear {
+            app.screenContext = ChatContext(type: .attemptReview, ref: attemptId, label: "Your answers")
+        }
     }
 }
 

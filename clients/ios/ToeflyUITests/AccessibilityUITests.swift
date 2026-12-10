@@ -199,6 +199,46 @@ final class AccessibilityUITests: XCTestCase {
         capture(home, "tutor-chat", suffix: suffix, run: check)
     }
 
+    /// Phase 12d: the diagnostic and the mock exam, the dictionary, a Collins unit, a word card and the review.
+    private func studyScreens(contentSize: String?, suffix: String) {
+        let diagnostic = Launcher.launch(.onboarded, signedIn: true, contentSize: contentSize)
+        diagnostic.buttons["home-start-diagnostic"].waitToAppear(timeout: 10)
+            .tap(until: diagnostic.buttons["exam-start"])
+        capture(diagnostic, "diagnostic-intro", suffix: suffix, run: true)
+        diagnostic.buttons["exam-start"].tap(until: diagnostic.staticTexts["exam-title"])
+        capture(diagnostic, "exam-runner", suffix: suffix, run: true)
+
+        let resumed = Launcher.launch(.examInProgress, signedIn: true, contentSize: contentSize)
+        resumed.staticTexts["exam-title"].waitToAppear(timeout: 15)
+        capture(resumed, "exam-listening", suffix: suffix, run: true)
+
+        let library = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
+        library.openTab("Library")
+        library.buttons["library-mock-exams"].waitToAppear(timeout: 10)
+        capture(library, "library", suffix: suffix, run: true)
+        library.buttons["library-mock-exams"].tap(until: library.buttons["exam-result-row"])
+        capture(library, "exam-list", suffix: suffix, run: true)
+        library.buttons["exam-result-row"].firstMatch.tap(until: library.staticTexts["result-title"])
+        capture(library, "exam-result", suffix: suffix, run: true)
+
+        let words = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
+        words.openTab("Library")
+        words.buttons["library-vocabulary"].waitToAppear(timeout: 10).tap(until: words.buttons["word-sustain"])
+        capture(words, "vocabulary", suffix: suffix, run: true)
+        words.buttons["word-sustain"].tap(until: words.staticTexts["word-lemma"])
+        capture(words, "word-detail", suffix: suffix, run: true)
+
+        let review = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
+        review.openTab("Today")
+        let start = review.buttons["today-vocabulary-review"].waitToAppear(timeout: 10)
+        start.scrollIntoView(in: review)
+        capture(review, "today-vocabulary", suffix: suffix, run: false)
+        start.tap(until: review.buttons["review-show"])
+        capture(review, "review-front", suffix: suffix, run: true)
+        review.buttons["review-show"].tap(until: review.buttons["review-grade-good"])
+        capture(review, "review-back", suffix: suffix, run: true)
+    }
+
     private func capture(_ app: XCUIApplication, _ name: String, suffix: String, run: Bool) {
         attachScreenshot(app, named: "\(name)-\(suffix)")
         if run {
@@ -251,5 +291,25 @@ final class AccessibilityUITests: XCTestCase {
 
     func test_learningDynamicTypeAX3WithoutClipping() {
         learning(appearance: .light, contentSize: Launcher.ax3)
+    }
+
+    // Phase 12d in tests of their own, like 12c.
+
+    private func study(appearance: XCUIDevice.Appearance, contentSize: String? = nil) {
+        Launcher.appearance = appearance
+        let suffix = (appearance == .dark ? "dark" : "light") + (contentSize == nil ? "" : "-ax3")
+        studyScreens(contentSize: contentSize, suffix: suffix)
+    }
+
+    func test_examsAndVocabularyLightThemeLabelsAndAudit() {
+        study(appearance: .light)
+    }
+
+    func test_examsAndVocabularyDarkThemeLabelsAndAudit() {
+        study(appearance: .dark)
+    }
+
+    func test_examsAndVocabularyDynamicTypeAX3WithoutClipping() {
+        study(appearance: .light, contentSize: Launcher.ax3)
     }
 }

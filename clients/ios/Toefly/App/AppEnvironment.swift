@@ -38,17 +38,23 @@ enum AppEnvironment {
             practice: LivePracticeRepository(client: clients.practice),
             pendingAnswers: FilePendingAnswerStore(),
             notifications: SystemNotificationPermission(),
-            learning: learning(clients, uploader: URLSessionDataLoader(), store: DefaultsSpeakingResponseStore()) {
+            learning: learning(
+                clients,
+                uploader: URLSessionDataLoader(),
+                store: DefaultsSpeakingResponseStore(),
+                examMemory: ExamRunnerMemory(),
+            ) {
                 speakingDevices(arguments: arguments)
             },
         )
     }
 
-    /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c).
+    /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c); the exams and the vocabulary (phase 12d).
     private static func learning(
         _ clients: APIClients,
         uploader: any HTTPDataLoading,
         store: any SpeakingResponseStore,
+        examMemory: any ExamRunnerStore,
         devices: @escaping @MainActor () -> SpeakingDevices,
     ) -> LearningServices {
         LearningServices(
@@ -58,6 +64,9 @@ enum AppEnvironment {
             tutor: LiveTutorRepository(client: clients.tutor),
             speakingStore: store,
             speakingDevices: devices,
+            exams: LiveMockExamRepository(client: clients.mockexam),
+            examMemory: examMemory,
+            vocabulary: LiveVocabularyRepository(client: clients.vocabulary),
         )
     }
 
@@ -114,7 +123,12 @@ enum AppEnvironment {
             profiles: LiveProfileRepository(client: clients.profile),
             planning: LivePlanningRepository(client: clients.planning),
             practice: LivePracticeRepository(client: clients.practice),
-            learning: learning(clients, uploader: FixtureUploader(), store: speakingStore) {
+            learning: learning(
+                clients,
+                uploader: FixtureUploader(),
+                store: speakingStore,
+                examMemory: ExamRunnerMemory.volatile(),
+            ) {
                 speakingDevices(arguments: arguments)
             },
         )

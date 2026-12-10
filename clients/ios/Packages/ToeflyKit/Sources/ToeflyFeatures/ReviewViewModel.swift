@@ -146,6 +146,27 @@ public final class ReviewViewModel {
         attempt?.stimulus.transcript ?? []
     }
 
+    /// The text of a Reading set after the check, where a tap on a word opens its card (AC-15.01.1, phase 12d);
+    /// Complete the Words shows its gaps instead.
+    public var readingText: [String] {
+        guard let attempt, attempt.section == .reading, !isCloze else { return [] }
+        if let paragraphs = attempt.stimulus.paragraphs, !paragraphs.isEmpty {
+            return paragraphs
+        }
+        return attempt.stimulus.body.map { $0.components(separatedBy: "\n").filter { !$0.isEmpty } } ?? []
+    }
+
+    /// "from: Urban heat islands" of a saved word.
+    public var sourceTitle: String? {
+        attempt?.stimulus.title ?? attempt?.taskType?.label
+    }
+
+    /// Reading and Listening reviews show the key words of their set (AC-15.02.1).
+    public var keyWordsItemSetId: UUID? {
+        guard let attempt, attempt.section == .reading || attempt.section == .listening else { return nil }
+        return attempt.itemSetId
+    }
+
     /// The paragraph of Complete the Words with the learner's letters (AC-11.01.4).
     public var gaps: [GapRow] {
         guard let review, let attempt, isCloze else { return [] }
