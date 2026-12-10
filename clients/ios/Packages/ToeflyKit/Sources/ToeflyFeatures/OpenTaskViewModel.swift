@@ -12,6 +12,10 @@ public struct LearningServices {
     public var speakingStore: any SpeakingResponseStore
     public var speakingDevices: @MainActor () -> SpeakingDevices
     public var sleep: @Sendable (Duration) async throws -> Void
+    /// The diagnostic and the mock exam (phase 12d); without them those screens open later.
+    public var exams: (any MockExamRepository)?
+    /// The screen of each exam module and its Writing and Speaking submissions between launches.
+    public var examMemory: any ExamRunnerStore
 
     public init(
         assessment: any AssessmentRepository,
@@ -21,6 +25,8 @@ public struct LearningServices {
         speakingStore: any SpeakingResponseStore,
         speakingDevices: @escaping @MainActor () -> SpeakingDevices,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+        exams: (any MockExamRepository)? = nil,
+        examMemory: any ExamRunnerStore = ExamRunnerMemory.volatile(),
     ) {
         self.assessment = assessment
         self.speech = speech
@@ -29,6 +35,8 @@ public struct LearningServices {
         self.speakingStore = speakingStore
         self.speakingDevices = speakingDevices
         self.sleep = sleep
+        self.exams = exams
+        self.examMemory = examMemory
     }
 }
 

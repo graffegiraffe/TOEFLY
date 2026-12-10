@@ -241,7 +241,7 @@ struct WeeksTests {
             ))
         }
         #expect(other(.vocabularyReview) == .later("Vocabulary review opens in the next update of TOEFLY."))
-        #expect(other(.mockExam) == .later("Mock exams open in the next update of TOEFLY."))
+        #expect(other(.mockExam) == .exam)
         #expect(other(.tutorMaterial) == .later("Materials from your tutor open in the next update of TOEFLY."))
         #expect(other(.externalResource) == .later("This link is not available."))
     }

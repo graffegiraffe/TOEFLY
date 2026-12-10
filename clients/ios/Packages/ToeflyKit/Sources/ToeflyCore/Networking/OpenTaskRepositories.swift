@@ -6,6 +6,10 @@ public protocol AssessmentRepository: Sendable {
     func submission(weekTaskId: UUID) async throws(APIError) -> SubmissionSummary?
     func createSubmission(itemSetId: UUID, weekTaskId: UUID?, interviewSessionId: UUID?) async throws(APIError)
         -> Submission
+    /// A Writing or Speaking task of an exam module (`examSessionId`, mode `EXAM`), handed in with the module
+    /// (docs/05-api-contracts.md §6.9); the same key returns the same submission.
+    func createExamSubmission(itemSetId: UUID, examSessionId: UUID, idempotencyKey: String) async throws(APIError)
+        -> Submission
     func submission(id: UUID) async throws(APIError) -> Submission
     /// Autosaves the draft text with `If-Match: "version"`; returns the new aggregate version.
     func saveDraft(submissionId: UUID, text: String, elapsedSeconds: Int, version: Int) async throws(APIError) -> Int

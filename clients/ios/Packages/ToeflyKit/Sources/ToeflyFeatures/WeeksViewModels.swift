@@ -10,6 +10,8 @@ public enum TaskDestination: Equatable, Sendable {
     case openTask
     case review(attemptId: UUID)
     case external(URL)
+    /// The mock exam intro for this week task (phase 12d).
+    case exam
     case later(String)
 
     public static func of(_ task: WeekTask) -> TaskDestination {
@@ -35,7 +37,7 @@ public enum TaskDestination: Equatable, Sendable {
         case .vocabularyReview:
             return .later("Vocabulary review opens in the next update of TOEFLY.")
         case .mockExam:
-            return .later("Mock exams open in the next update of TOEFLY.")
+            return .exam
         case .tutorMaterial:
             return .later("Materials from your tutor open in the next update of TOEFLY.")
         }

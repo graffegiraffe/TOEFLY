@@ -24,6 +24,8 @@ public final class TaskPlayerViewModel {
     public static let debounce: Duration = .seconds(2)
 
     public let title: String
+    /// Exam mode (US-06.02): the module runner keeps the time, there is no pause and the audio plays once.
+    public let isExam: Bool
     public private(set) var loadState: LoadState = .loading
     public private(set) var attempt: PracticeAttempt?
     public private(set) var answers: [UUID: Answer] = [:]
@@ -71,8 +73,10 @@ public final class TaskPlayerViewModel {
         now: @escaping @Sendable () -> Date = Date.init,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         makeKey: @escaping @Sendable () -> String = { UUID().uuidString.lowercased() },
+        exam: Bool = false,
     ) {
         self.title = title
+        isExam = exam
         self.itemSetId = itemSetId
         self.weekTaskId = weekTaskId
         self.repository = repository
@@ -435,6 +439,13 @@ public final class TaskPlayerViewModel {
             submitError = error
         }
         submitting = false
+    }
+
+    /// After the hand-in of an exam module: what the server did not take stays out of the next launch.
+    public func discardPending() {
+        saveTask?.cancel()
+        sync?.forget()
+        finished = true
     }
 
     /// "Save and exit": the attempt stays `IN_PROGRESS` and continues from the same place (AC-04.03.4).
