@@ -143,6 +143,8 @@ public actor StubAppStore: AppStorePurchasing {
 
     public enum Outcome: Sendable {
         case purchase, pending, cancel, fail
+        /// Paid, but StoreKit could not verify the signature.
+        case unverified
     }
 
     public init(result: Outcome = .purchase, price: String = "€12.00", unfinished: [StoreTransaction] = []) {
@@ -161,6 +163,7 @@ public actor StubAppStore: AppStorePurchasing {
         case .pending: return .pending
         case .cancel: return .cancelled
         case .fail: throw .failed("The purchase could not be completed.")
+        case .unverified: throw .unverified
         case .purchase:
             let transaction = Self.transaction(
                 id: "\(2_000_000_001 + purchased.count)",

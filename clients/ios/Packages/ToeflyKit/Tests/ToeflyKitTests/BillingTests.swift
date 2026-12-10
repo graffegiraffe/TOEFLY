@@ -112,6 +112,17 @@ struct BillingTests {
         #expect(message.hasPrefix("Payment didn't go through"))
         failing.reset()
         #expect(failing.state == .idle)
+        let unverified = PurchaseFlow(
+            services: BillingFixture(store: StubAppStore(result: .unverified)).services,
+            userId: mariaUser,
+        )
+        await unverified.purchase(productId: FixtureBilling.proProductId)
+        guard case let .failed(unverifiedMessage) = unverified.state else {
+            Issue.record("an unverified purchase passed")
+            return
+        }
+        #expect(unverifiedMessage.hasPrefix("We couldn't verify this purchase"), "the person may have paid")
+        #expect(!unverifiedMessage.contains("No money was taken"))
         let anonymous = PurchaseFlow(services: BillingFixture().services, userId: nil)
         await anonymous.purchase(productId: FixtureBilling.proProductId)
         #expect(anonymous.state == .idle, "no purchase without the account token")

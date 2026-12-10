@@ -67,6 +67,11 @@ public final class PurchaseFlow {
             case .cancelled:
                 state = .idle
             }
+        } catch .unverified {
+            // StoreKit took the payment but could not verify it: the person may have paid.
+            state = .failed(
+                "We couldn't verify this purchase with the App Store. If you were charged, tap Restore purchases.",
+            )
         } catch {
             state = .failed("Payment didn't go through. No money was taken. Try again.")
         }
