@@ -333,6 +333,36 @@ struct ExamRunnerTests {
         #expect(exams.moduleReads == 2, "one reload for three refused answers")
     }
 
+    @Test("AC-06.03.1 answers kept on the device for a module the server closed are dropped")
+    func ac06031GoneAnswersDropped() async throws {
+        let clock = TestClock()
+        let fixture = LearningFixture(now: clock.closure)
+        let exams = FlakyExams(inner: fixture.exams)
+        let store = InMemoryPendingAnswerStore()
+        let session = try await exams.start(kind: .diagnostic, weekTaskId: nil).sessionId
+        let runner = ExamRunnerViewModel(
+            sessionId: session,
+            kind: .diagnostic,
+            repository: exams,
+            services: fixture.services(exams: exams),
+            profiles: fixture.profiles,
+            memory: ExamRunnerMemory.volatile(),
+            answers: store,
+            now: clock.closure,
+        )
+        await runner.load()
+        let module = try #require(runner.module)
+        let player = try #require(module.currentPlayer)
+        let attemptId = try #require(player.attempt?.id)
+        exams.failAnswers = true
+        player.setGap(player.items[0], text: "a")
+        await player.save()
+        #expect(!store.load(attemptId: attemptId).isEmpty, "offline: the answer waits on the device")
+        clock.advance(421)
+        module.reportGone()
+        #expect(store.load(attemptId: attemptId).isEmpty)
+    }
+
     @Test("AC-12.02.5 Exit: the session is abandoned and a new start builds a new form")
     func ac12025Exit() async throws {
         let exam = try await ExamHarness.start(.mockExam)
@@ -396,6 +426,12 @@ final class FlakyExams: MockExamRepository, @unchecked Sendable {
     private var _handIns = 0
     private var keys: Set<String> = []
     private var _moduleReads = 0
+    private var _failAnswers = false
+
+    var failAnswers: Bool {
+        get { lock.withLock { _failAnswers } }
+        set { lock.withLock { _failAnswers = newValue } }
+    }
 
     var moduleReads: Int {
         lock.withLock { _moduleReads }
@@ -433,7 +469,10 @@ final class FlakyExams: MockExamRepository, @unchecked Sendable {
 
     func recordAnswer(_ answer: Answer, itemId: UUID, moduleId: UUID, sessionId: UUID) async throws(APIError)
         -> ExamProblem? {
-        try await inner.recordAnswer(answer, itemId: itemId, moduleId: moduleId, sessionId: sessionId)
+        if failAnswers {
+            throw .offline
+        }
+        return try await inner.recordAnswer(answer, itemId: itemId, moduleId: moduleId, sessionId: sessionId)
     }
 
     func submitModule(

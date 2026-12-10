@@ -220,9 +220,13 @@ public final class ExamModuleViewModel {
     }
 
     /// The server closed the module: the runner reads the session once, however many answers came back refused.
+    /// The answers still on the device are dropped: the server handed the module in with what it took.
     func reportGone() {
         guard !goneReported else { return }
         goneReported = true
+        for player in players {
+            player.discardPending()
+        }
         onGone?()
     }
 
@@ -291,11 +295,11 @@ public final class ExamModuleViewModel {
                 submissionIds: submissionIds,
                 speakingSkipped: speakingSkipped,
             )
-            if case .transition = result {
-                for player in players {
-                    player.discardPending()
-                }
-            } else {
+            // Handed in now or by the server before: what is left on the device goes nowhere.
+            for player in players {
+                player.discardPending()
+            }
+            if case .gone = result {
                 finishing = false
                 phase = .idle
             }
