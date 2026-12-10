@@ -149,6 +149,19 @@ struct MiddlewareTests {
 
 @Suite("Repositories over the generated clients")
 struct RepositoryTests {
+    @Test("AC-01.05.5 a 401 through the clients renews the token and repeats the call before it becomes an error")
+    func ac01055Through() async throws {
+        let body = #"{"id":"0193a5b0-7c1e-7a10-9d2e-6f4b8c1a2e01","email":"m@example.com","roles":["STUDENT"],"#
+            + #""onboardingStatus":"COMPLETED","createdAt":"2026-11-18T12:02:22Z"}"#
+        let transport = ScriptedTransport(replies: [(401, nil), (200, body)])
+        let tokens = RotatingTokens()
+        let clients = APIClients(configuration: .local, transport: transport, tokens: tokens)
+        let profile = try await LiveProfileRepository(client: clients.profile).me()
+        #expect(profile.email == "m@example.com")
+        #expect(await tokens.rejections == ["old"])
+        #expect(await transport.authorizations == ["Bearer old", "Bearer new"])
+    }
+
     @Test("docs/05 §2.3 times with fractions of a second decode: the services write Instant with them")
     func docs0523FractionalTimes() async throws {
         let body = #"""
@@ -266,5 +279,24 @@ struct OneReply: ClientTransport {
         var response = HTTPResponse(status: .ok)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
+    }
+}
+
+/// Answers the calls in order with the given statuses and JSON bodies.
+actor ScriptedTransport: ClientTransport {
+    private var replies: [(Int, String?)]
+    private(set) var authorizations: [String] = []
+
+    init(replies: [(Int, String?)]) {
+        self.replies = replies
+    }
+
+    func send(_ request: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String) async throws
+        -> (HTTPResponse, HTTPBody?) {
+        authorizations.append(request.headerFields[.authorization] ?? "")
+        let (status, json) = replies.isEmpty ? (200, nil) : replies.removeFirst()
+        var response = HTTPResponse(status: .init(code: status))
+        response.headerFields[.contentType] = "application/json"
+        return (response, json.map { HTTPBody($0) })
     }
 }

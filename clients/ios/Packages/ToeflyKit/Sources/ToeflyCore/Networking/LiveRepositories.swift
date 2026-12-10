@@ -12,12 +12,13 @@ public struct APIClients: Sendable {
     public let practice: PracticeAPI.Client
 
     public init(configuration: AppConfiguration, transport: any ClientTransport, tokens: any AccessTokenProviding) {
-        // Order: client info and idempotency first, then auth (which may repeat the request), then problems.
+        // The first middleware is the outermost. Client info and idempotency first, then problems, then auth next to
+        // the transport: it must see a 401 and repeat the request before a problem is thrown.
         let middlewares: [any ClientMiddleware] = [
             ClientInfoMiddleware(version: configuration.clientVersion),
             IdempotencyMiddleware(),
-            AuthMiddleware(tokens: tokens),
             ProblemMiddleware(),
+            AuthMiddleware(tokens: tokens),
         ]
         func make<Client: GeneratedClient>(_ serverURL: URL) -> Client {
             Client(serverURL: serverURL, configuration: .toefly, transport: transport, middlewares: middlewares)
