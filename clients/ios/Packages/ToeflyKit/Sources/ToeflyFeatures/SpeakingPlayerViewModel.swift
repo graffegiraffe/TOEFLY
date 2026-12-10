@@ -161,6 +161,13 @@ public final class SpeakingPlayerViewModel {
         }
     }
 
+    /// Back from Settings: microphone access that is now on returns to the preparation (AC-10.03.3).
+    public func refreshPermission() {
+        if stage == .microphoneDenied, devices.microphone.permission == .granted {
+            stage = .preparing
+        }
+    }
+
     /// "Check microphone": three seconds that are not saved; the level shows the microphone hears (AC-10.03.2).
     public func checkMicrophone() async {
         guard await devices.microphone.request() else {
