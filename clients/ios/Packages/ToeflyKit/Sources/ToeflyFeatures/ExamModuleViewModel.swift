@@ -105,6 +105,8 @@ public final class ExamModuleViewModel {
                 ),
                 store: answers,
                 now: now,
+                // The debounce of the answers waits on the clock of the services (a real one in the app).
+                sleep: services.sleep,
                 makeKey: makeKey,
                 exam: true,
             )
