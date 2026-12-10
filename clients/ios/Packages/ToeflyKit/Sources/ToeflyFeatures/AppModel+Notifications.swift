@@ -92,19 +92,20 @@ extension AppModel {
         }
     }
 
-    /// After sign-in: the push token, the bell, then a link that came early.
+    /// After sign-in: a link that came early opens first (the APNs token may take seconds), then the push token and
+    /// the bell.
     func signedInForNotifications() {
         guard let notifications = notificationServices else { return }
         if pushSync == nil {
             pushSync = PushTokenSync(services: notifications, values: values)
         }
         Task {
-            await syncPush()
-            await refreshUnread()
             if let link = pendingLink {
                 pendingLink = nil
                 await open(link)
             }
+            await syncPush()
+            await refreshUnread()
         }
     }
 

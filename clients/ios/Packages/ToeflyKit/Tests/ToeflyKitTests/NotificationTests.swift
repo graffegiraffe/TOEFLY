@@ -30,13 +30,18 @@ struct NotificationFixture {
 struct StubPush: PushRegistering {
     var authorized = true
     var token: Data?
+    /// How long iOS takes to answer `registerForRemoteNotifications`.
+    var delay: Duration = .zero
 
     func isAuthorized() async -> Bool {
         authorized
     }
 
     func deviceToken() async -> Data? {
-        token
+        if delay > .zero {
+            try? await Task.sleep(for: delay)
+        }
+        return token
     }
 }
 
@@ -234,9 +239,12 @@ struct NotificationTests {
 @MainActor
 @Suite("Links of notifications and pushes in the app")
 struct NotificationAppTests {
-    private func app(_ scenario: FixtureScenario, session: FakeSession = FakeSession(restoreResult: true))
-        -> (AppModel, NotificationFixture) {
-        let fixture = NotificationFixture(scenario)
+    private func app(
+        _ scenario: FixtureScenario,
+        session: FakeSession = FakeSession(restoreResult: true),
+        push: StubPush = StubPush(),
+    ) -> (AppModel, NotificationFixture) {
+        let fixture = NotificationFixture(scenario, push: push)
         let clients = APIClients(
             configuration: .local,
             transport: FixtureTransport(backend: fixture.backend),
@@ -327,9 +335,8 @@ struct NotificationAppTests {
         await app.open(.week(weekNo: 3))
         #expect(app.weeksPath.isEmpty)
         await app.start()
-        try await Task.sleep(for: .milliseconds(200))
-        #expect(app.weeksPath == [.week(weekThree)], "the link that came early opens after sign-in")
-        #expect(app.unreadCount == 2)
+        #expect(await eventually { app.weeksPath == [.week(weekThree)] }, "the early link opens after sign-in")
+        #expect(await eventually { app.unreadCount == 2 })
         #expect(await fixture.backend.pushDevices.count == 1, "the demo token is registered")
         await app.openPush([
             "aps": ["alert": ["title": "Your essay was checked"]],
@@ -345,13 +352,20 @@ struct NotificationAppTests {
         let item = try #require(center.days.first?.items.first)
         app.isNotificationsPresented = true
         await center.open(item)
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(!app.isNotificationsPresented)
-        #expect(app.weeksPath == [.week(weekThree)])
+        #expect(await eventually { !app.isNotificationsPresented && app.weeksPath == [.week(weekThree)] })
         #expect(app.notificationSettingsModel() != nil)
         await app.signOut()
         #expect(await fixture.backend.pushDevices.isEmpty, "the token goes at sign-out (docs/10 §4.3)")
         #expect(app.unreadCount == 0)
+    }
+
+    @Test("AC-19.05.3 the link of a launch push opens before the APNs token comes")
+    func linkBeforeToken() async {
+        let (app, fixture) = app(.withPlan, push: StubPush(delay: .seconds(3)))
+        await app.open(.week(weekNo: 3))
+        await app.start()
+        #expect(await eventually { app.weeksPath == [.week(weekThree)] })
+        #expect(await fixture.backend.pushDevices.isEmpty, "the token is still on its way")
     }
 
     @Test("Without the notification services there is no bell, no center and no page")
@@ -443,12 +457,11 @@ struct PushSignOutTests {
             now: { testNow },
         )
         await app.start()
-        try await Task.sleep(for: .milliseconds(200))
+        #expect(await eventually { app.unreadCount == 2 }, "the token is registered before the bell is read")
         #expect(await fixture.backend.pushDevices.count == 1)
         let model = try #require(app.accountSettingsModel())
         await model.signOutEverywhere()
-        try await Task.sleep(for: .milliseconds(50))
-        #expect(app.phase == .signedOut)
+        #expect(await eventually { app.phase == .signedOut })
         #expect(await fixture.backend.pushDevices.isEmpty, "no pushes of this account reach the signed-out device")
     }
 }
