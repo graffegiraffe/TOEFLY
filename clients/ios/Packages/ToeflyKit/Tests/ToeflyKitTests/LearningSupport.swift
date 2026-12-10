@@ -78,6 +78,7 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     private let lock = NSLock()
     private var _staleSaves = 0
     private var _failedStreams = 0
+    private var _failedSaves = 0
     private var _failSubmit = false
 
     init(_ inner: any AssessmentRepository) {
@@ -92,6 +93,12 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     var failedStreams: Int {
         get { lock.withLock { _failedStreams } }
         set { lock.withLock { _failedStreams = newValue } }
+    }
+
+    /// Draft saves that fail as offline.
+    var failedSaves: Int {
+        get { lock.withLock { _failedSaves } }
+        set { lock.withLock { _failedSaves = newValue } }
     }
 
     var failSubmit: Bool {
@@ -127,6 +134,9 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     func saveDraft(submissionId: UUID, text: String, elapsedSeconds: Int, version: Int) async throws(APIError) -> Int {
         if take(\._staleSaves) {
             throw .server(status: 412, title: "Version mismatch", traceId: nil)
+        }
+        if take(\._failedSaves) {
+            throw .offline
         }
         return try await inner.saveDraft(
             submissionId: submissionId,
