@@ -77,6 +77,14 @@ struct SpeakingTests {
         let later = try await listenAndRepeat(fixture, microphone: StubMicrophone(permission: .undetermined))
         await later.prepare()
         #expect(later.stage == .preparing)
+        let microphone = StubMicrophone(permission: .denied)
+        let settings = try await listenAndRepeat(fixture, microphone: microphone)
+        await settings.prepare()
+        settings.refreshPermission()
+        #expect(settings.stage == .microphoneDenied, "still off")
+        microphone.permission = .granted
+        settings.refreshPermission()
+        #expect(settings.stage == .preparing, "back from Settings with access on")
     }
 
     @Test("AC-10.03.2 the microphone check shows the level and saves nothing")

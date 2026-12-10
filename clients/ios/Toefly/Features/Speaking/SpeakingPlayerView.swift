@@ -10,6 +10,7 @@ struct SpeakingPlayerView: View {
     let exit: () -> Void
 
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var running = false
 
     var body: some View {
@@ -50,6 +51,11 @@ struct SpeakingPlayerView: View {
             }
         }
         .onDisappear { model.cancel() }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                model.refreshPermission()
+            }
+        }
     }
 
     @ViewBuilder private var content: some View {
