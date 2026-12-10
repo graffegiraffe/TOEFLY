@@ -363,6 +363,30 @@ struct ExamRunnerTests {
         #expect(store.load(attemptId: attemptId).isEmpty)
     }
 
+    @Test("AC-06.03.1 the answers of an exam module wait on the clock of the services before they are saved")
+    func ac06031ExamDebounce() async throws {
+        let clock = TestClock()
+        let fixture = LearningFixture(now: clock.closure)
+        let waits = Box<[Duration]>([])
+        let session = try await fixture.exams.start(kind: .diagnostic, weekTaskId: nil).sessionId
+        let runner = ExamRunnerViewModel(
+            sessionId: session,
+            kind: .diagnostic,
+            repository: fixture.exams,
+            services: fixture.services(sleep: { duration in await MainActor.run { waits.value.append(duration) } }),
+            profiles: fixture.profiles,
+            memory: ExamRunnerMemory.volatile(),
+            now: clock.closure,
+        )
+        await runner.load()
+        let player = try #require(runner.module?.currentPlayer)
+        player.setGap(player.items[0], text: "ou")
+        #expect(await eventually { waits.value == [TaskPlayerViewModel.debounce] })
+        #expect(await eventually { player.saveState == .saved })
+        let saved = try #require(await fixture.exams.currentModule(sessionId: session))
+        #expect(saved.attempts[0].attempt.items[0].answer == .text(player.gapText(player.items[0])))
+    }
+
     @Test("AC-12.02.5 Exit: the session is abandoned and a new start builds a new form")
     func ac12025Exit() async throws {
         let exam = try await ExamHarness.start(.mockExam)

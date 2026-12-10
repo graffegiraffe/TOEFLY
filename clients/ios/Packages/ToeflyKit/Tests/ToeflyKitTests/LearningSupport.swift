@@ -48,6 +48,7 @@ struct LearningFixture {
         assessment: (any AssessmentRepository)? = nil,
         exams: (any MockExamRepository)? = nil,
         memory: any ExamRunnerStore = ExamRunnerMemory.volatile(),
+        sleep: @escaping @Sendable (Duration) async throws -> Void = noSleep,
     ) -> LearningServices {
         LearningServices(
             assessment: assessment ?? self.assessment,
@@ -61,7 +62,7 @@ struct LearningFixture {
                 microphone: microphone,
                 timeScale: 0.01,
             ) },
-            sleep: noSleep,
+            sleep: sleep,
             exams: exams ?? self.exams,
             examMemory: memory,
             vocabulary: vocabulary,
