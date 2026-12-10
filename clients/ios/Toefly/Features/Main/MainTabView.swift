@@ -35,18 +35,30 @@ struct MainTabView: View {
             }
         }
         // The diagnostic and mock exam runner covers the tabs and Toefly Tutor (docs/07-ux-ui.md §4.3, AC-03.01.7).
-        .fullScreenCover(isPresented: Binding(
+        .fullScreenCover(isPresented: examPresented) {
+            if let runner = app.examRunner {
+                ExamRunnerView(runner: runner)
+            }
+        }
+    }
+
+    private var examPresented: Binding<Bool> {
+        let app = app
+        return Binding<Bool>(
             get: { app.examRunner != nil },
             set: { presented in
                 if !presented {
                     app.examRunner = nil
                 }
             },
-        )) {
-            if let runner = app.examRunner {
-                ExamRunnerView(runner: runner)
-            }
-        }
+        )
+    }
+
+    /// The diagnostic intro from Home (phase 12d); nil while the exam services are missing.
+    private var openDiagnostic: (() -> Void)? {
+        guard app.learning?.exams != nil else { return nil }
+        let app = app
+        return { app.openDiagnostic() }
     }
 
     @ViewBuilder private func stack(for tab: AppTab) -> some View {
@@ -91,7 +103,7 @@ struct MainTabView: View {
                     profileTapped: { app.isProfilePresented = true },
                     openToday: app.openToday,
                     openReview: app.openWeeklyReview,
-                    openDiagnostic: app.learning?.exams == nil ? nil : app.openDiagnostic,
+                    openDiagnostic: openDiagnostic,
                 )
             }
         case .today, .weeks, .library, .progress:
@@ -224,27 +236,24 @@ private struct ReviewScreen: View {
         _model = State(initialValue: app.reviewModel(attemptId))
     }
 
+    /// The card of a tapped word of the text (phase 12d); nil without the vocabulary services.
+    private var lookup: ((TappedWord) -> WordLookupViewModel?)? {
+        guard app.learning?.vocabulary != nil else { return nil }
+        let app = app
+        let source = WordSource(itemSetId: model.attempt?.itemSetId, label: model.sourceTitle)
+        return { word in app.wordLookupModel(term: word.term, context: word.sentence, source: source) }
+    }
+
     var body: some View {
-        ReviewView(
-            model: model,
-            askTutor: { app.isTutorPresented = true },
-            lookup: app.learning?.vocabulary == nil ? nil : { word in
-                app.wordLookupModel(
-                    term: word.term,
-                    context: word.sentence,
-                    source: WordSource(itemSetId: model.attempt?.itemSetId, label: model.sourceTitle),
-                )
-            },
-            keyWords: keyWords,
-        )
-        .onChange(of: model.keyWordsItemSetId, initial: true) { _, itemSetId in
-            if keyWords == nil, let itemSetId {
-                keyWords = app.keyWordsModel(itemSetId: itemSetId, label: model.sourceTitle)
+        ReviewView(model: model, askTutor: { app.isTutorPresented = true }, lookup: lookup, keyWords: keyWords)
+            .onChange(of: model.keyWordsItemSetId, initial: true) { _, itemSetId in
+                if keyWords == nil, let itemSetId {
+                    keyWords = app.keyWordsModel(itemSetId: itemSetId, label: model.sourceTitle)
+                }
             }
-        }
-        .onAppear {
-            app.screenContext = ChatContext(type: .attemptReview, ref: attemptId, label: "Your answers")
-        }
+            .onAppear {
+                app.screenContext = ChatContext(type: .attemptReview, ref: attemptId, label: "Your answers")
+            }
     }
 }
 

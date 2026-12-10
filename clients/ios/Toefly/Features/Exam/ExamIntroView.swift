@@ -127,12 +127,17 @@ struct ExamIntroView: View {
             if let text = model.micText {
                 Text(text)
                     .font(.toeflyCaption.weight(.semibold))
-                    .foregroundStyle(
-                        model.mic == .ok ? Color.toefly.success : (model.mic == .recording
-                            ? Color.toefly.inkMuted : Color.toefly.danger),
-                    )
+                    .foregroundStyle(micColor)
                     .accessibilityIdentifier("exam-mic-result")
             }
+        }
+    }
+
+    private var micColor: Color {
+        switch model.mic {
+        case .ok: Color.toefly.success
+        case .recording, .idle: Color.toefly.inkMuted
+        case .denied, .failed: Color.toefly.danger
         }
     }
 
