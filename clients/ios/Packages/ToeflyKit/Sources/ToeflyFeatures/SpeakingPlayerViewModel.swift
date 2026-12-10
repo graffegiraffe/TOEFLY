@@ -73,6 +73,8 @@ public final class SpeakingPlayerViewModel {
     private let submitKey: String
     private var etag: Int
     private var pending: RecordedAudio?
+    /// Set when the screen goes away: the set stops at the next step instead of recording on in the background.
+    private var isLeft = false
 
     public init(
         submission: Submission,
@@ -186,6 +188,7 @@ public final class SpeakingPlayerViewModel {
     /// Records the consent, asks for the microphone and runs the set.
     public func start() async {
         guard canStart else { return }
+        isLeft = false
         if needsConsent {
             do {
                 try await profiles.recordConsent(.voiceRecordings, granted: true)
@@ -204,21 +207,26 @@ public final class SpeakingPlayerViewModel {
         await run()
     }
 
+    private var isStopped: Bool {
+        isLeft || Task.isCancelled
+    }
+
     /// Plays, records and uploads every step from the current one, then hands the set in.
     private func run() async {
-        while index < steps.count, !Task.isCancelled {
+        while index < steps.count, !isStopped {
             let step = steps[index]
             if pending == nil {
                 stage = .prompt
                 await devices.prompts.play(step.audioURL)
+                guard !isStopped else { return }
                 await devices.prompts.beep()
-                guard !Task.isCancelled, let audio = await record(step) else { return }
+                guard !isStopped, let audio = await record(step) else { return }
                 pending = audio
             }
             guard await upload(step) else { return }
             index += 1
         }
-        guard !Task.isCancelled else { return }
+        guard !isStopped else { return }
         await submit()
     }
 
@@ -235,7 +243,7 @@ public final class SpeakingPlayerViewModel {
             }
         } catch {
             // AC-10.03.4: the answers already uploaded stay; a new attempt starts over.
-            if !Task.isCancelled {
+            if !isStopped {
                 stage = .interrupted
             }
             return nil
@@ -288,6 +296,7 @@ public final class SpeakingPlayerViewModel {
     /// "Retry upload" after three failed tries.
     public func retryUpload() async {
         guard stage == .uploadFailed else { return }
+        isLeft = false
         await run()
     }
 
@@ -305,11 +314,13 @@ public final class SpeakingPlayerViewModel {
     /// "Try again" after a failed hand-in.
     public func retrySubmit() async {
         guard stage == .failed else { return }
+        isLeft = false
         await submit()
     }
 
-    /// Leaving the screen stops the prompt and the microphone.
+    /// Leaving the screen stops the prompt, the microphone and the rest of the set.
     public func cancel() {
+        isLeft = true
         devices.recorder.cancel()
         devices.prompts.stop()
     }
