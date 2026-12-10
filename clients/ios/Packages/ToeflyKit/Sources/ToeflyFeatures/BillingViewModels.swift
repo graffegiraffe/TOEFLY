@@ -308,18 +308,28 @@ public final class BillingViewModel {
         working = true
         message = nil
         defer { working = false }
+        let transactions: [StoreTransaction]
         do {
-            let transactions = try await services.store.restore()
-            for transaction in transactions {
-                _ = try await services.billing.submitAppStoreTransaction(transaction)
-                await services.store.finish(transactionId: transaction.id)
-            }
-            message = transactions.isEmpty ? "There are no App Store purchases to restore."
-                : "Your purchases are restored."
-            await load()
+            transactions = try await services.store.restore()
         } catch {
             message = "Your purchases could not be restored. Try again."
+            return
         }
+        // Each transaction on its own: one the server refuses (another account) does not stop the others.
+        var restored = 0
+        for transaction in transactions {
+            guard await (try? services.billing.submitAppStoreTransaction(transaction)) != nil else { continue }
+            await services.store.finish(transactionId: transaction.id)
+            restored += 1
+        }
+        message = if transactions.isEmpty {
+            "There are no App Store purchases to restore."
+        } else if restored == 0 {
+            "Your purchases could not be restored. Try again."
+        } else {
+            "Your purchases are restored."
+        }
+        await load()
     }
 
     public func cancel() async {

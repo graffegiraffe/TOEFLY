@@ -155,6 +155,19 @@ struct BillingTests {
         #expect(model.payments.count == 1, "the same transaction makes no second payment")
     }
 
+    @Test("AC-27.04.4 a purchase of another account does not stop the restore of the others")
+    func ac27044RestorePartly() async throws {
+        let fixture = BillingFixture()
+        _ = try await fixture.store.purchase(productId: FixtureBilling.proProductId, appAccountToken: UUID())
+        _ = try await fixture.store.purchase(productId: FixtureBilling.proProductId, appAccountToken: mariaUser)
+        let model = BillingViewModel(services: fixture.services, userId: mariaUser, isTutor: false)
+        await model.load()
+        await model.restore()
+        #expect(model.message == "Your purchases are restored.")
+        #expect(model.plan?.tier == .studentPro)
+        #expect(await fixture.store.finished == ["2000000002"], "the refused one stays unfinished")
+    }
+
     @Test("AC-27.01.1 AC-27.05.2 a tutor sees the tutor plans, no App Store purchase, and cancels and resumes")
     func ac27011Tutor() async {
         let model = BillingViewModel(services: BillingFixture(.tutor).services, userId: nil, isTutor: true)
