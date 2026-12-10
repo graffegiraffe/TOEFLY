@@ -18,7 +18,8 @@ struct MainTabView: View {
         }
         .overlay(alignment: .bottomTrailing) {
             // The player has its own "Ask Toefly Tutor" in the toolbar and needs the bottom edge for its footer.
-            if !app.isPlayerOpen {
+            // Under the exam runner it would stay in the tree of a covered screen (AC-03.01.7).
+            if !app.isPlayerOpen, app.examRunner == nil {
                 TutorFab { app.isTutorPresented = true }
                     .padding(.trailing, Space.s4)
                     .padding(.bottom, 72)
