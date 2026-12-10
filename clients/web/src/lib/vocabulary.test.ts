@@ -7,6 +7,7 @@ import {
   selectionTerm,
   sentenceAround,
   stabilityLevel,
+  wordExamples,
 } from './vocabulary';
 
 describe('AC-15.03.2 intervals under the grade buttons', () => {
@@ -37,6 +38,27 @@ describe('docs/07 §5.14 stability indicator (4 dots)', () => {
     expect(stabilityLevel('REVIEW', 4)).toBe(2);
     expect(stabilityLevel('REVIEW', 45)).toBe(3);
     expect(stabilityLevel('MASTERED', 120)).toBe(4);
+  });
+});
+
+describe('docs/07 §5.14 the examples of a word', () => {
+  it('lists the newest contexts first, then the dictionary example, two at most', () => {
+    const contexts = [
+      { sentence: 'Old sentence.', sourceLabel: 'Unit 1' },
+      { sentence: 'New sentence.', sourceLabel: 'Unit 2' },
+    ];
+    expect(wordExamples(contexts, 'Another example.')).toEqual([
+      { text: 'New sentence.', source: 'Unit 2' },
+      { text: 'Old sentence.', source: 'Unit 1' },
+    ]);
+    expect(wordExamples([], 'Another example.')).toEqual([{ text: 'Another example.', source: null }]);
+  });
+
+  it('shows a sentence once when the dictionary example repeats the context', () => {
+    const contexts = [{ sentence: 'Cities need parks to sustain cool air.', sourceLabel: 'Urban heat islands' }];
+    expect(wordExamples(contexts, 'cities need parks to sustain cool air. ')).toEqual([
+      { text: 'Cities need parks to sustain cool air.', source: 'Urban heat islands' },
+    ]);
   });
 });
 

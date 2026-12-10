@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { StabilityDots } from '@/components/vocabulary/stability-dots';
 import { StatusBadge } from '@/components/vocabulary/status-badge';
-import { stabilityLevel } from '@/lib/vocabulary';
+import { stabilityLevel, wordExamples } from '@/lib/vocabulary';
 
 /** Word detail (docs/07-ux-ui.md §5.14): IPA, definition, translation, examples, Edit, Suspend, Delete (US-15.06). */
 export const Route = createFileRoute('/_auth/_app/vocabulary/$entryId')({
@@ -52,13 +52,7 @@ function WordDetail({ entry }: { entry: VocabularyEntry }) {
   const [confirm, setConfirm] = useState(false);
   const [translation, setTranslation] = useState(entry.data.translationRu ?? '');
   const [note, setNote] = useState(entry.note ?? '');
-  const examples = [
-    ...entry.contexts
-      .slice()
-      .reverse()
-      .map((context) => ({ text: context.sentence, source: context.sourceLabel })),
-    ...(entry.data.exampleEn ? [{ text: entry.data.exampleEn, source: null }] : []),
-  ].slice(0, 2);
+  const examples = wordExamples(entry.contexts, entry.data.exampleEn);
   const due = new Intl.DateTimeFormat(i18n.language, { month: 'short', day: 'numeric' }).format(entry.card.due);
 
   return (
