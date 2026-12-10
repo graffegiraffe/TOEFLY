@@ -305,6 +305,34 @@ struct ExamRunnerTests {
         #expect(await eventually { exam.runner.module?.module.section == .listening })
     }
 
+    @Test("AC-06.02.2 several answers refused by a closed module make the runner read the session once")
+    func ac06022GoneOnce() async throws {
+        let clock = TestClock()
+        let fixture = LearningFixture(now: clock.closure)
+        let exams = FlakyExams(inner: fixture.exams)
+        let session = try await exams.start(kind: .diagnostic, weekTaskId: nil).sessionId
+        let runner = ExamRunnerViewModel(
+            sessionId: session,
+            kind: .diagnostic,
+            repository: exams,
+            services: fixture.services(exams: exams),
+            profiles: fixture.profiles,
+            memory: ExamRunnerMemory.volatile(),
+            now: clock.closure,
+        )
+        await runner.load()
+        let module = try #require(runner.module)
+        #expect(exams.moduleReads == 1)
+        clock.advance(421)
+        // Three buffered answers come back refused one after the other.
+        for _ in 0 ..< 3 {
+            module.reportGone()
+        }
+        #expect(await eventually { runner.module?.module.section == .listening })
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(exams.moduleReads == 2, "one reload for three refused answers")
+    }
+
     @Test("AC-12.02.5 Exit: the session is abandoned and a new start builds a new form")
     func ac12025Exit() async throws {
         let exam = try await ExamHarness.start(.mockExam)
@@ -367,6 +395,11 @@ final class FlakyExams: MockExamRepository, @unchecked Sendable {
     private var _offline = false
     private var _handIns = 0
     private var keys: Set<String> = []
+    private var _moduleReads = 0
+
+    var moduleReads: Int {
+        lock.withLock { _moduleReads }
+    }
 
     init(inner: any MockExamRepository) {
         self.inner = inner
@@ -394,7 +427,8 @@ final class FlakyExams: MockExamRepository, @unchecked Sendable {
     }
 
     func currentModule(sessionId: UUID) async throws(APIError) -> ExamModule? {
-        try await inner.currentModule(sessionId: sessionId)
+        lock.withLock { _moduleReads += 1 }
+        return try await inner.currentModule(sessionId: sessionId)
     }
 
     func recordAnswer(_ answer: Answer, itemId: UUID, moduleId: UUID, sessionId: UUID) async throws(APIError)
