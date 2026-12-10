@@ -62,7 +62,7 @@ struct AuthorizationRequestTests {
     }
 
     @Test("A forged state or a missing code is rejected")
-    func aForgedStateOrAMissing() throws {
+    func aForgedStateOrAMissing() {
         let request = AuthorizationRequest(configuration: oidc, method: .email, state: "s1")
         #expect(throws: AuthError.stateMismatch) {
             try request
@@ -74,7 +74,7 @@ struct AuthorizationRequestTests {
     }
 
     @Test("AC-01.03.4 cancelling at the provider is a silent cancellation")
-    func ac01034CancellingAt() throws {
+    func ac01034CancellingAt() {
         let request = AuthorizationRequest(configuration: oidc, method: .google, state: "s1")
         #expect(throws: AuthError.cancelled) {
             try request

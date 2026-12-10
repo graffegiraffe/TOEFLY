@@ -37,8 +37,10 @@ final class WeeksUITests: XCTestCase {
     func test_AC_04_02_1_weekPageShowsDatesProgressTodayTasksAndSections() {
         let app = openWeekThree()
         XCTAssertEqual(app.staticTexts["week-title"].label, "Week 3")
-        XCTAssertTrue(app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Nov 16 – Nov 22, 2026")).firstMatch.exists)
+        XCTAssertTrue(
+            app.descendants(matching: .any)
+                .matching(NSPredicate(format: "label CONTAINS %@", "Nov 16 – Nov 22, 2026")).firstMatch.exists,
+        )
         XCTAssertTrue(app.otherElements["week-today"].exists, "the Today strip")
         XCTAssertTrue(app.staticTexts["Today: Complete the Words: Coral reefs"].exists)
         let task = app.buttons["week-task-Academic passage: Urban heat islands"]
