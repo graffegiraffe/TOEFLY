@@ -36,6 +36,9 @@ public enum APIError: Error, Equatable, Sendable {
         if let error = error as? APIError {
             return error
         }
+        if let problem = error as? ProblemError {
+            return problem.apiError
+        }
         if let auth = error as? AuthError {
             return auth == .network ? .offline : .sessionExpired
         }
@@ -52,5 +55,46 @@ public enum APIError: Error, Equatable, Sendable {
             }
         }
         return .server(status: 0, title: nil, traceId: nil)
+    }
+}
+
+/// The RFC 9457 problem of a failed call (docs/05-api-contracts.md §3) as `ProblemMiddleware` read it: the code and
+/// the string extension members a repository may need (`sessionId` of `409 exam-session-active`), before the screens
+/// see it as `APIError`.
+public struct ProblemError: Error, Sendable, Equatable {
+    public var status: Int
+    public var title: String?
+    public var traceId: String?
+    /// The slug in kebab case: `code` (`EXAM_MODULE_LOCKED` → `exam-module-locked`) or the last part of `type`.
+    public var code: String?
+    public var extensions: [String: String]
+
+    public init(
+        status: Int,
+        title: String? = nil,
+        traceId: String? = nil,
+        code: String? = nil,
+        extensions: [String: String] = [:],
+    ) {
+        self.status = status
+        self.title = title
+        self.traceId = traceId
+        self.code = code
+        self.extensions = extensions
+    }
+
+    public var apiError: APIError {
+        .server(status: status, title: title, traceId: traceId)
+    }
+
+    /// The problem inside an error of a generated client call, if the server sent one.
+    public static func of(_ error: any Error) -> ProblemError? {
+        if let problem = error as? ProblemError {
+            return problem
+        }
+        if let client = error as? ClientError {
+            return of(client.underlyingError)
+        }
+        return nil
     }
 }

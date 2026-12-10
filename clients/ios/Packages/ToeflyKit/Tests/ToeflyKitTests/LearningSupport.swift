@@ -13,9 +13,14 @@ struct LearningFixture {
     let content: LiveContentRepository
     let tutor: LiveTutorRepository
     let store: InMemorySpeakingResponseStore
+    let exams: LiveMockExamRepository
 
-    init(_ scenario: FixtureScenario = .withPlan, seeded: Bool = true) {
-        backend = FixtureBackend(scenario: scenario)
+    init(
+        _ scenario: FixtureScenario = .withPlan,
+        seeded: Bool = true,
+        now: @escaping @Sendable () -> Date = Date.init,
+    ) {
+        backend = FixtureBackend(scenario: scenario, now: now)
         let clients = APIClients(
             configuration: .local,
             transport: FixtureTransport(backend: backend),
@@ -28,6 +33,7 @@ struct LearningFixture {
         speech = LiveSpeechRepository(client: clients.speech, uploader: FixtureUploader())
         content = LiveContentRepository(client: clients.content)
         tutor = LiveTutorRepository(client: clients.tutor)
+        exams = LiveMockExamRepository(client: clients.mockexam)
         store = InMemorySpeakingResponseStore(seed: seeded ? FixtureBackend.seededSpeakingResponses : [:])
     }
 
@@ -38,6 +44,8 @@ struct LearningFixture {
         microphone: StubMicrophone = StubMicrophone(),
         speech: (any SpeechRepository)? = nil,
         assessment: (any AssessmentRepository)? = nil,
+        exams: (any MockExamRepository)? = nil,
+        memory: any ExamRunnerStore = ExamRunnerMemory.volatile(),
     ) -> LearningServices {
         LearningServices(
             assessment: assessment ?? self.assessment,
@@ -52,6 +60,8 @@ struct LearningFixture {
                 timeScale: 0.01,
             ) },
             sleep: noSleep,
+            exams: exams ?? self.exams,
+            examMemory: memory,
         )
     }
 
@@ -130,6 +140,15 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
 
     func submission(weekTaskId: UUID) async throws(APIError) -> SubmissionSummary? {
         try await inner.submission(weekTaskId: weekTaskId)
+    }
+
+    func createExamSubmission(itemSetId: UUID, examSessionId: UUID, idempotencyKey: String) async throws(APIError)
+        -> Submission {
+        try await inner.createExamSubmission(
+            itemSetId: itemSetId,
+            examSessionId: examSessionId,
+            idempotencyKey: idempotencyKey,
+        )
     }
 
     func createSubmission(itemSetId: UUID, weekTaskId: UUID?, interviewSessionId: UUID?) async throws(APIError)
