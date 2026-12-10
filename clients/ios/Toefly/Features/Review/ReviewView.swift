@@ -33,7 +33,8 @@ struct ReviewView: View {
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
-        .task { await keyWords?.load() }
+        // The key words model arrives once the attempt is read; the load waits for it.
+        .task(id: keyWords.map(ObjectIdentifier.init)) { await keyWords?.load() }
         .sheet(item: $tapped) { word in
             WordLookupSheet { lookup?(word) }
                 .presentationDetents([.medium, .large])
