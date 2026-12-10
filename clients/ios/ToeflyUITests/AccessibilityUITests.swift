@@ -54,9 +54,16 @@ final class AccessibilityUITests: XCTestCase {
         }
     }
 
-    private func screens(appearance: XCUIDevice.Appearance, contentSize: String? = nil, check: Bool) {
+    /// Sets the theme of the next launches and returns the suffix of the screenshot names.
+    private func theme(_ appearance: XCUIDevice.Appearance, contentSize: String?) -> String {
         Launcher.appearance = appearance
-        let suffix = (appearance == .dark ? "dark" : "light") + (contentSize == nil ? "" : "-ax3")
+        return (appearance == .dark ? "dark" : "light") + (contentSize == nil ? "" : "-ax3")
+    }
+
+    /// Welcome, onboarding, Home with the tutor sheet, the review and the cloze player of phase 12b, and Home before
+    /// the diagnostic.
+    private func screens(appearance: XCUIDevice.Appearance, contentSize: String? = nil, check: Bool) {
+        let suffix = theme(appearance, contentSize: contentSize)
 
         let welcome = Launcher.launch(.newStudent, contentSize: contentSize)
         welcome.buttons["get-started"].waitToAppear()
@@ -86,15 +93,16 @@ final class AccessibilityUITests: XCTestCase {
         _ = home.staticTexts["Toefly Tutor"].waitForExistence(timeout: 3)
         attachScreenshot(home, named: "tutor-\(suffix)")
 
-        studyScreens(contentSize: contentSize, suffix: suffix, check: check)
+        reviewScreens(contentSize: contentSize, suffix: suffix, check: check)
 
         let diagnostic = Launcher.launch(.onboarded, signedIn: true, contentSize: contentSize)
         diagnostic.otherElements["home-diagnostic"].waitToAppear()
         attachScreenshot(diagnostic, named: "home-diagnostic-\(suffix)")
     }
 
-    /// Phase 12b: Today, Weeks, the week page, a section, the players and the review.
-    private func studyScreens(contentSize: String?, suffix: String, check: Bool) {
+    /// Phase 12b: Today, Weeks, the week page, a section and the Listening player.
+    private func weekScreens(appearance: XCUIDevice.Appearance, contentSize: String? = nil, check: Bool) {
+        let suffix = theme(appearance, contentSize: contentSize)
         // After the audits the simulator is slow and a tap during an animation can be lost: every step taps and
         // checks the next screen (`tap(until:)`).
         let study = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
@@ -119,7 +127,10 @@ final class AccessibilityUITests: XCTestCase {
         _ = study.staticTexts["Question 2 of 3"].waitForExistence(timeout: 10)
         capture(study, "player-listening", suffix: suffix, run: check)
         exit.tap()
+    }
 
+    /// Phase 12b: the review of a closed task and the cloze player.
+    private func reviewScreens(contentSize: String?, suffix: String, check: Bool) {
         let review = Launcher.launch(.withPlan, signedIn: true, contentSize: contentSize)
         review.openTab("Weeks")
         let done = review.buttons["week-task-Daily life: Campus Gym Email"]
@@ -142,15 +153,30 @@ final class AccessibilityUITests: XCTestCase {
         }
     }
 
+    // Each test stays within the five minutes CI allows (`-default-test-execution-time-allowance 300`): with the
+    // week screens in the same test the dark audit took about 330 s, and XCTest stopped it as hung.
+
     func test_lightThemeLabelsAndAudit() {
         screens(appearance: .light, check: true)
+    }
+
+    func test_lightThemeWeekLabelsAndAudit() {
+        weekScreens(appearance: .light, check: true)
     }
 
     func test_darkThemeLabelsAndAudit() {
         screens(appearance: .dark, check: true)
     }
 
+    func test_darkThemeWeekLabelsAndAudit() {
+        weekScreens(appearance: .dark, check: true)
+    }
+
     func test_dynamicTypeAX3WithoutClipping() {
         screens(appearance: .light, contentSize: Launcher.ax3, check: true)
+    }
+
+    func test_dynamicTypeAX3WeekWithoutClipping() {
+        weekScreens(appearance: .light, contentSize: Launcher.ax3, check: true)
     }
 }
