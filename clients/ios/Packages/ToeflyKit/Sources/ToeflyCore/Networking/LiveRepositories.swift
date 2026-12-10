@@ -19,20 +19,33 @@ public struct APIClients: Sendable {
             AuthMiddleware(tokens: tokens),
             ProblemMiddleware(),
         ]
-        profile = ProfileAPI.Client(serverURL: configuration.apiBaseURL, transport: transport, middlewares: middlewares)
-        planning = PlanningAPI.Client(serverURL: configuration.apiV1URL, transport: transport, middlewares: middlewares)
+        func make<Client: GeneratedClient>(_ serverURL: URL) -> Client {
+            Client(serverURL: serverURL, configuration: .toefly, transport: transport, middlewares: middlewares)
+        }
+        profile = make(configuration.apiBaseURL)
+        planning = make(configuration.apiV1URL)
         // The practice-service contract writes `/api/v1` into its paths, like profile-service.
-        practice = PracticeAPI.Client(
-            serverURL: configuration.apiBaseURL,
-            transport: transport,
-            middlewares: middlewares,
-        )
+        practice = make(configuration.apiBaseURL)
     }
 
     public static func urlSessionTransport() -> URLSessionTransport {
         URLSessionTransport(configuration: .init(session: .ephemeralNoCache))
     }
 }
+
+/// The initializer every generated client has.
+protocol GeneratedClient {
+    init(
+        serverURL: URL,
+        configuration: Configuration,
+        transport: any ClientTransport,
+        middlewares: [any ClientMiddleware],
+    )
+}
+
+extension ProfileAPI.Client: GeneratedClient {}
+extension PlanningAPI.Client: GeneratedClient {}
+extension PracticeAPI.Client: GeneratedClient {}
 
 public struct LiveProfileRepository: ProfileRepository {
     private let client: ProfileAPI.Client

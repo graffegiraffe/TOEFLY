@@ -149,6 +149,22 @@ struct MiddlewareTests {
 
 @Suite("Repositories over the generated clients")
 struct RepositoryTests {
+    @Test("docs/05 §2.3 times with fractions of a second decode: the services write Instant with them")
+    func docs0523FractionalTimes() async throws {
+        let body = #"""
+        {"id":"0193a5b0-7c1e-7a10-9d2e-6f4b8c1a2e01","email":"maria@example.com","roles":["STUDENT"],
+        "onboardingStatus":"COMPLETED","createdAt":"2026-11-18T12:02:22.776344Z"}
+        """#
+        let clients = APIClients(configuration: .local, transport: OneReply(json: body), tokens: StaticTokens())
+        let profile = try await LiveProfileRepository(client: clients.profile).me()
+        #expect(profile.email == "maria@example.com")
+        let transcoder = FlexibleDateTranscoder()
+        #expect(try transcoder.decode("2026-11-18T12:02:22.776344Z").timeIntervalSince1970 == 1_795_003_342.776)
+        #expect(try transcoder.decode("2026-11-18T12:02:22Z").timeIntervalSince1970 == 1_795_003_342)
+        #expect(try transcoder.encode(Date(timeIntervalSince1970: 1_795_003_342)) == "2026-11-18T12:02:22Z")
+        #expect(throws: DecodingError.self) { try transcoder.decode("18.11.2026") }
+    }
+
     @Test("AC-01.01.5 the profile of the signed-in user")
     func ac01015TheProfile() async throws {
         let fixture = fixtureRepositories(.newStudent)
@@ -238,5 +254,17 @@ struct RepositoryTests {
             estimatedMinutes: 3,
             title: "t",
         )) == nil)
+    }
+}
+
+/// Answers every request with one JSON body.
+struct OneReply: ClientTransport {
+    let json: String
+
+    func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String) async throws
+        -> (HTTPResponse, HTTPBody?) {
+        var response = HTTPResponse(status: .ok)
+        response.headerFields[.contentType] = "application/json"
+        return (response, HTTPBody(json))
     }
 }
