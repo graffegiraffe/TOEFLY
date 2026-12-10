@@ -131,7 +131,7 @@ private struct WordRow: View {
                 Text(entry.data.definition ?? "Definition on its way")
                     .font(.toeflyBody)
                     .foregroundStyle(Color.toefly.inkMuted)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                 if let source = entry.sourceText {
                     Text(source).font(.toeflyCaption).foregroundStyle(Color.toefly.inkSubtle)
                 }
