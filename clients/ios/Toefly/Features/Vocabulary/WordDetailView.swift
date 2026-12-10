@@ -8,6 +8,7 @@ struct WordDetailView: View {
     @Bindable var model: WordDetailViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var translation = ""
     @State private var note = ""
 
@@ -68,7 +69,11 @@ struct WordDetailView: View {
 
     private func header(_ entry: VocabularyEntry) -> some View {
         Card(large: true) {
-            HStack(alignment: .firstTextBaseline, spacing: Space.s2) {
+            // At the accessibility sizes the IPA goes under the word, which then keeps its line whole.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s1))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Space.s2))
+            layout {
                 Text(entry.lemma)
                     .font(.toeflyTitle1)
                     .foregroundStyle(Color.toefly.ink)

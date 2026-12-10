@@ -10,6 +10,7 @@ struct ExamResultView: View {
     let goToPlan: () -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ZStack {
@@ -83,7 +84,11 @@ struct ExamResultView: View {
 
     private func overall(_ report: ExamReport) -> some View {
         Card(large: true) {
-            HStack(spacing: Space.s4) {
+            // At the accessibility sizes the score goes under the ring: beside it, it had a word per line.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.s3))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Space.s4))
+            layout {
                 ProgressRing(fraction: (report.overall ?? 0) / 6, diameter: 88, dashedTrack: report.overall == nil) {
                     Text(report.overall.map(Band.format) ?? "—").font(.toeflyTitle2.monospacedDigit())
                 }
