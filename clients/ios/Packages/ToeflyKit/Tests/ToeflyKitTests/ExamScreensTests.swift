@@ -57,6 +57,23 @@ struct ExamScreensTests {
         #expect(started.value == UUID(uuidString: FixtureExam.runningId))
     }
 
+    @Test("INV-EXM-05 a start that meets a running session of the other kind opens the runner as that kind")
+    func invExm05ResumedKind() async {
+        let fixture = LearningFixture(.examInProgress)
+        let opened = Box<(UUID, ExamKind)?>(nil)
+        let model = ExamIntroViewModel(kind: .diagnostic, repository: fixture.exams) {
+            SpeakingDevices(
+                recorder: StubAudioRecorder(sleep: noSleep),
+                prompts: StubPromptPlayer(sleep: noSleep),
+                microphone: StubMicrophone(),
+            )
+        }
+        model.onStart = { opened.value = ($0, $1) }
+        await model.start()
+        #expect(opened.value?.0 == UUID(uuidString: FixtureExam.runningId))
+        #expect(opened.value?.1 == .mockExam)
+    }
+
     @Test("INV-EXM-05 a second start returns the session that runs")
     func invExm05Resumed() async throws {
         let fixture = LearningFixture(.examInProgress)

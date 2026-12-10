@@ -89,8 +89,13 @@ public final class ExamIntroViewModel {
         problem = nil
         do {
             let started = try await repository.start(kind: kind, weekTaskId: weekTaskId)
+            // The session that already runs may be of the other kind (INV-EXM-05): the runner opens as that one.
+            var startedKind = kind
+            if case let .resumed(sessionId) = started, let running = try? await repository.session(id: sessionId) {
+                startedKind = running.kind
+            }
             isStarting = false
-            onStart?(started.sessionId, kind)
+            onStart?(started.sessionId, startedKind)
         } catch {
             isStarting = false
             problem = switch error {
