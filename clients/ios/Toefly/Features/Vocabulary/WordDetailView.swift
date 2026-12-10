@@ -57,8 +57,8 @@ struct WordDetailView: View {
         case .loaded:
             if let entry = model.entry {
                 header(entry)
-                if !entry.contexts.isEmpty || entry.data.example != nil {
-                    examples(entry)
+                if !model.examples.isEmpty {
+                    examples
                 }
                 form
                 actions(entry)
@@ -98,18 +98,21 @@ struct WordDetailView: View {
         }
     }
 
-    private func examples(_ entry: VocabularyEntry) -> some View {
+    private var examples: some View {
         Card {
             Overline(text: "Examples")
-            ForEach(Array(entry.contexts.enumerated()), id: \.offset) { _, context in
+            ForEach(Array(model.examples.enumerated()), id: \.offset) { _, example in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(context.sentence).font(.toeflyBody).italic().foregroundStyle(Color.toefly.ink)
-                    Text("from: \(context.sourceLabel)").font(.toeflyCaption).foregroundStyle(Color.toefly.inkMuted)
+                    Text(example.sentence)
+                        .font(.toeflyBody)
+                        .italic()
+                        .foregroundStyle(example.source == nil ? Color.toefly.inkMuted : Color.toefly.ink)
+                    if let source = example.source {
+                        Text("from: \(source)").font(.toeflyCaption).foregroundStyle(Color.toefly.inkMuted)
+                    }
                 }
                 .accessibilityElement(children: .combine)
-            }
-            if let example = entry.data.example {
-                Text(example).font(.toeflyBody).italic().foregroundStyle(Color.toefly.inkMuted)
+                .accessibilityIdentifier("word-example")
             }
         }
     }

@@ -130,6 +130,35 @@ public final class WordDetailViewModel {
         entry.map { VocabularyText.stabilityDots($0.status, stability: $0.card.stability) } ?? 0
     }
 
+    /// One line under Examples: a sentence the word was saved from with its source, or the dictionary example.
+    public struct Example: Equatable, Sendable {
+        public let sentence: String
+        public let source: String?
+
+        public init(sentence: String, source: String?) {
+            self.sentence = sentence
+            self.source = source
+        }
+    }
+
+    public var examples: [Example] {
+        entry.map(Self.examples(of:)) ?? []
+    }
+
+    /// The newest sentences the word was saved from, then the dictionary example, two lines at most as on the web; a
+    /// sentence that repeats a line above is left out (docs/07 §5.14).
+    public nonisolated static func examples(of entry: VocabularyEntry) -> [Example] {
+        var lines = entry.contexts.reversed().map { Example(sentence: $0.sentence, source: $0.sourceLabel) }
+        if let example = entry.data.example, !example.isEmpty {
+            lines.append(Example(sentence: example, source: nil))
+        }
+        var seen = Set<String>()
+        let unique = lines.filter { line in
+            seen.insert(line.sentence.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()).inserted
+        }
+        return Array(unique.prefix(2))
+    }
+
     public func load() async {
         do {
             entry = try await repository.entry(id: entryId)
