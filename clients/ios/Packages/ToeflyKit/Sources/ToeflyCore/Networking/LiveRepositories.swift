@@ -1,4 +1,6 @@
 import AssessmentAPI
+import BillingAPI
+import ClassroomAPI
 import ContentAPI
 import Foundation
 import MockexamAPI
@@ -25,6 +27,8 @@ public struct APIClients: Sendable {
     public let content: ContentAPI.Client
     public let mockexam: MockexamAPI.Client
     public let vocabulary: VocabularyAPI.Client
+    public let classroom: ClassroomAPI.Client
+    public let billing: BillingAPI.Client
 
     public init(configuration: AppConfiguration, transport: any ClientTransport, tokens: any AccessTokenProviding) {
         // The first middleware is the outermost. Plain headers, client info and idempotency first, then problems,
@@ -50,6 +54,8 @@ public struct APIClients: Sendable {
         content = make(configuration.apiBaseURL)
         mockexam = make(configuration.apiV1URL)
         vocabulary = make(configuration.apiV1URL)
+        classroom = make(configuration.apiV1URL)
+        billing = make(configuration.apiV1URL)
     }
 
     public static func urlSessionTransport() -> URLSessionTransport {
@@ -76,6 +82,8 @@ extension TutorAPI.Client: GeneratedClient {}
 extension ContentAPI.Client: GeneratedClient {}
 extension MockexamAPI.Client: GeneratedClient {}
 extension VocabularyAPI.Client: GeneratedClient {}
+extension ClassroomAPI.Client: GeneratedClient {}
+extension BillingAPI.Client: GeneratedClient {}
 
 public struct LiveProfileRepository: ProfileRepository {
     private let client: ProfileAPI.Client

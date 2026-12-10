@@ -4,4 +4,12 @@ accessModifier: public
 namingStrategy: idiomatic
 additionalFileComments: ["swiftlint:disable all"]
 filter:
-  operations: [getCurrentStudyPlan, listCurrentPlanWeeks, getWeek, getToday]
+  operations:
+    - getCurrentStudyPlan
+    - listCurrentPlanWeeks
+    - getWeek
+    - getToday
+    # The tutor workspace (phase 12e).
+    - listStudentWeeks
+    - listPendingApprovals
+    - approveWeek
