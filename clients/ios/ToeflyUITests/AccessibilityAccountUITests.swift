@@ -86,21 +86,32 @@ final class AccessibilityAccountUITests: XCTestCase {
 
     // MARK: Profile and Settings
 
-    private func settingsScreens(_ run: Run) {
-        Launcher.appearance = run.appearance
-        let app = Launcher.launch(.withPlan, signedIn: true, contentSize: run.contentSize)
-        app.buttons["profile-button"].waitToAppear(timeout: 15).tap(until: app.buttons["profile-settings"])
-        capture(app, "profile", run)
-        app.buttons["profile-settings"].tap(until: app.buttons["settings-profile"])
-        capture(app, "settings", run)
-        for (row, ready, name) in [
+    /// Two groups of pages, so that each test stays well within the five minutes of CI (one took over five).
+    private static let settingsPages = [
+        [
             ("settings-profile", "settings-save", "settings-profile"),
             ("settings-goal", "settings-save", "settings-goal"),
             ("settings-privacy", "settings-export", "settings-privacy"),
+        ],
+        [
             ("settings-account", "settings-sign-out-everywhere", "settings-account"),
             ("settings-appearance", "settings-theme", "settings-appearance"),
             ("settings-notifications", "settings-reminder-time", "settings-notifications"),
-        ] {
+        ],
+    ]
+
+    private func settingsScreens(_ run: Run, group: Int) {
+        Launcher.appearance = run.appearance
+        let app = Launcher.launch(.withPlan, signedIn: true, contentSize: run.contentSize)
+        app.buttons["profile-button"].waitToAppear(timeout: 15).tap(until: app.buttons["profile-settings"])
+        if group == 0 {
+            capture(app, "profile", run)
+        }
+        app.buttons["profile-settings"].tap(until: app.buttons["settings-profile"])
+        if group == 0 {
+            capture(app, "settings", run)
+        }
+        for (row, ready, name) in Self.settingsPages[group] {
             let button = app.buttons[row]
             button.scrollIntoView(in: app)
             button.tap(until: app.descendants(matching: .any)[ready].firstMatch)
@@ -110,15 +121,24 @@ final class AccessibilityAccountUITests: XCTestCase {
     }
 
     func test_settingsLightThemeLabelsAndAudit() {
-        settingsScreens(.light)
+        settingsScreens(.light, group: 0)
+    }
+
+    func test_settingsMoreLightThemeLabelsAndAudit() {
+        settingsScreens(.light, group: 1)
     }
 
     func test_settingsDarkThemeScreenshots() {
-        settingsScreens(.dark)
+        settingsScreens(.dark, group: 0)
+        settingsScreens(.dark, group: 1)
     }
 
     func test_settingsDynamicTypeAX3WithoutClipping() {
-        settingsScreens(.ax3)
+        settingsScreens(.ax3, group: 0)
+    }
+
+    func test_settingsMoreDynamicTypeAX3WithoutClipping() {
+        settingsScreens(.ax3, group: 1)
     }
 
     // MARK: My tutor, Plans & billing, the paywall
