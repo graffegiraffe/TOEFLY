@@ -83,7 +83,8 @@ final class NotificationsUITests: XCTestCase {
         }
         let sent = file.deletingPathExtension().appendingPathExtension("sent")
         let relayed = NSPredicate { _, _ in FileManager.default.fileExists(atPath: sent.path) }
-        guard XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: relayed, object: nil)], timeout: 15)
+        // `xcrun simctl push` can take long on a busy CI simulator; the relay renames the file once it is done.
+        guard XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: relayed, object: nil)], timeout: 60)
             == .completed else {
             throw XCTSkip("simctl push relay is not running: start clients/ios/scripts/push-relay.py on the Mac")
         }
