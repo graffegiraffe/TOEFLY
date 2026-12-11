@@ -25,16 +25,31 @@ struct MainTabView: View {
                     .padding(.bottom, 72)
             }
         }
-        .sheet(isPresented: $app.isTutorPresented) {
-            // The full chat opens as a large sheet (docs/07-ux-ui.md §5.17).
-            TutorHost(app: app)
-                .presentationDetents([.large])
-        }
-        .sheet(isPresented: $app.isProfilePresented) {
-            NavigationStack {
-                ProfileView(app: app)
-            }
-        }
+        // The full chat opens as a large sheet (docs/07-ux-ui.md §5.17); a paywall it asked for follows it. Every
+        // sheet hands over to the one a link or the chat asked for once it is gone (`sheetDismissed`).
+        .sheet(
+            isPresented: $app.isTutorPresented,
+            onDismiss: { app.sheetDismissed() },
+            content: { TutorHost(app: app).presentationDetents([.large]) },
+        )
+        .sheet(
+            isPresented: $app.isProfilePresented,
+            onDismiss: { app.sheetDismissed() },
+            content: { NavigationStack { ProfileView(app: app) } },
+        )
+        // The paywall of a missing right with the App Store purchase (docs/07-ux-ui.md §3.21, phase 12e).
+        .sheet(
+            item: $app.paywall,
+            onDismiss: { app.sheetDismissed() },
+            content: { PaywallHost(app: app, request: $0) },
+        )
+        // The notifications center from the bell of Today (docs/07-ux-ui.md §4.3, phase 12e).
+        .sheet(
+            isPresented: $app.isNotificationsPresented,
+            onDismiss: { app.sheetDismissed() },
+            content: { NotificationsHost(app: app) },
+        )
+        .environment(\.openPaywall, openPaywall)
         // The diagnostic and mock exam runner covers the tabs and Toefly Tutor (docs/07-ux-ui.md §4.3, AC-03.01.7).
         .fullScreenCover(isPresented: examPresented) {
             if let runner = app.examRunner {
@@ -55,6 +70,21 @@ struct MainTabView: View {
         )
     }
 
+    @ToolbarContentBuilder private var bell: some ToolbarContent {
+        if app.notificationServices != nil {
+            ToolbarItem(placement: .topBarTrailing) {
+                NotificationBell(app: app)
+            }
+        }
+    }
+
+    /// The paywall from a locked week, an exam or the chat (phase 12e); nil without the billing services.
+    private var openPaywall: (@MainActor (Entitlement) -> Void)? {
+        guard app.billing != nil else { return nil }
+        let app = app
+        return { app.openPaywall($0) }
+    }
+
     /// The diagnostic intro from Home (phase 12d); nil while the exam services are missing.
     private var openDiagnostic: (() -> Void)? {
         guard app.learning?.exams != nil else { return nil }
@@ -69,6 +99,7 @@ struct MainTabView: View {
                 if let today = app.today {
                     TodayView(model: today, route: app.route(for:))
                         .navigationDestination(for: AppRoute.self) { RouteView(app: app, route: $0, tab: .today) }
+                        .toolbar { bell }
                 }
             }
         case .weeks:
@@ -218,6 +249,8 @@ struct RouteView: View {
             ExamRouteView(app: app, route: route)
         case .vocabulary, .word, .wordSet, .vocabularyReview:
             VocabularyRouteView(app: app, route: route)
+        case let .submission(id):
+            SubmissionReviewScreen(app: app, submissionId: id)
         }
     }
 }

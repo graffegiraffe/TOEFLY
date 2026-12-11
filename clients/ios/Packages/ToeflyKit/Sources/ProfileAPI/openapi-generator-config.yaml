@@ -4,4 +4,4 @@ accessModifier: public
 namingStrategy: idiomatic
 additionalFileComments: ["swiftlint:disable all"]
 filter:
-  tags: [Profile, Onboarding, Preferences, Consents]
+  tags: [Profile, Onboarding, Preferences, Consents, Privacy, Account]

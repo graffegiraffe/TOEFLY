@@ -99,6 +99,7 @@ struct ExamScreensTests {
             model.isReady = true
             await model.start()
             #expect(model.problem == text)
+            #expect(model.needsPro == (error.status == 403), "only the missing right offers the paywall (12e)")
             #expect(started.value == nil)
             #expect(!model.isStarting)
         }

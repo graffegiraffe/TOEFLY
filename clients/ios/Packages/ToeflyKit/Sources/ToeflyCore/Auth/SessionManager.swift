@@ -60,6 +60,16 @@ public actor SessionManager {
         try keep(set)
     }
 
+    /// Signs in again in Keycloak for an action that needs a recent sign-in (account deletion, AC-31.04.1); the new
+    /// tokens replace the old ones.
+    public func reauthenticate() async throws(AuthError) {
+        let request = AuthorizationRequest(configuration: configuration, method: .email, reauthenticate: true)
+        let callback = try await web.authenticate(url: request.url, callbackScheme: configuration.callbackScheme)
+        let code = try request.authorizationCode(from: callback)
+        let set = try await tokens.exchange(code: code, verifier: request.pkce.verifier)
+        try keep(set)
+    }
+
     /// A valid access token, refreshed when it is about to expire.
     public func accessToken() async throws(AuthError) -> String {
         if let current, current.isAccessTokenFresh(now: clock()) {

@@ -24,9 +24,10 @@ public struct UserProfile: Sendable, Equatable {
         roles.contains(.student)
     }
 
-    /// Only students go through the onboarding, once (EP-02).
+    /// Only learners go through the onboarding, once (EP-02). Every account has the realm's default role STUDENT, so
+    /// a tutor or an admin is not a learner even with it (like the web, phase 10).
     public var needsOnboarding: Bool {
-        isStudent && onboardingStatus != .completed
+        isStudent && !roles.contains(.tutor) && !roles.contains(.admin) && onboardingStatus != .completed
     }
 
     public var firstName: String? {

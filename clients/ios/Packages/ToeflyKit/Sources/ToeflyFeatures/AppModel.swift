@@ -5,6 +5,8 @@ import ToeflyCore
 /// Sign-in, restore and sign-out of the session; `SessionManager` in the app.
 public protocol SessionControlling: Sendable {
     func signIn(with method: SignInMethod) async throws(AuthError)
+    /// A fresh sign-in for account deletion (AC-31.04.1).
+    func reauthenticate() async throws(AuthError)
     func restore() async -> Bool
     func signOut() async
     func onSessionExpired(_ handler: @escaping @Sendable () async -> Void) async
@@ -55,6 +57,8 @@ public enum AppRoute: Hashable, Sendable {
     case word(UUID)
     case wordSet(UUID)
     case vocabularyReview(weekTaskId: UUID?)
+    /// The review of a Writing submission and its comments, from a notification (phase 12e).
+    case submission(UUID)
 }
 
 public enum AppPhase: Equatable, Sendable {
@@ -62,6 +66,8 @@ public enum AppPhase: Equatable, Sendable {
     case signedOut
     case onboarding
     case main
+    /// A tutor account: the workspace instead of the student's tabs (docs/07-ux-ui.md §4.3, phase 12e).
+    case tutor
 }
 
 /// Root state of the app: which flow is on screen and the models of its screens.
@@ -75,6 +81,9 @@ public final class AppModel {
     public private(set) var today: TodayViewModel?
     public private(set) var weeks: WeeksViewModel?
     public var homePath: [AppRoute] = []
+    /// The tutor workspace (phase 12e): the dashboard and the screens pushed from it.
+    public private(set) var tutorDashboard: TutorDashboardViewModel?
+    public var tutorPath: [TutorRoute] = []
     public var todayPath: [AppRoute] = []
     public var weeksPath: [AppRoute] = []
     public var libraryPath: [AppRoute] = []
@@ -97,17 +106,41 @@ public final class AppModel {
     /// Tab to reopen after the person signs in again (AC-01.05.5).
     private var tabToRestore: AppTab?
 
-    private let session: any SessionControlling
+    let session: any SessionControlling
     private let profiles: any ProfileRepository
-    private let planning: any PlanningRepository
+    let planning: any PlanningRepository
     private let practice: any PracticeRepository
     private let pendingAnswers: any PendingAnswerStore
     private var weekModels: [UUID: WeekViewModel] = [:]
     private var reviews: [UUID: AttemptReview] = [:]
-    private let notifications: any NotificationPermissionRequesting
-    private let now: @Sendable () -> Date
+    let notificationPermission: any NotificationPermissionRequesting
+    let now: @Sendable () -> Date
     /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c); without them those tasks open later.
     public let learning: LearningServices?
+    /// The tutor workspace (phase 12e); without it a tutor sees the student's tabs.
+    public let tutor: TutorServices?
+    /// Plans, the App Store and billing (phase 12e).
+    public let billing: BillingServices?
+    /// The paywall of a missing right (docs/07-ux-ui.md §3.21).
+    public var paywall: PaywallRequest?
+    var pendingPaywall: PaywallRequest?
+    /// Settings: profile, goal, consents, export, deletion and sessions (phase 12e).
+    public let account: (any AccountRepository)?
+    /// Small values kept on the device: the theme, the last export.
+    public let values: any ValueStore
+    /// Settings → Appearance; `-appearance` of the UI tests wins over it.
+    public var appearance: AppearanceChoice
+    /// The feed, push and local reminders (phase 12e).
+    public let notificationServices: NotificationServices?
+    /// The number on the bell (AC-19.08.1).
+    public internal(set) var unreadCount = 0
+    public var isNotificationsPresented = false
+    /// A link that came before the screens were ready (a push that launched the app).
+    var pendingLink: DeepLink?
+    /// A sheet a link asked for while another sheet was on screen: it opens once that one is gone (one at a time).
+    var pendingSheet: LinkSheet?
+    var pushSync: PushTokenSync?
+    var transactions: TransactionObserver?
 
     public init(
         configuration: AppConfiguration,
@@ -118,6 +151,11 @@ public final class AppModel {
         pendingAnswers: any PendingAnswerStore = InMemoryPendingAnswerStore(),
         notifications: any NotificationPermissionRequesting = NoNotificationPermission(),
         learning: LearningServices? = nil,
+        tutor: TutorServices? = nil,
+        billing: BillingServices? = nil,
+        account: (any AccountRepository)? = nil,
+        values: any ValueStore = InMemoryValueStore(),
+        notificationServices: NotificationServices? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
     ) {
         self.configuration = configuration
@@ -126,8 +164,14 @@ public final class AppModel {
         self.planning = planning
         self.practice = practice
         self.pendingAnswers = pendingAnswers
-        self.notifications = notifications
+        notificationPermission = notifications
         self.learning = learning
+        self.tutor = tutor
+        self.billing = billing
+        self.account = account
+        self.values = values
+        appearance = AppearanceSettingsViewModel.stored(values)
+        self.notificationServices = notificationServices
         self.now = now
         signIn = SignInViewModel(session: session, appleSignInEnabled: configuration.appleSignInEnabled)
         signIn.onSignedIn = { [weak self] in await self?.routeSignedInUser() }
@@ -150,8 +194,11 @@ public final class AppModel {
             let profile = try await profiles.me()
             self.profile = profile
             notice = nil
-            if profile.needsOnboarding {
-                let model = OnboardingViewModel(profiles: profiles, notifications: notifications, now: now)
+            observeTransactions()
+            if profile.roles.contains(.tutor), let tutor {
+                showTutor(tutor)
+            } else if profile.needsOnboarding {
+                let model = OnboardingViewModel(profiles: profiles, notifications: notificationPermission, now: now)
                 model.onCompleted = { [weak self] in await self?.onboardingCompleted() }
                 onboarding = model
                 phase = .onboarding
@@ -189,6 +236,21 @@ public final class AppModel {
             self.tabToRestore = nil
         }
         phase = .main
+        signedInForNotifications()
+    }
+
+    /// A tutor opens the workspace: the students dashboard is the root (docs/07-ux-ui.md §4.3).
+    private func showTutor(_ services: TutorServices) {
+        tutorDashboard = TutorDashboardViewModel(services: services, now: now)
+        tutorPath = []
+        phase = .tutor
+        signedInForNotifications()
+    }
+
+    /// Settings → Profile renamed the user: the greeting and the avatar follow.
+    func profileRenamed(_ renamed: UserProfile) {
+        profile = renamed
+        Task { await home?.load() }
     }
 
     /// Opens Today from the Home block (US-05.02).
@@ -198,12 +260,19 @@ public final class AppModel {
 
     /// Sign out: revoke the refresh token, forget local tokens, return to the welcome screen (AC-01.05.3).
     public func signOut() async {
+        await signOut(notice: nil)
+    }
+
+    /// Sign out with a line for the welcome screen (after "Sign out of all devices" or the deletion).
+    public func signOut(notice: String?) async {
         isProfilePresented = false
         isTutorPresented = false
+        // The push token goes before the session: removing it needs the access token (docs/10 §4.3).
+        await pushSync?.unregister()
         await session.signOut()
         reset()
         selectedTab = .home
-        notice = nil
+        self.notice = notice
         phase = .signedOut
     }
 
@@ -219,6 +288,10 @@ public final class AppModel {
     }
 
     private func reset() {
+        transactions?.stop()
+        transactions = nil
+        paywall = nil
+        pendingPaywall = nil
         profile = nil
         onboarding = nil
         home = nil
@@ -230,6 +303,12 @@ public final class AppModel {
         libraryPath = []
         examRunner = nil
         screenContext = nil
+        tutorDashboard = nil
+        tutorPath = []
+        pushSync = nil
+        pendingSheet = nil
+        unreadCount = 0
+        isNotificationsPresented = false
         weekModels = [:]
         reviews = [:]
     }

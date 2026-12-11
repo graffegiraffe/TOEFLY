@@ -11,7 +11,12 @@ enum Launcher {
         case behind
         /// A mock exam left in Listening three minutes ago (phase 12d).
         case examInProgress = "exam-in-progress"
+        /// The tutor Anna Kowalska with two students and a draft week (phase 12e).
+        case tutor
     }
+
+    /// The App Store without StoreKit: purchases succeed at once (phase 12e).
+    static let stubStore = ["-stubStore"]
 
     /// The silent microphone and prompts of the simulator with shorter recording windows (phase 12c).
     static func speech(scale: Double = 0.02) -> [String] {
@@ -66,6 +71,23 @@ extension XCUIElement {
             XCTWaiter.wait(for: [expectation], timeout: timeout),
             .completed,
             "\(self) never read \(text)",
+            file: file,
+            line: line,
+        )
+        return self
+    }
+
+    /// Waits until the value of the element equals the text: a field that cleans its input does so on its next update,
+    /// after `typeText` has returned.
+    @discardableResult
+    func waitForValue(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line)
+        -> XCUIElement {
+        let matched = NSPredicate(format: "value == %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: matched, object: self)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [expectation], timeout: timeout),
+            .completed,
+            "\(self) kept \(String(describing: value)) instead of \(text)",
             file: file,
             line: line,
         )

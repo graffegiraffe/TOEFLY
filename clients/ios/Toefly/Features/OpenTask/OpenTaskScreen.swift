@@ -9,6 +9,8 @@ struct OpenTaskScreen: View {
     let model: OpenTaskViewModel
 
     @Environment(\.dismiss) private var dismiss
+    /// The tutor's threads on the reviewed work (AC-25.01.1, phase 12e).
+    @State private var comments: CommentThreadsViewModel?
 
     var body: some View {
         content
@@ -53,7 +55,14 @@ struct OpenTaskScreen: View {
         case let .writing(editor):
             WritingEditorView(model: editor) { dismiss() }
         case let .writingReview(review):
-            WritingReviewView(model: review) { app.isTutorPresented = true }
+            WritingReviewView(
+                model: review,
+                askTutor: { app.isTutorPresented = true },
+                footer: comments.flatMap { $0.isVisible ? AnyView(CommentThreadsView(model: $0)) : nil },
+            )
+            .task(id: review.submission.id) {
+                comments = await app.studentCommentsModel(review.submission.id)
+            }
         case let .speaking(player):
             SpeakingPlayerView(model: player) { dismiss() }
         case let .speakingReview(review):

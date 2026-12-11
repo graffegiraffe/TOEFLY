@@ -30,10 +30,11 @@ enum AppEnvironment {
             transport: APIClients.urlSessionTransport(),
             tokens: session,
         )
+        let profiles = LiveProfileRepository(client: clients.profile)
         return AppModel(
             configuration: configuration,
             session: session,
-            profiles: LiveProfileRepository(client: clients.profile),
+            profiles: profiles,
             planning: LivePlanningRepository(client: clients.planning),
             practice: LivePracticeRepository(client: clients.practice),
             pendingAnswers: FilePendingAnswerStore(),
@@ -46,7 +47,37 @@ enum AppEnvironment {
             ) {
                 speakingDevices(arguments: arguments)
             },
+            tutor: tutor(clients),
+            billing: billing(clients, arguments: arguments),
+            account: profiles,
+            values: DefaultsValueStore(),
+            notificationServices: notificationServices(clients),
         )
+    }
+
+    /// The feed, push and the local reminders (phase 12e).
+    private static func notificationServices(_ clients: APIClients) -> NotificationServices {
+        NotificationServices(
+            repository: LiveNotificationRepository(client: clients.notification),
+            push: SystemPush(),
+            local: SystemLocalNotifications(),
+        )
+    }
+
+    /// The tutor workspace and My tutor (phase 12e).
+    private static func tutor(_ clients: APIClients) -> TutorServices {
+        TutorServices(
+            classroom: LiveClassroomRepository(client: clients.classroom),
+            planning: LivePlanningRepository(client: clients.planning),
+            submissions: LiveAssessmentRepository(client: clients.assessment),
+        )
+    }
+
+    /// StoreKit 2; `-stubStore` swaps it for an App Store that buys without StoreKit (UI tests that run without the
+    /// StoreKit test session, phase 12e).
+    private static func billing(_ clients: APIClients, arguments: [String]) -> BillingServices {
+        let store: any AppStorePurchasing = arguments.contains("-stubStore") ? StubAppStore() : AppStoreService()
+        return BillingServices(billing: LiveBillingRepository(client: clients.billing), store: store)
     }
 
     /// Writing, Speaking, the tutor chat and weekly reviews (phase 12c); the exams and the vocabulary (phase 12d).
@@ -117,12 +148,17 @@ enum AppEnvironment {
             tokens: session,
         )
         let speakingStore = InMemorySpeakingResponseStore(seed: FixtureBackend.seededSpeakingResponses)
+        let profiles = LiveProfileRepository(client: clients.profile)
+        // `-systemNotifications` lets the push UI test ask iOS for permission; other tests never see the alert.
+        let permission: any NotificationPermissionRequesting = arguments.contains("-systemNotifications")
+            ? SystemNotificationPermission() : NoNotificationPermission()
         return AppModel(
             configuration: configuration,
             session: session,
-            profiles: LiveProfileRepository(client: clients.profile),
+            profiles: profiles,
             planning: LivePlanningRepository(client: clients.planning),
             practice: LivePracticeRepository(client: clients.practice),
+            notifications: permission,
             learning: learning(
                 clients,
                 uploader: FixtureUploader(),
@@ -131,6 +167,10 @@ enum AppEnvironment {
             ) {
                 speakingDevices(arguments: arguments)
             },
+            tutor: tutor(clients),
+            billing: billing(clients, arguments: arguments),
+            account: profiles,
+            notificationServices: notificationServices(clients),
         )
     }
 

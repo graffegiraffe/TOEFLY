@@ -20,6 +20,8 @@ public final class ExamIntroViewModel {
     public var isReady: Bool
     public private(set) var isStarting = false
     public private(set) var problem: String?
+    /// The start was refused for want of `MOCK_EXAM`: the intro offers the paywall (phase 12e, AC-27.01.2).
+    public private(set) var needsPro = false
     public private(set) var mic: MicCheck = .idle
     public private(set) var soundPlayed = false
     public var onStart: ((UUID, ExamKind) -> Void)?
@@ -87,6 +89,7 @@ public final class ExamIntroViewModel {
         guard canStart else { return }
         isStarting = true
         problem = nil
+        needsPro = false
         do {
             let started = try await repository.start(kind: kind, weekTaskId: weekTaskId)
             // The session that already runs may be of the other kind (INV-EXM-05): the runner opens as that one.
@@ -98,6 +101,7 @@ public final class ExamIntroViewModel {
             onStart?(started.sessionId, startedKind)
         } catch {
             isStarting = false
+            needsPro = error.status == 403
             problem = switch error {
             case .server(status: 403, _, _): "Full mock exams are available with Pro."
             case .server(status: 422, _, _):

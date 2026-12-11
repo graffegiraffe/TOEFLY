@@ -20,6 +20,18 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<!-- Links of notifications and pushes: toefly://weeks/7, toefly://tasks/{id} (docs/07-ux-ui.md §4.3, phase 12e). -->
+			<key>CFBundleURLName</key>
+			<string>app.toefly.links</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>toefly</string>
+			</array>
+		</dict>
+	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>LSRequiresIPhoneOS</key>

@@ -4,7 +4,7 @@ import Foundation
 import OpenAPIRuntime
 
 public struct LiveAssessmentRepository: AssessmentRepository {
-    private let client: AssessmentAPI.Client
+    let client: AssessmentAPI.Client
     private let makeKey: @Sendable () -> String
 
     public init(client: AssessmentAPI.Client, makeKey: @escaping @Sendable () -> String = {

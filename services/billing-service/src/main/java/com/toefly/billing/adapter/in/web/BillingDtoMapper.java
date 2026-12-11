@@ -38,7 +38,10 @@ final class BillingDtoMapper {
 
     static PlanTierList catalog(PlanCatalogUseCase.Catalog catalog) {
         return new PlanTierList()
-                .items(catalog.tiers().stream().map(BillingDtoMapper::tier).toList())
+                .items(catalog.tiers().stream()
+                        .map(tier -> tier(tier)
+                                .appStoreProductId(catalog.appStoreProducts().get(tier.code())))
+                        .toList())
                 .providers(catalog.providers().stream()
                         .map(option -> new PaymentProviderOption()
                                 .code(provider(option.code()))

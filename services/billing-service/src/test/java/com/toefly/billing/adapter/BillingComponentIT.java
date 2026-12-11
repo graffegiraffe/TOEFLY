@@ -492,6 +492,19 @@ class BillingComponentIT {
                 .andExpect(jsonPath("$.entitlements[?(@ == 'MOCK_EXAM')]").doesNotExist());
     }
 
+    @Test
+    @DisplayName("AC-27.04.1 the plan tiers name the StoreKit product of each tier the App Store sells")
+    void planTiersNameTheirAppStoreProduct() throws Exception {
+        mvc.perform(get("/api/v1/plan-tiers"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[1].code").value("STUDENT_PRO"))
+                .andExpect(jsonPath("$.items[1].appStoreProductId").value("app.toefly.pro.monthly"))
+                .andExpect(jsonPath("$.items[0].code").value("STUDENT_FREE"))
+                .andExpect(jsonPath("$.items[0].appStoreProductId").isEmpty())
+                .andExpect(jsonPath("$.items[2].code").value("TUTOR"))
+                .andExpect(jsonPath("$.items[2].appStoreProductId").isEmpty());
+    }
+
     // ---- API rules ----
 
     @Test

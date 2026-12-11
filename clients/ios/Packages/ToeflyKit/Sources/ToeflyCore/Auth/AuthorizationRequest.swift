@@ -59,6 +59,7 @@ public struct AuthorizationRequest: Sendable, Equatable {
     public init(
         configuration: OIDCConfiguration,
         method: SignInMethod,
+        reauthenticate: Bool = false,
         pkce: PKCE = .random(),
         state: String = PKCE.randomToken(bytes: 16),
         nonce: String = PKCE.randomToken(bytes: 16),
@@ -79,7 +80,12 @@ public struct AuthorizationRequest: Sendable, Equatable {
         if let hint = method.identityProviderHint {
             items.append(URLQueryItem(name: "kc_idp_hint", value: hint))
         }
-        if method == .signUp {
+        if reauthenticate {
+            // A fresh sign-in even with a live Keycloak session: account deletion needs `auth_time` of at most
+            // five minutes (AC-31.04.1, docs/10-security-privacy.md T-F8-01).
+            items.append(URLQueryItem(name: "prompt", value: "login"))
+            items.append(URLQueryItem(name: "max_age", value: "0"))
+        } else if method == .signUp {
             // OIDC `prompt=create` opens the registration page of the TOEFLY theme (Keycloak 24+).
             items.append(URLQueryItem(name: "prompt", value: "create"))
         }

@@ -73,11 +73,18 @@ struct WeeksView: View {
 /// `WeekCard` (docs/07-ux-ui.md §3.2): 16:9 cover, "Week 7", dates, a thin progress bar, status badges.
 struct WeekCardView: View {
     let card: WeeksViewModel.Card
+    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         if card.week.isOpenable {
             NavigationLink(value: AppRoute.week(card.week.id)) { content }
                 .buttonStyle(.plain)
+                .accessibilityIdentifier("week-card-\(card.week.weekNo)")
+        } else if card.week.locked, let openPaywall {
+            // A week of Pro opens the paywall (AC-27.01.2, phase 12e).
+            Button { openPaywall(.unlimitedWeeks) } label: { content }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Pro")
                 .accessibilityIdentifier("week-card-\(card.week.weekNo)")
         } else {
             content

@@ -8,6 +8,7 @@ struct TutorChatView: View {
     @Bindable var model: TutorChatViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openPaywall) private var openPaywall
     @FocusState private var composing: Bool
 
     var body: some View {
@@ -113,6 +114,11 @@ struct TutorChatView: View {
         VStack(alignment: .leading, spacing: Space.s2) {
             if let notice = model.notice {
                 Banner(kind: model.isPaywalled ? .info : .warning, text: notice)
+            }
+            if model.isPaywalled, let openPaywall {
+                Button("Upgrade to Pro") { openPaywall(.aiTutorChat) }
+                    .buttonStyle(.toefly(.primary, size: .sm))
+                    .accessibilityIdentifier("chat-upgrade")
             }
             if let context = model.context {
                 HStack(spacing: Space.s1) {

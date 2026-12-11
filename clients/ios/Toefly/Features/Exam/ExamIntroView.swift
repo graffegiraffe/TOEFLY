@@ -8,6 +8,7 @@ struct ExamIntroView: View {
     @Bindable var model: ExamIntroViewModel
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openPaywall) private var openPaywall
 
     var body: some View {
         ZStack {
@@ -35,6 +36,11 @@ struct ExamIntroView: View {
                     }
                     if let problem = model.problem {
                         Banner(kind: .danger, text: problem).accessibilityIdentifier("exam-start-problem")
+                    }
+                    if model.needsPro, let openPaywall {
+                        Button("Upgrade to Pro") { openPaywall(.mockExam) }
+                            .buttonStyle(.toefly(.primary, block: true))
+                            .accessibilityIdentifier("exam-upgrade")
                     }
                     buttons
                 }

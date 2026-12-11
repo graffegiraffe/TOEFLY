@@ -44,7 +44,7 @@ struct FixtureOpenTasks {
         var messages: [[String: Any]] = []
     }
 
-    private(set) var submissions: [String: Submission] = [:]
+    var submissions: [String: Submission] = [:]
     private(set) var recordings: [String: Recording] = [:]
     private var threads: [Thread]
     /// New ids start above the seeded ones (…7001, …8001–8007, …9001–9102).
@@ -52,6 +52,8 @@ struct FixtureOpenTasks {
 
     static let listenAndRepeatTaskId = "0193a5b0-7c1e-7a10-9d2e-6f4b8c1a4005"
     static let seededSubmissionId = "0193a5b0-7c1e-7a10-9d2e-6f4b8c1a7001"
+    /// An Email of Maria, checked and commented by her tutor (the tutor workspace of phase 12e).
+    static let seededWritingId = "0193a5b0-7c1e-7a10-9d2e-6f4b8c1a7002"
     static let weekTwoId = "0193a5b0-7c1e-7a10-9d2e-6f4b8c1a3002"
 
     /// The recordings of the seeded Listen and Repeat submission, kept on the device like the web keeps them.
@@ -87,6 +89,7 @@ struct FixtureOpenTasks {
             ],
         )]
         seedListenAndRepeat()
+        seedWriting()
     }
 
     private mutating func seedListenAndRepeat() {
@@ -117,14 +120,20 @@ struct FixtureOpenTasks {
 
     // MARK: assessment-service
 
-    func listSubmissions(weekTaskId: String?) -> (Int, Any?) {
-        let rows = submissions.values.filter { weekTaskId == nil || $0.weekTaskId == weekTaskId }
+    /// The submissions of a week task; with `studentId` (the tutor) the Writing work of that student, which in the
+    /// fixtures is Maria's.
+    func listSubmissions(weekTaskId: String?, studentId: String? = nil) -> (Int, Any?) {
+        let writing = ["WRITE_EMAIL", "WRITE_ACADEMIC_DISCUSSION"]
+        let rows = submissions.values
+            .filter { weekTaskId == nil || $0.weekTaskId == weekTaskId }
+            .filter { studentId == nil || (studentId == FixtureClassroom.mariaId && writing.contains($0.set.taskType)) }
             .sorted { $0.id > $1.id }
             .map { submission in
                 [
                     "id": submission.id, "itemSetId": submission.set.id, "taskType": submission.set.taskType,
                     "mode": "PRACTICE", "weekTaskId": submission.weekTaskId ?? NSNull(),
                     "status": submission.current.status, "currentVersionNo": submission.current.number,
+                    "latestScore": submission.current.evaluation?["finalScore"] ?? NSNull(),
                     "createdAt": "2026-11-19T09:00:00Z",
                 ] as [String: Any]
             }
@@ -434,7 +443,7 @@ extension FixtureOpenTasks {
 
     /// Comments on what the student wrote: the first "I + base verb" gets a grammar note, a long text a coherence
     /// note; the comments of the previous version are fixed or still there.
-    private func writingEvaluation(_ version: Version, previous: Version?) -> [String: Any] {
+    func writingEvaluation(_ version: Version, previous: Version?) -> [String: Any] {
         var annotations: [[String: Any]] = []
         let text = version.text as NSString
         let miss = text.range(of: "I miss the")
