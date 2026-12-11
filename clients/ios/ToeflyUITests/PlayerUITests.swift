@@ -53,9 +53,11 @@ final class PlayerUITests: XCTestCase {
     func test_AC_07_01_3_aGapTakesOnlyLatinLettersUpToItsCells() {
         let app = startToday()
         let gap = app.textFields["gap-2"]
-        gap.tap()
+        // The keyboard first, then the letters; the field drops "9" and "ö" on its next update, so wait for it
+        // instead of reading the value at once (a PR run read "pö").
+        gap.tap(until: app.keyboards.firstMatch)
         gap.typeText("p9ö")
-        XCTAssertEqual(gap.value as? String, "p")
+        gap.waitForValue("p")
     }
 
     func test_AC_16_01_2_theTimerStopsWhileTheAppIsInTheBackground() throws {

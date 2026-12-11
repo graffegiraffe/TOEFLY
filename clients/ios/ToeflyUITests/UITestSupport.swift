@@ -77,6 +77,23 @@ extension XCUIElement {
         return self
     }
 
+    /// Waits until the value of the element equals the text: a field that cleans its input does so on its next update,
+    /// after `typeText` has returned.
+    @discardableResult
+    func waitForValue(_ text: String, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line)
+        -> XCUIElement {
+        let matched = NSPredicate(format: "value == %@", text)
+        let expectation = XCTNSPredicateExpectation(predicate: matched, object: self)
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [expectation], timeout: timeout),
+            .completed,
+            "\(self) kept \(String(describing: value)) instead of \(text)",
+            file: file,
+            line: line,
+        )
+        return self
+    }
+
     /// Taps and waits for `next`; a tap lost while the app is still animating is repeated once.
     func tap(until next: XCUIElement, timeout: TimeInterval = 10, file: StaticString = #filePath, line: UInt = #line) {
         tap()
