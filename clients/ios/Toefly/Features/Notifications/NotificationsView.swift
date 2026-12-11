@@ -11,15 +11,17 @@ struct NotificationBell: View {
         Button {
             app.isNotificationsPresented = true
         } label: {
-            Image(systemName: app.unreadCount > 0 ? "bell.badge" : "bell")
+            // One badge, the number; its size stops at Large so the toolbar does not cut it at AX sizes.
+            Image(systemName: "bell")
                 .overlay(alignment: .topTrailing) {
                     if app.unreadCount > 0 {
                         Text("\(app.unreadCount)")
                             .font(.caption2.weight(.bold))
+                            .dynamicTypeSize(...DynamicTypeSize.large)
                             .foregroundStyle(.white)
                             .padding(.horizontal, 4)
                             .background(Color.toefly.dangerSolid, in: .capsule)
-                            .offset(x: 10, y: -8)
+                            .offset(x: 8, y: -4)
                             .accessibilityHidden(true)
                     }
                 }
