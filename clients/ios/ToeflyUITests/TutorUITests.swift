@@ -41,7 +41,7 @@ final class TutorUITests: XCTestCase {
         let countdown = app.descendants(matching: .any)["tutor-week-countdown"].firstMatch
         XCTAssertTrue(countdown.waitForExistence(timeout: 10))
         XCTAssertTrue(countdown.label.hasPrefix("Auto-publishes in 31:"), countdown.label)
-        XCTAssertTrue(app.element(containing: "Why this week (AI)").exists)
+        XCTAssertTrue(app.element(containing: "WHY THIS WEEK (AI)").exists, "the overline is in capitals")
         attachScreenshot(app, named: "tutor-week-draft")
         let note = app.descendants(matching: .any)["tutor-week-note"].firstMatch
         note.tap()
