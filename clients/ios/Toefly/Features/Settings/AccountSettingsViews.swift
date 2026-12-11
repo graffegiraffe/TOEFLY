@@ -37,10 +37,15 @@ struct ProfileSettingsView: View {
                     .background(Color.toefly.surfaceSunken, in: .rect(cornerRadius: Radius.sm))
                     .accessibilityLabel("Name")
                     .accessibilityIdentifier("settings-name")
-                Text("Email").font(.toeflyOverline).foregroundStyle(Color.toefly.inkMuted)
-                Text(model.email).font(.toeflyBody).foregroundStyle(Color.toefly.ink)
+                VStack(alignment: .leading, spacing: Space.s3) {
+                    Text("Email").font(.toeflyOverline).foregroundStyle(Color.toefly.inkMuted)
+                    Text(model.email).font(.toeflyBody).foregroundStyle(Color.toefly.ink)
+                }
+                .accessibilityElement(children: .combine)
                 Link("Change in account settings", destination: consoleURL)
                     .font(.toeflyCaption)
+                    .frame(minHeight: 44, alignment: .leading)
+                    .contentShape(.rect)
                     .accessibilityIdentifier("settings-email-console")
             }
             SaveMessage(text: model.message)

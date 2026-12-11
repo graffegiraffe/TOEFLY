@@ -78,7 +78,7 @@ final class TutorUITests: XCTestCase {
         XCTAssertEqual(app.staticTexts["invitations-seats"].label, "2 of 10 seats used")
         app.buttons["invitations-create"].tap()
         let code = app.staticTexts["invitations-code"].waitToAppear(timeout: 10)
-        XCTAssertEqual(code.label.replacingOccurrences(of: " ", with: ""), "CodeM3NP-8QRS")
+        XCTAssertEqual(code.label, "M3NP-8QRS")
         XCTAssertTrue(app.buttons["invitations-share"].exists)
         attachScreenshot(app, named: "tutor-invitations")
         let revoke = app.buttons["invitations-revoke"].firstMatch

@@ -98,7 +98,7 @@ private struct CreatedInvitation: View {
             Text(invitation.formattedCode)
                 .font(.system(.largeTitle, design: .monospaced).weight(.bold))
                 .foregroundStyle(Color.toefly.ink)
-                .accessibilityLabel("Code \(invitation.formattedCode.map { String($0) }.joined(separator: " "))")
+                .speechSpellsOutCharacters()
                 .accessibilityIdentifier("invitations-code")
             Text("Valid until \(invitation.expiresAt.formatted(.dateTime.month(.abbreviated).day()))")
                 .font(.toeflyCaption)

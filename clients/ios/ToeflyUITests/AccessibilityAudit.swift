@@ -5,8 +5,16 @@ import XCTest
 @MainActor
 extension XCTestCase {
     func assertInteractiveLabels(_ app: XCUIApplication, screen: String) {
+        // On iOS 26 a SwiftUI Toggle is a labelled switch with the bare UISwitch inside it, labelled on the outside.
+        let labelledSwitches = app.switches.allElementsBoundByIndex
+            .filter { $0.exists && !$0.label.trimmingCharacters(in: .whitespaces).isEmpty }
+            .map(\.frame)
         for query in [app.buttons, app.switches, app.tabBars.buttons] {
             for element in query.allElementsBoundByIndex where element.exists && element.isHittable {
+                if element.elementType == .switch,
+                   labelledSwitches.contains(where: { $0 != element.frame && $0.contains(element.frame) }) {
+                    continue
+                }
                 XCTAssertFalse(
                     element.label.trimmingCharacters(in: .whitespaces).isEmpty,
                     "\(screen): \(element.debugDescription)",

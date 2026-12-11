@@ -50,7 +50,8 @@ struct PaywallSheet: View {
                 }
             }
         }
-        .presentationDetents([.medium, .large])
+        // Large only: at the medium detent the audit finds the text of the sheet clipped.
+        .presentationDetents([.large])
         .task { await model.load() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("paywall")
