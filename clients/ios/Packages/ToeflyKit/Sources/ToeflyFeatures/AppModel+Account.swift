@@ -131,11 +131,10 @@ public extension AppModel {
 
     /// New rights: the weeks, Today and Home read them again (the locked week opens, AC-27.03.2 on iOS).
     internal func purchased() {
-        Task {
-            await home?.load()
-            await today?.load()
-            await weeks?.load()
-        }
+        // The weeks first: the locked week is what the person just paid for; the others load at the same time.
+        Task { await weeks?.load() }
+        Task { await today?.load() }
+        Task { await home?.load() }
     }
 }
 

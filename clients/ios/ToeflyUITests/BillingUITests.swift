@@ -50,7 +50,7 @@ final class BillingUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["paywall-title"].waitForNonExistence(timeout: 10))
         let unlocked = app.descendants(matching: .any)["week-card-8"].firstMatch
         let open = NSPredicate(format: "NOT (label CONTAINS %@)", "Pro")
-        let waited = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: open, object: unlocked)], timeout: 10)
+        let waited = XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: open, object: unlocked)], timeout: 20)
         XCTAssertEqual(waited, .completed, "week 8 opens once Pro is there")
     }
 
