@@ -148,6 +148,8 @@ private struct InvitationRow: View {
         .padding(Space.s3)
         .background(Color.toefly.surface, in: .rect(cornerRadius: Radius.base))
         .overlay { RoundedRectangle(cornerRadius: Radius.base).strokeBorder(Color.toefly.border) }
+        // `.contain` keeps the identifier of Revoke: on a plain stack the row's identifier replaces it.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("invitations-row")
     }
 }

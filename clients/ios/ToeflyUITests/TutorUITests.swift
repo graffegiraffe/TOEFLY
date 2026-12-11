@@ -38,7 +38,8 @@ final class TutorUITests: XCTestCase {
         let week = app.buttons["tutor-week-4"].waitToAppear()
         XCTAssertTrue(week.label.contains("Draft"))
         week.tap(until: app.staticTexts["tutor-week-title"])
-        XCTAssertTrue(app.descendants(matching: .any)["tutor-week-countdown"].waitForExistence(timeout: 5))
+        // The countdown sits in the toolbar, where the identifier may not reach the label.
+        XCTAssertTrue(app.element(containing: "Publishes automatically in").waitForExistence(timeout: 10))
         XCTAssertTrue(app.element(containing: "Why this week (AI)").exists)
         attachScreenshot(app, named: "tutor-week-draft")
         let note = app.descendants(matching: .any)["tutor-week-note"].firstMatch

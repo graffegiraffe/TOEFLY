@@ -102,6 +102,7 @@ struct NotificationsView: View {
                     .font(.toeflyOverline)
                     .foregroundStyle(Color.toefly.inkMuted)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("notifications-day")
                 ForEach(day.items) { item in
                     Button {
                         Task { await model.open(item) }

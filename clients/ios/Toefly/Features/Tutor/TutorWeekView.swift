@@ -111,9 +111,9 @@ private struct WeekCountdown: View {
                     .font(.toeflyCaption.weight(.semibold).monospacedDigit())
                     .foregroundStyle(urgent(at: context.date) ? Color.toefly.warning : Color.toefly.ink)
                     .accessibilityLabel("Publishes automatically in \(text)")
-                    .accessibilityIdentifier("tutor-week-countdown")
             }
         }
+        .accessibilityIdentifier("tutor-week-countdown")
     }
 
     private func urgent(at date: Date) -> Bool {
