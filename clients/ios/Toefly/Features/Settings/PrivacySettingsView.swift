@@ -64,6 +64,8 @@ private struct ConsentToggle: View {
                 }
             }
         }
+        // The label reaches the bare switch inside the toggle too (iOS 26); the date of the consent stays in it.
+        .accessibilityLabel(model.detail(type).map { "\(model.title(type)), \($0)" } ?? model.title(type))
         .accessibilityIdentifier("settings-consent-\(type.rawValue)")
     }
 

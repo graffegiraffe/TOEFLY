@@ -113,6 +113,8 @@ struct GoalSettingsView: View {
             }
             .accessibilityIdentifier("settings-target")
             Toggle("I have an exam date", isOn: $model.examBooked)
+                // The label reaches the bare switch inside the toggle too (iOS 26), as on Settings → Notifications.
+                .accessibilityLabel("I have an exam date")
                 .accessibilityIdentifier("settings-exam-booked")
             if model.examBooked {
                 DatePicker("Exam date", selection: $model.examDate, in: Date()..., displayedComponents: .date)
