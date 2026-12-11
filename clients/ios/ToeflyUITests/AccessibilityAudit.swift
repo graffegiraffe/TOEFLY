@@ -12,7 +12,10 @@ extension XCTestCase {
         for query in [app.buttons, app.switches, app.tabBars.buttons] {
             for element in query.allElementsBoundByIndex where element.exists && element.isHittable {
                 if element.elementType == .switch,
-                   labelledSwitches.contains(where: { $0 != element.frame && $0.contains(element.frame) }) {
+                   // By the centre: the bare switch sticks out of the toggle's frame by a couple of points.
+                   labelledSwitches.contains(where: {
+                       $0 != element.frame && $0.contains(CGPoint(x: element.frame.midX, y: element.frame.midY))
+                   }) {
                     continue
                 }
                 XCTAssertFalse(
