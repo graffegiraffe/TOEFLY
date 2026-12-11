@@ -3,7 +3,7 @@ import ToeflyCore
 import ToeflyFeatures
 
 /// A week of a student (docs/07-ux-ui.md §5.23 on iOS): the tasks by day; a draft shows why the week is built this
-/// way, the countdown in the toolbar and "Approve week" with an optional note (AC-23.02.2). The week is edited on the
+/// way, the countdown and "Approve week" with an optional note (AC-23.02.2). The week is edited on the
 /// web.
 struct TutorWeekView: View {
     @Bindable var model: TutorWeekViewModel
@@ -23,13 +23,6 @@ struct TutorWeekView: View {
         }
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if model.isDraft {
-                ToolbarItem(placement: .topBarTrailing) {
-                    WeekCountdown(model: model)
-                }
-            }
-        }
         .task { await model.load() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tutor-week")
@@ -72,6 +65,7 @@ struct TutorWeekView: View {
 
     private var approval: some View {
         Card {
+            WeekCountdown(model: model)
             Text("Note to your student (optional)").font(.toeflyCaption).foregroundStyle(Color.toefly.inkMuted)
             TextField("Great work last week — more speaking now.", text: $model.note, axis: .vertical)
                 .lineLimit(2 ... 5)
@@ -99,21 +93,21 @@ struct TutorWeekView: View {
     }
 }
 
-/// "31:12:40" in the toolbar, ticking every second; warning under 6 hours.
+/// "Auto-publishes in 31:12:40" over the approval, ticking every second; warning under 6 hours. Not in the toolbar:
+/// there VoiceOver and the UI tests do not reach it.
 private struct WeekCountdown: View {
     let model: TutorWeekViewModel
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             if let text = model.countdown(at: context.date) {
-                Label(text, systemImage: "timer")
+                Label("Auto-publishes in \(text)", systemImage: "timer")
                     .labelStyle(.titleAndIcon)
-                    .font(.toeflyCaption.weight(.semibold).monospacedDigit())
+                    .font(.toeflyBodyStrong.monospacedDigit())
                     .foregroundStyle(urgent(at: context.date) ? Color.toefly.warning : Color.toefly.ink)
-                    .accessibilityLabel("Publishes automatically in \(text)")
+                    .accessibilityIdentifier("tutor-week-countdown")
             }
         }
-        .accessibilityIdentifier("tutor-week-countdown")
     }
 
     private func urgent(at date: Date) -> Bool {
