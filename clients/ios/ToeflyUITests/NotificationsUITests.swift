@@ -15,7 +15,8 @@ final class NotificationsUITests: XCTestCase {
         bell.waitForLabel("Notifications, 2 unread")
         bell.tap(until: app.buttons["notification-WEEK_PUBLISHED"])
         let day = app.staticTexts["notifications-day"].firstMatch.waitToAppear()
-        XCTAssertEqual(day.label.uppercased(), "TODAY", "the feed by day")
+        // The fixture feed is hours old: after midnight of the runner its first day is Yesterday.
+        XCTAssertTrue(["TODAY", "YESTERDAY"].contains(day.label.uppercased()), "the feed by day: \(day.label)")
         attachScreenshot(app, named: "notifications")
         app.buttons["notification-WEEK_PUBLISHED"].tap()
         app.staticTexts["week-title"].waitToAppear(timeout: 15)
