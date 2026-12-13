@@ -2,6 +2,9 @@ import SwiftUI
 
 /// Button of the design system, identical to the web button: gradient pill, 44/36/52 pt high, 17 pt semibold
 /// (docs/07-ux-ui.md §2.12, §3.1). The primary button does not use `.glassProminent`: glass is only for the chrome.
+///
+/// The pill's radius grows with Dynamic Type instead of following the height, so a label that wraps at the
+/// accessibility sizes gets rounded corners rather than a capsule that cuts its first and last lines.
 struct ToeflyButtonStyle: ButtonStyle {
     enum Variant { case primary, secondary, ghost, destructive }
     enum Size { case sm, md, lg }
@@ -12,6 +15,9 @@ struct ToeflyButtonStyle: ButtonStyle {
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
+    /// Half the height of one line of the label, which grows with Dynamic Type.
+    @ScaledMetric(relativeTo: .subheadline) private var halfSmallLine: CGFloat = 10
+    @ScaledMetric(relativeTo: .body) private var halfLine: CGFloat = 11
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -22,8 +28,7 @@ struct ToeflyButtonStyle: ButtonStyle {
             .frame(maxWidth: block ? .infinity : nil, minHeight: minHeight)
             .foregroundStyle(foreground)
             .background { background(pressed: configuration.isPressed) }
-            .clipShape(.capsule)
-            .contentShape(.capsule)
+            .contentShape(shape)
             .shadow(color: shadowColor, radius: 7, y: 4)
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .opacity(isEnabled ? 1 : 0.45)
@@ -36,6 +41,12 @@ struct ToeflyButtonStyle: ButtonStyle {
         case .md: 20
         case .lg: 24
         }
+    }
+
+    /// A pill while the label is one line, rounded corners once it wraps: the radius is half of a one-line button.
+    private var shape: RoundedRectangle {
+        let oneLine = (size == .sm ? halfSmallLine : halfLine) + Space.s2
+        return RoundedRectangle(cornerRadius: max(oneLine, minHeight / 2), style: .circular)
     }
 
     private var minHeight: CGFloat {
@@ -61,10 +72,10 @@ struct ToeflyButtonStyle: ButtonStyle {
 
     @ViewBuilder private func background(pressed: Bool) -> some View {
         switch variant {
-        case .primary: Capsule().fill(pressed ? .buttonGradientHover : .buttonGradient)
-        case .secondary: Capsule().fill(pressed ? Color.toefly.brand100 : Color.toefly.accentSoft)
-        case .ghost: Capsule().fill(pressed ? Color.toefly.accentSoft : .clear)
-        case .destructive: Capsule().fill(pressed ? Color(hex: 0xA82D24) : Color.toefly.dangerSolid)
+        case .primary: shape.fill(pressed ? .buttonGradientHover : .buttonGradient)
+        case .secondary: shape.fill(pressed ? Color.toefly.brand100 : Color.toefly.accentSoft)
+        case .ghost: shape.fill(pressed ? Color.toefly.accentSoft : .clear)
+        case .destructive: shape.fill(pressed ? Color(hex: 0xA82D24) : Color.toefly.dangerSolid)
         }
     }
 }
