@@ -252,4 +252,21 @@ final class AccessibilityUITests: XCTestCase {
     func test_learningDynamicTypeAX3WithoutClipping() {
         learning(appearance: .light, contentSize: Launcher.ax3)
     }
+
+    /// At AX5 the first suggestion wraps to three lines. A capsule as tall as that rounds off the ends of the first
+    /// line and cut them; the button background must reach the line next to its padding (docs/07-ux-ui.md §3.1).
+    func test_dynamicTypeAX5TutorSuggestionsWithoutClipping() {
+        Launcher.appearance = .light
+        let app = Launcher.launch(.withPlan, signedIn: true, contentSize: Launcher.ax5)
+        app.buttons["tutor-fab"].waitToAppear(timeout: 10).tap()
+        let chip = app.buttons["What should I focus on this week?"].waitToAppear()
+        chip.scrollIntoView(in: app)
+        capture(app, "tutor-welcome", suffix: "light-ax5", run: true)
+        let width = chip.frame.width
+        // The top edge in the middle, then the corner of the first line above its letters, 20 pt from the right.
+        let colors = chip.colors(at: [CGPoint(x: width / 2, y: 3), CGPoint(x: width - 20, y: 12)])
+        XCTAssertEqual(colors.count, 2)
+        let difference = zip(colors[0], colors[1]).map { abs($0 - $1) }.max() ?? .max
+        XCTAssertLessThanOrEqual(difference, 4, "the background stops short of the first line: \(colors)")
+    }
 }

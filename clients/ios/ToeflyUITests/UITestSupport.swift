@@ -22,6 +22,8 @@ enum Launcher {
 
     /// Content size categories: AX3 is the largest size the layouts are checked at (phase 12 DoD).
     static let ax3 = "UICTContentSizeCategoryAccessibilityXL"
+    /// AX5, the largest size, for the views that wrap their labels (docs/07-ux-ui.md §3.1).
+    static let ax5 = "UICTContentSizeCategoryAccessibilityXXXL"
 
     @discardableResult
     static func launch(
@@ -42,6 +44,27 @@ enum Launcher {
 }
 
 extension XCUIElement {
+    /// The RGBA colours of one screenshot of the element at points measured from its top-left corner.
+    func colors(at points: [CGPoint]) -> [[Int]] {
+        let image = screenshot().image
+        guard let cgImage = image.cgImage else { return [] }
+        return points.map { point in
+            var pixel = [UInt8](repeating: 0, count: 4)
+            let x = Int(point.x * image.scale)
+            let y = Int(point.y * image.scale)
+            pixel.withUnsafeMutableBytes { bytes in
+                let context = CGContext(
+                    data: bytes.baseAddress, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                    space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue,
+                )
+                // Core Graphics counts rows from the bottom: shift the image so that the pixel lands on (0, 0).
+                let size = CGSize(width: cgImage.width, height: cgImage.height)
+                context?.draw(cgImage, in: CGRect(origin: CGPoint(x: -x, y: y + 1 - cgImage.height), size: size))
+            }
+            return pixel.map(Int.init)
+        }
+    }
+
     /// Waits for the element and fails the test with its description when it does not appear.
     @discardableResult
     func waitToAppear(timeout: TimeInterval = 5, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
