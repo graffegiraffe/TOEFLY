@@ -204,6 +204,7 @@ private struct ReviewScreen: View {
             .onAppear {
                 app.screenContext = ChatContext(type: .attemptReview, ref: attemptId, label: "Your answers")
             }
+            .onDisappear { app.leaveContext(attemptId) }
     }
 }
 
@@ -227,6 +228,7 @@ private struct WeeklyReviewScreen: View {
                 .onAppear {
                     app.screenContext = ChatContext(type: .weeklyReview, ref: weekId, label: "Week \(weekNo) review")
                 }
+                .onDisappear { app.leaveContext(weekId) }
         }
     }
 }

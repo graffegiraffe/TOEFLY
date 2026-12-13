@@ -172,6 +172,20 @@ final class WritingSpeakingUITests: XCTestCase {
         XCTAssertFalse(chip.exists)
     }
 
+    func test_AC_17_01_2_theContextOfAReviewStaysOnItsScreen() {
+        let app = Launcher.launch(.withPlan, signedIn: true)
+        app.buttons["home-review-card"].waitToAppear(timeout: 10).tap()
+        app.descendants(matching: .any)["weekly-review"].waitToAppear()
+        app.buttons["tutor-fab"].tap()
+        let chip = app.descendants(matching: .any)["chat-context"].waitToAppear()
+        XCTAssertTrue(chip.element(containing: "Context: Week 2 review").exists)
+        app.buttons["tutor-close"].tap()
+        app.openTab("Today")
+        app.buttons["tutor-fab"].waitToAppear().tap()
+        app.descendants(matching: .any)["chat-welcome"].waitToAppear()
+        XCTAssertFalse(app.descendants(matching: .any)["chat-context"].exists)
+    }
+
     func test_AC_05_02_2_AC_18_01_2_homeOpensTheWeekTwoReview() {
         let app = Launcher.launch(.withPlan, signedIn: true)
         let card = app.buttons["home-review-card"].waitToAppear(timeout: 10)

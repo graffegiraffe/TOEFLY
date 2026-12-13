@@ -202,6 +202,13 @@ public final class AppModel {
         phase = .signedOut
     }
 
+    /// A screen that set the context leaves: the chip goes, unless the next screen has already set its own.
+    public func leaveContext(_ ref: UUID) {
+        if screenContext?.ref == ref {
+            screenContext = nil
+        }
+    }
+
     private func reset() {
         profile = nil
         onboarding = nil
