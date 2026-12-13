@@ -224,6 +224,7 @@ struct WritingEditorView: View {
         }
         .foregroundStyle(Color.toefly.inkMuted)
         .accessibilityLabel(title)
+        .accessibilityIdentifier("writing-\(title.lowercased())")
     }
 
     private var previousComments: some View {

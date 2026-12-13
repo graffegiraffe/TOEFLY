@@ -44,6 +44,35 @@ final class WritingSpeakingUITests: XCTestCase {
         XCTAssertTrue(editor.exists)
     }
 
+    /// docs/07-ux-ui.md §3.12: Cut and Paste of the toolbar move text inside the editor; text copied in another app is
+    /// neither read (no "Allow Paste" prompt) nor pasted.
+    func test_theEditorPastesOnlyTextCutInIt() {
+        UIPasteboard.general.string = "Copied in another app"
+        let app = openToday("Email: Missing a Meeting")
+        let editor = app.textViews["writing-editor"].waitToAppear(timeout: 10)
+        editor.tap()
+        editor.typeText("Hello Daniel")
+        app.buttons["writing-paste"].tap()
+        app.buttons["writing-cut"].tap()
+        app.buttons["writing-paste"].tap()
+        XCTAssertEqual(editor.value as? String, "Hello Daniel", "the text copied outside the editor is not pasted")
+        XCTAssertFalse(hasAlert(app), "the app does not read the outside text")
+
+        editor.typeKey("a", modifierFlags: .command)
+        app.buttons["writing-cut"].tap()
+        XCTAssertEqual(editor.value as? String ?? "", "", "Cut removes the selection")
+        app.buttons["writing-paste"].tap()
+        app.buttons["writing-paste"].tap()
+        XCTAssertEqual(editor.value as? String, "Hello DanielHello Daniel", "Paste puts back what was cut")
+        XCTAssertFalse(hasAlert(app))
+    }
+
+    /// The "Allow Paste" prompt of iOS.
+    private func hasAlert(_ app: XCUIApplication) -> Bool {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        return app.alerts.firstMatch.exists || springboard.alerts.firstMatch.exists
+    }
+
     func test_AC_09_02_4_AC_11_03_2_AC_11_05_1_handInReviewAndAttempt2() {
         let app = openToday("Email: Missing a Meeting")
         let editor = app.textViews["writing-editor"].waitToAppear(timeout: 10)

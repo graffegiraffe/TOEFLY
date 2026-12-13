@@ -91,27 +91,41 @@ final class EssayEditorController {
 }
 
 /// A text view that pastes only what was cut or copied inside it (docs/07-ux-ui.md §3.12).
+///
+/// It remembers the pasteboard's `changeCount` after its own Cut or Copy and never reads the pasteboard's text
+/// before the count matches: reading text that another app put there asks the student "Allow Paste?" and holds the
+/// main thread until they answer. Cut and Paste edit the text themselves, so the toolbar works the same as the menu.
 final class EssayTextView: UITextView {
-    private var copied = ""
+    private var ownChange: Int?
 
-    override func copy(_ sender: Any?) {
-        super.copy(sender)
-        copied = UIPasteboard.general.string ?? ""
+    private var holdsOwnText: Bool {
+        ownChange == UIPasteboard.general.changeCount
+    }
+
+    override func copy(_: Any?) {
+        guard let range = selectedTextRange, !range.isEmpty, let piece = text(in: range) else { return }
+        UIPasteboard.general.string = piece
+        ownChange = UIPasteboard.general.changeCount
     }
 
     override func cut(_ sender: Any?) {
-        super.cut(sender)
-        copied = UIPasteboard.general.string ?? ""
+        guard let range = selectedTextRange, !range.isEmpty, isEditable else { return }
+        copy(sender)
+        replace(range, withText: "")
+        delegate?.textViewDidChange?(self)
     }
 
-    override func paste(_ sender: Any?) {
-        guard let clip = UIPasteboard.general.string, !copied.isEmpty, clip == copied else { return }
-        super.paste(sender)
+    override func paste(_: Any?) {
+        guard holdsOwnText, isEditable, let range = selectedTextRange, let clip = UIPasteboard.general.string else {
+            return
+        }
+        replace(range, withText: clip)
+        delegate?.textViewDidChange?(self)
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
         if action == #selector(paste(_:)) {
-            return !copied.isEmpty && super.canPerformAction(action, withSender: sender)
+            return holdsOwnText && super.canPerformAction(action, withSender: sender)
         }
         return super.canPerformAction(action, withSender: sender)
     }
