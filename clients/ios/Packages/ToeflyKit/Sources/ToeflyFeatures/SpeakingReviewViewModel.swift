@@ -38,12 +38,13 @@ public final class SpeakingReviewViewModel {
         store: any SpeakingResponseStore,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         now: @escaping @Sendable () -> Date = Date.init,
+        slowAfter: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(60)) },
     ) {
         self.submission = submission
         self.itemSet = itemSet
         self.speech = speech
         self.store = store
-        follower = EvaluationFollower(repository: assessment, sleep: sleep, now: now)
+        follower = EvaluationFollower(repository: assessment, sleep: sleep, now: now, slowAfter: slowAfter)
         rows = (itemSet?.speakingItems ?? []).map { Row(item: $0) }
     }
 
@@ -113,8 +114,8 @@ public final class SpeakingReviewViewModel {
         if isChecking {
             await follower.follow(submission) { fresh in
                 submission = fresh
-            } slow: {
-                isSlow = true
+            } slow: { [weak self] in
+                self?.isSlow = true
             }
         }
         await loadRows()

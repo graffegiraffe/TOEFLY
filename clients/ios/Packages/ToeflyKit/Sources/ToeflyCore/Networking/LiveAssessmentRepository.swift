@@ -112,14 +112,32 @@ public struct LiveAssessmentRepository: AssessmentRepository {
         }
     }
 
+    /// Reads one stream to the end of the check. The stream opens with the current status and reports progress: a
+    /// return on those left the stream open (URLSession cancels it only when the next chunk arrives, the server polls
+    /// for it up to 120 s) and the next round opened another one every 3 s.
     public func nextEvaluationEvent(submissionId: UUID) async throws(APIError) {
         try await call {
             let output = try await client.streamSubmissionEvents(path: .init(submissionId: submissionId.lowercased))
             guard case let .ok(ok) = output else { throw APIError.unexpected }
             for try await event in try ok.body.textEventStream.asDecodedServerSentEvents()
-                where event.event?.hasPrefix("evaluation.") == true {
+                where Self.endsCheck(event.event, data: event.data) {
                 return
             }
+        }
+    }
+
+    static func endsCheck(_ name: String?, data: String?) -> Bool {
+        switch name {
+        case "evaluation.completed", "evaluation.deferred":
+            return true
+        case "evaluation.status":
+            struct Status: Decodable { let status: String }
+            guard let data, let status = try? JSONDecoder().decode(Status.self, from: Data(data.utf8)) else {
+                return false
+            }
+            return SubmissionStatus(rawValue: status.status)?.isChecking != true
+        default:
+            return false
         }
     }
 }

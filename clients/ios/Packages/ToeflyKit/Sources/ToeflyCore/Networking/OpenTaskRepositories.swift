@@ -16,8 +16,8 @@ public protocol AssessmentRepository: Sendable {
     func submit(submissionId: UUID, idempotencyKey: String) async throws(APIError) -> Submission
     /// Starts Attempt 2 or 3 with the text of the previous version (AC-11.05.1).
     func createVersion(submissionId: UUID, idempotencyKey: String) async throws(APIError)
-    /// Waits for the next event of the check stream `GET /submissions/{id}/events` (AC-11.03.1); returns when an
-    /// event arrives or the stream closes.
+    /// Waits on the check stream `GET /submissions/{id}/events` (AC-11.03.1) until the check ends there
+    /// (`evaluation.completed`, `evaluation.deferred` or a status outside the check) or the stream closes.
     func nextEvaluationEvent(submissionId: UUID) async throws(APIError)
 }
 

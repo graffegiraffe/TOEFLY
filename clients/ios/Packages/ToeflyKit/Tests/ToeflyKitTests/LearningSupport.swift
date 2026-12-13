@@ -82,6 +82,8 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
     private var _quietStreams = 0
     private var _failedAttaches = 0
     private var _failSubmit = false
+    private var _holdsStreams = false
+    private var held: [CheckedContinuation<Void, Never>] = []
 
     init(_ inner: any AssessmentRepository) {
         self.inner = inner
@@ -188,7 +190,32 @@ final class FlakyAssessment: AssessmentRepository, @unchecked Sendable {
         try await inner.createVersion(submissionId: submissionId, idempotencyKey: idempotencyKey)
     }
 
+    /// Event streams stay open until `releaseStreams()`.
+    func holdStreams() {
+        lock.withLock { _holdsStreams = true }
+    }
+
+    func releaseStreams() {
+        let waiting = lock.withLock {
+            _holdsStreams = false
+            defer { held = [] }
+            return held
+        }
+        waiting.forEach { $0.resume() }
+    }
+
     func nextEvaluationEvent(submissionId: UUID) async throws(APIError) {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let holds = lock.withLock {
+                if _holdsStreams {
+                    held.append(continuation)
+                }
+                return _holdsStreams
+            }
+            if !holds {
+                continuation.resume()
+            }
+        }
         if take(\._failedStreams) {
             throw .offline
         }

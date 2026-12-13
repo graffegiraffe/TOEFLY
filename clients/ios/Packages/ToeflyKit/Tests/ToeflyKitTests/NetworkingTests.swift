@@ -181,6 +181,28 @@ struct RepositoryTests {
         #expect(await transport.authorizations == ["Bearer old", "Bearer new"])
     }
 
+    @Test("AC-11.03.1 one check stream lasts until the check ends instead of returning on the status sent on connect")
+    func ac11031OneStreamPerCheck() async throws {
+        let id = "0193f2b0-1d4e-7c55-9e1a-6b6f2b8d0c11"
+        let event = { (name: String, data: String) in "event: \(name)\ndata: {\"submissionId\":\"\(id)\",\(data)}\n\n" }
+        let transport = StreamedReply(chunks: [
+            ": open\nretry: 3000\n\n",
+            event("evaluation.status", #""versionNo":1,"status":"SUBMITTED""#),
+            event("evaluation.status", #""versionNo":1,"status":"EVALUATING""#),
+            event("evaluation.progress", #""stage":"SCORING""#),
+            event("evaluation.status", #""versionNo":1,"status":"EVALUATED""#),
+            event("evaluation.completed", #""versionNo":1,"score":2.0"#),
+        ])
+        let clients = APIClients(configuration: .local, transport: transport, tokens: StaticTokens())
+        try await LiveAssessmentRepository(client: clients.assessment)
+            .nextEvaluationEvent(submissionId: #require(UUID(uuidString: id)))
+        #expect(transport.pulled == 5)
+        #expect(LiveAssessmentRepository.endsCheck("evaluation.deferred", data: nil))
+        #expect(LiveAssessmentRepository.endsCheck("evaluation.status", data: #"{"status":"DRAFT"}"#))
+        #expect(!LiveAssessmentRepository.endsCheck("evaluation.status", data: #"{"status":"SUBMITTED"}"#))
+        #expect(!LiveAssessmentRepository.endsCheck("evaluation.status", data: "not json"))
+    }
+
     @Test("docs/05 §2.3 times with fractions of a second decode: the services write Instant with them")
     func docs0523FractionalTimes() async throws {
         let body = #"""
@@ -298,6 +320,38 @@ struct OneReply: ClientTransport {
         var response = HTTPResponse(status: .ok)
         response.headerFields[.contentType] = "application/json"
         return (response, HTTPBody(json))
+    }
+}
+
+/// Answers with an event stream sent in chunks and counts the chunks read.
+final class StreamedReply: ClientTransport, @unchecked Sendable {
+    private let chunks: [String]
+    private let lock = NSLock()
+    private var _pulled = 0
+
+    init(chunks: [String]) {
+        self.chunks = chunks
+    }
+
+    var pulled: Int {
+        lock.withLock { _pulled }
+    }
+
+    func send(_: HTTPRequest, body _: HTTPBody?, baseURL _: URL, operationID _: String) async throws
+        -> (HTTPResponse, HTTPBody?) {
+        var response = HTTPResponse(status: .ok)
+        response.headerFields[.contentType] = "text/event-stream"
+        let stream = AsyncStream<HTTPBody.ByteChunk> { continuation in
+            for chunk in chunks {
+                continuation.yield(ArraySlice(chunk.utf8))
+            }
+            continuation.finish()
+        }
+        let counted = stream.map { [self] chunk in
+            lock.withLock { _pulled += 1 }
+            return chunk
+        }
+        return (response, HTTPBody(counted, length: .unknown, iterationBehavior: .single))
     }
 }
 
