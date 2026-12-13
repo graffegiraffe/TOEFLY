@@ -2,22 +2,31 @@ import Foundation
 import Observation
 import ToeflyCore
 
-/// Waits for the AI check of a submission (AC-11.03.1): the SSE stream wakes it up, a failed stream falls back to
-/// polling every 3 s; after 60 s the screen says it takes longer than usual (AC-11.03.6).
+/// Waits for the AI check of a submission (AC-11.03.1): one SSE stream lasts until the check ends there, a failed
+/// stream falls back to polling every 3 s; after 60 s the screen says it takes longer than usual (AC-11.03.6), even
+/// while the stream is still open.
 @MainActor
 struct EvaluationFollower {
     let repository: any AssessmentRepository
     let sleep: @Sendable (Duration) async throws -> Void
     let now: @Sendable () -> Date
+    /// Returns when the check counts as slow.
+    let slowAfter: @Sendable () async -> Void
 
     /// Reloads the submission until its current version is no longer being checked.
     func follow(
         _ submission: Submission,
         update: (Submission) -> Void,
-        slow: () -> Void,
+        slow: @escaping () -> Void,
     ) async {
+        let watch = Task { @MainActor in
+            await slowAfter()
+            if !Task.isCancelled {
+                slow()
+            }
+        }
+        defer { watch.cancel() }
         var current = submission
-        let started = now()
         while current.currentVersion?.status.isChecking == true, !Task.isCancelled {
             let round = now()
             do {
@@ -30,10 +39,7 @@ struct EvaluationFollower {
                 current = fresh
                 update(fresh)
             }
-            if now().timeIntervalSince(started) > 60 {
-                slow()
-            }
-            // A stream that ends at once (a proxy closing it, an event on connect) waits like the poll.
+            // A stream that ends at once (a proxy closing it) waits like the poll.
             if current.currentVersion?.status.isChecking == true, now().timeIntervalSince(round) < 3 {
                 try? await sleep(.seconds(3))
             }
@@ -84,13 +90,14 @@ public final class WritingReviewViewModel {
         repository: any AssessmentRepository,
         sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
         now: @escaping @Sendable () -> Date = Date.init,
+        slowAfter: @escaping @Sendable () async -> Void = { try? await Task.sleep(for: .seconds(60)) },
         makeKey: @escaping @Sendable () -> String = { UUID().uuidString.lowercased() },
     ) {
         self.submission = submission
         self.itemSet = itemSet
         self.repository = repository
         self.makeKey = makeKey
-        follower = EvaluationFollower(repository: repository, sleep: sleep, now: now)
+        follower = EvaluationFollower(repository: repository, sleep: sleep, now: now, slowAfter: slowAfter)
         selectedVersionNo = submission.currentVersionNo
     }
 
@@ -190,8 +197,8 @@ public final class WritingReviewViewModel {
         await follower.follow(submission) { fresh in
             submission = fresh
             selectedVersionNo = fresh.currentVersionNo
-        } slow: {
-            isSlow = true
+        } slow: { [weak self] in
+            self?.isSlow = true
         }
     }
 

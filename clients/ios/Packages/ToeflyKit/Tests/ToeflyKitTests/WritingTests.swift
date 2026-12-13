@@ -263,8 +263,8 @@ struct WritingTests {
         #expect(!exam.isFinished)
     }
 
-    @Test("AC-11.03.1 AC-11.03.6 a failed stream falls back to polling; a long check says so")
-    func ac11036SlowCheck() async throws {
+    @Test("AC-11.03.1 a failed stream falls back to polling every 3 s")
+    func ac11031FailedStream() async throws {
         let fixture = LearningFixture()
         let flaky = FlakyAssessment(fixture.assessment)
         let (open, editor) = try await editor(fixture, assessment: flaky)
@@ -276,10 +276,9 @@ struct WritingTests {
         }
         let clock = TestClock()
         let slept = Recorder<Duration>()
-        let submission = editor.submission
         flaky.failedStreams = 2
         let review = WritingReviewViewModel(
-            submission: submission,
+            submission: editor.submission,
             itemSet: nil,
             repository: flaky,
             sleep: { duration in
@@ -290,7 +289,37 @@ struct WritingTests {
         )
         await review.follow()
         #expect(slept.values == [.seconds(3), .seconds(3)])
+        #expect(!review.isSlow)
+        #expect(review.selected?.status == .evaluated)
+    }
+
+    @Test("AC-11.03.6 a long check says so while the stream is still open")
+    func ac11036SlowCheck() async throws {
+        let fixture = LearningFixture()
+        let flaky = FlakyAssessment(fixture.assessment)
+        let (open, editor) = try await editor(fixture, assessment: flaky)
+        editor.text = emailText
+        await editor.submit()
+        guard case .writingReview = open.stage else {
+            Issue.record("no review")
+            return
+        }
+        flaky.holdStreams()
+        let review = WritingReviewViewModel(
+            submission: editor.submission,
+            itemSet: nil,
+            repository: flaky,
+            sleep: noSleep,
+            slowAfter: {},
+        )
+        let following = Task { await review.follow() }
+        for _ in 0 ..< 1000 where !review.isSlow {
+            await Task.yield()
+        }
         #expect(review.isSlow)
+        #expect(review.selected?.status.isChecking == true)
+        flaky.releaseStreams()
+        await following.value
         #expect(review.selected?.status == .evaluated)
     }
 
