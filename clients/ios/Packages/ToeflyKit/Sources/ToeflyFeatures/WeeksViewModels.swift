@@ -10,6 +10,12 @@ public enum TaskDestination: Equatable, Sendable {
     case openTask
     case review(attemptId: UUID)
     case external(URL)
+    /// The mock exam intro for this week task (phase 12d).
+    case exam
+    /// The FSRS review session for this week task (phase 12d).
+    case vocabularyReview
+    /// The Collins unit of a `VOCABULARY_UNIT` task (phase 12d).
+    case wordSet(UUID)
     case later(String)
 
     public static func of(_ task: WeekTask) -> TaskDestination {
@@ -30,12 +36,14 @@ public enum TaskDestination: Equatable, Sendable {
             return .player
         case .externalResource:
             return task.resourceURL.map(TaskDestination.external) ?? .later("This link is not available.")
-        case .grammarUnit, .vocabularyUnit:
-            return .later("Grammar and vocabulary units open in the next update of TOEFLY.")
+        case .vocabularyUnit:
+            return task.unitId.map(TaskDestination.wordSet) ?? .later("This unit is not available.")
+        case .grammarUnit:
+            return .later("Grammar units open in the next update of TOEFLY.")
         case .vocabularyReview:
-            return .later("Vocabulary review opens in the next update of TOEFLY.")
+            return .vocabularyReview
         case .mockExam:
-            return .later("Mock exams open in the next update of TOEFLY.")
+            return .exam
         case .tutorMaterial:
             return .later("Materials from your tutor open in the next update of TOEFLY.")
         }
@@ -369,16 +377,22 @@ public final class TodayViewModel {
     public private(set) var today: TodaySummary?
     public private(set) var lastUpdated: Date?
 
+    /// The queue of the vocabulary review, read from vocabulary-service like the web (docs/07 §5.14).
+    public private(set) var vocabularyQueue: DueCards?
+
     private let planning: any PlanningRepository
+    private let vocabulary: (any VocabularyRepository)?
     private let now: @Sendable () -> Date
     private let timeZone: TimeZone
 
     public init(
         planning: any PlanningRepository,
+        vocabulary: (any VocabularyRepository)? = nil,
         now: @escaping @Sendable () -> Date = Date.init,
         timeZone: TimeZone = .current,
     ) {
         self.planning = planning
+        self.vocabulary = vocabulary
         self.now = now
         self.timeZone = timeZone
     }
@@ -393,6 +407,9 @@ public final class TodayViewModel {
                 return
             }
             today = try await planning.today()
+            if let vocabulary {
+                vocabularyQueue = try? await vocabulary.dueCards()
+            }
             lastUpdated = now()
             loadState = .loaded
         } catch {
@@ -431,8 +448,16 @@ public final class TodayViewModel {
         return "Today's tasks · about \(minutes) min"
     }
 
+    /// "Vocabulary review · 2 to review · 1 new" with "Review 3 words" (AC-15.03.1); nil when nothing waits.
+    public var vocabularyCard: (detail: String, button: String)? {
+        guard let queue = vocabularyQueue, !queue.cards.isEmpty else { return nil }
+        let count = queue.cards.count
+        return ("\(queue.dueCount) to review · \(queue.newCount) new", "Review \(count) word\(count == 1 ? "" : "s")")
+    }
+
+    /// The count of planning, shown without the vocabulary services.
     public var vocabularyText: String? {
-        guard let due = today?.vocabularyDue, due > 0 else { return nil }
+        guard vocabulary == nil, let due = today?.vocabularyDue, due > 0 else { return nil }
         return "\(due) word\(due == 1 ? "" : "s") to review"
     }
 

@@ -14,6 +14,8 @@ public enum FixtureScenario: String, Sendable, CaseIterable {
     case withPlan = "with-plan"
     /// Week 3 with a task of yesterday still open: Today shows the Overdue group (AC-04.04.1).
     case behind
+    /// Week 3 with a mock exam left in Listening three minutes ago: the runner opens by itself (AC-12.02.4).
+    case examInProgress = "exam-in-progress"
 }
 
 /// The profile-service and planning-service operations the app calls, answered from memory through the generated
@@ -25,6 +27,8 @@ public actor FixtureBackend {
     private var hasPlan: Bool
     private var study: FixtureStudy
     private var open = FixtureOpenTasks()
+    private var exam: FixtureExam
+    private var vocabulary: FixtureVocabulary
     public private(set) var savedRequests: [String] = []
 
     /// Heartbeats the time tracker sent, in order (AC-16.01.1).
@@ -32,7 +36,8 @@ public actor FixtureBackend {
         study.heartbeats
     }
 
-    public init(scenario: FixtureScenario) {
+    /// `now` is the clock of the exam deadlines (the device clock in the app, a test clock in unit tests).
+    public init(scenario: FixtureScenario, now: @escaping @Sendable () -> Date = Date.init) {
         let completed = scenario != .newStudent && scenario != .midOnboarding
         profile = [
             "id": Self.userId,
@@ -51,7 +56,9 @@ public actor FixtureBackend {
             "timezone": "Europe/Minsk",
             "explanationLanguage": "en",
         ]
-        hasPlan = scenario == .withPlan || scenario == .behind
+        hasPlan = scenario == .withPlan || scenario == .behind || scenario == .examInProgress
+        exam = FixtureExam(scenario: scenario, now: now)
+        vocabulary = FixtureVocabulary(now: now)
         study = FixtureStudy(behind: scenario == .behind)
         if scenario == .midOnboarding {
             onboarding["status"] = "IN_PROGRESS"
@@ -111,6 +118,7 @@ public actor FixtureBackend {
             ifMatch: ifMatch,
         )
         let reply = respondAssessment(operationID, request) ?? respondTutor(operationID, request)
+            ?? respondExam(operationID, request) ?? respondVocabulary(operationID, request)
         guard var reply, reply.status >= 400, reply.body == nil else { return reply }
         reply.body = try? JSONSerialization.data(withJSONObject: problem(reply.status, "Request failed"))
         return reply
@@ -167,6 +175,54 @@ public actor FixtureBackend {
         case "listWeeklyReviews": return FixtureReply(open.weeklyReviews(weekId: request.query("weekId")))
         case "startInterviewSession": return FixtureReply(open.startInterview(request.json))
         default: return nil
+        }
+    }
+
+    /// mockexam-service (phase 12d).
+    private func respondExam(_ operationID: String, _ request: OpenTaskRequest) -> FixtureReply? {
+        let sessionId = request.after("exam-sessions")
+        let moduleId = request.after("modules")
+        switch operationID {
+        case "startExamSession": return FixtureReply(exam.start(request.json))
+        case "listExamSessions": return FixtureReply(exam.list(status: request.query("status")))
+        case "getExamSession": return FixtureReply(exam.session(sessionId))
+        case "getCurrentExamModule": return FixtureReply(exam.currentModule(sessionId))
+        case "recordExamModuleAnswer":
+            return FixtureReply(exam.answer(
+                sessionId,
+                moduleId: moduleId,
+                itemId: request.after("answers"),
+                body: request.json,
+            ))
+        case "submitExamModule": return FixtureReply(exam.submit(sessionId, moduleId: moduleId, body: request.json))
+        case "abandonExamSession": return FixtureReply(exam.abandon(sessionId))
+        case "getExamResult": return FixtureReply(exam.result(sessionId))
+        case "listExamResults": return FixtureReply(exam.results(kind: request.query("kind")))
+        default: return nil
+        }
+    }
+
+    /// vocabulary-service (phase 12d).
+    private func respondVocabulary(_ operationID: String, _ request: OpenTaskRequest) -> FixtureReply? {
+        switch operationID {
+        case "lookupWord": FixtureReply(vocabulary.lookup(term: request.query("term")))
+        case "addVocabularyEntry": FixtureReply(vocabulary.add(request.json))
+        case "addVocabularyEntries": FixtureReply(vocabulary.addAll(request.json))
+        case "listVocabularyEntries": FixtureReply(vocabulary.list { request.query($0) })
+        case "getVocabularyEntry": FixtureReply(vocabulary.get(request.after("vocabulary-entries")))
+        case "updateVocabularyEntry":
+            vocabulary.update(request.after("vocabulary-entries"), ifMatch: request.ifMatch, body: request.json)
+        case "deleteVocabularyEntry": FixtureReply(vocabulary.delete(request.after("vocabulary-entries")))
+        case "listDueReviewCards": FixtureReply(vocabulary.due())
+        case "startReviewSession": FixtureReply(vocabulary.startSession())
+        case "getReviewSession": FixtureReply(vocabulary.session(request.after("review-sessions")))
+        case "reviewCard": FixtureReply(vocabulary.grade(cardId: request.after("review-cards"), body: request.json))
+        case "completeReviewSession": FixtureReply(vocabulary.complete(request.after("review-sessions")))
+        case "listWordSets": FixtureReply(vocabulary.wordSets())
+        case "getWordSet": FixtureReply(vocabulary.wordSet(request.after("word-sets")))
+        case "enrollWordSet": FixtureReply(vocabulary.enroll(request.after("word-sets")))
+        case "suggestWords": FixtureReply(vocabulary.suggestions())
+        default: nil
         }
     }
 

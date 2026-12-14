@@ -264,8 +264,8 @@ struct TaskPlayerView: View {
     }
 }
 
-/// The task area of each layout (docs/07-ux-ui.md §5.9, items 1–8).
-private struct PlayerContent: View {
+/// The task area of each layout (docs/07-ux-ui.md §5.9, items 1–8); the exam runner draws it too (phase 12d).
+struct PlayerContent: View {
     @Bindable var model: TaskPlayerViewModel
 
     var body: some View {

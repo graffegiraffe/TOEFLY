@@ -66,7 +66,9 @@ struct TodayView: View {
             if !model.tasks.isEmpty {
                 group(title: model.tasksTitle, systemImage: nil, tasks: model.tasks, id: "today-tasks")
             }
-            if let vocabulary = model.vocabularyText {
+            if let card = model.vocabularyCard {
+                vocabularyReviewCard(detail: card.detail, button: card.button)
+            } else if let vocabulary = model.vocabularyText {
                 vocabularyCard(vocabulary)
             }
             if let task = model.startTask {
@@ -123,6 +125,31 @@ struct TodayView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today-done")
+    }
+
+    /// "Vocabulary review · 2 to review · 1 new" with "Review 3 words" (AC-15.03.1, docs/07 §5.14).
+    private func vocabularyReviewCard(detail: String, button: String) -> some View {
+        VStack(alignment: .leading, spacing: Space.s3) {
+            HStack(spacing: Space.s3) {
+                IconBox(systemImage: WeekSectionStyle.symbol(.vocabulary), size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Vocabulary review").font(.toeflyBodyStrong).foregroundStyle(Color.toefly.ink)
+                    Text(detail).font(.toeflyCaption).foregroundStyle(Color.toefly.inkMuted)
+                }
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+            NavigationLink(value: AppRoute.vocabularyReview(weekTaskId: nil)) {
+                ButtonLabel(title: button, systemImage: "rectangle.on.rectangle.angled")
+            }
+            .buttonStyle(.toefly(.secondary, block: true))
+            .accessibilityIdentifier("today-vocabulary-review")
+        }
+        .padding(Space.s4)
+        .background(Color.toefly.surface, in: .rect(cornerRadius: Radius.lg))
+        .overlay { RoundedRectangle(cornerRadius: Radius.lg).strokeBorder(Color.toefly.border) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-vocabulary")
     }
 
     private func vocabularyCard(_ text: String) -> some View {

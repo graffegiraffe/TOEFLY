@@ -8,9 +8,14 @@ import ToeflyFeatures
 struct ReviewView: View {
     let model: ReviewViewModel
     let askTutor: () -> Void
+    /// The card of a tapped word of the text (AC-15.01.1, phase 12d); nil hides the text.
+    var lookup: ((TappedWord) -> WordLookupViewModel?)?
+    /// The key words of the set (AC-15.02.1, phase 12d).
+    var keyWords: KeyWordsViewModel?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @State private var tapped: TappedWord?
 
     var body: some View {
         ZStack {
@@ -28,6 +33,12 @@ struct ReviewView: View {
         .navigationTitle(model.title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
+        // The key words model arrives once the attempt is read; the load waits for it.
+        .task(id: keyWords.map(ObjectIdentifier.init)) { await keyWords?.load() }
+        .sheet(item: $tapped) { word in
+            WordLookupSheet { lookup?(word) }
+                .presentationDetents([.medium, .large])
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -43,6 +54,9 @@ struct ReviewView: View {
                 .foregroundStyle(Color.toefly.ink)
                 .accessibilityAddTraits(.isHeader)
             summary
+            if lookup != nil, !model.readingText.isEmpty {
+                readingText
+            }
             if model.isCloze {
                 clozeReview
             } else {
@@ -52,6 +66,9 @@ struct ReviewView: View {
             if !model.transcript.isEmpty {
                 transcript
             }
+            if let keyWords {
+                KeyWordsView(model: keyWords)
+            }
             HStack(spacing: Space.s2) {
                 Button(action: askTutor) { ButtonLabel(title: "Ask tutor", systemImage: "sparkles") }
                     .buttonStyle(.toefly(.secondary))
@@ -60,6 +77,17 @@ struct ReviewView: View {
                     .buttonStyle(.toefly(.ghost))
                     .accessibilityIdentifier("review-done")
             }
+        }
+    }
+
+    /// The text of the set; a tap on a word opens its card (AC-15.01.1).
+    private var readingText: some View {
+        Card {
+            Text(model.sourceTitle ?? "Text").font(.toeflyTitle3).accessibilityAddTraits(.isHeader)
+            Text("Tap a word to see its card and save it.")
+                .font(.toeflyCaption)
+                .foregroundStyle(Color.toefly.inkMuted)
+            TappableReadingText(paragraphs: model.readingText) { tapped = $0 }
         }
     }
 

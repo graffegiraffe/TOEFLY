@@ -47,7 +47,7 @@ final class HomeUITests: XCTestCase {
         let roots = [
             ("Today", app.otherElements["today-tasks"]),
             ("Weeks", app.buttons["week-card-3"]),
-            ("Library", app.otherElements["coming-soon-library"]),
+            ("Library", app.otherElements["library"]),
             ("Progress", app.otherElements["coming-soon-progress"]),
         ]
         for (title, root) in roots {
